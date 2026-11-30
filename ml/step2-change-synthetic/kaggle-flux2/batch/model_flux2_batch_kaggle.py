@@ -15,6 +15,8 @@ T0 = time.time()
 lora = os.path.dirname(glob.glob("/kaggle/input/**/lora/pytorch_lora_weights.safetensors", recursive=True)[0])
 test = glob.glob("/kaggle/input/**/data_flux2_leaks_kaggle.py", recursive=True)[0]
 shutil.copy(test, "/tmp/test.py")   # the test script copies the weights to /tmp itself
-env = dict(os.environ, FLUX_RUN="kleinbase4b-lora", FLUX_SIDE="512", FLUX_LORA=lora, FLUX_PART=PART)
+# LoRA v2 (ML.txt 4.18): guidance 7 for the faint ceiling kinds, the model's 4 for the rest
+env = dict(os.environ, FLUX_RUN="kleinbase4b-lora", FLUX_SIDE="512", FLUX_LORA=lora, FLUX_PART=PART,
+           FLUX_KIND_GUIDANCE="ceiling-damp-spot,ceiling-fresh-ring,ceiling-seam-seep:7")
 r = subprocess.run([sys.executable, "/tmp/test.py"], env=env)
 print("batch part", PART, "exit", r.returncode, "after", round(time.time() - T0), "s", flush=True)

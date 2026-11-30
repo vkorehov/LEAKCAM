@@ -7,7 +7,7 @@ results with the Nano Banana leaks on the same scenes.
 
 Env: FLUX_RUN (models, comma-separated), FLUX_SIDE (crop size), FLUX_LORA (the LoRA folder), FLUX_LORA_SCALE,
 FLUX_GUIDANCE, FLUX_SEED, FLUX_ONLY (test numbers), FLUX_TAG (added to the model name in the output names),
-FLUX_PART ("i/n": one part of a batch). The batch (data_flux2_batch_masks.py) is painted by this same script.
+FLUX_PART ("i/n": one part of a batch), FLUX_KIND_GUIDANCE ("kind,kind:g"). The batch (data_flux2_batch_masks.py) is painted by this same script.
 Out: /kaggle/working/out/NN-<kind>-areaAAA-<model>.jpg (full frame, pasted) + -<model>-mask.jpg (difference).
 """
 import glob, os, shutil, subprocess, sys, time
@@ -27,6 +27,8 @@ SIDE = int(os.environ.get("FLUX_SIDE", 1024))   # the model works on a square cr
 LORA = os.environ.get("FLUX_LORA")              # folder with pytorch_lora_weights.safetensors (the -lora models)
 LORA_SCALE = float(os.environ.get("FLUX_LORA_SCALE", 1))
 GUIDANCE = os.environ.get("FLUX_GUIDANCE")       # overrides the model's own
+# "kind,kind:g": guidance g for those kinds only (LoRA v2, 2026-11-30: 7 drew the faint ceiling damp 4 left empty)
+KIND_GUIDANCE = os.environ.get("FLUX_KIND_GUIDANCE")
 SEED = int(os.environ.get("FLUX_SEED", 0))
 ONLY = os.environ.get("FLUX_ONLY")               # comma-separated test numbers ("01,09"), else all 20
 TAG = os.environ.get("FLUX_TAG", "")             # appended to the model name in the output names
@@ -96,6 +98,8 @@ def one(pipe, name, steps, guidance, stem, seed=SEED):
     base = Image.open(f"{DATA}/{stem}-base.jpg").convert("RGB")
     mask = np.asarray(Image.open(f"{DATA}/{stem}-mask.jpg").convert("L")) > 96
     kind = stem.split("-area")[0].split("-", 1)[1]   # NN-<kind>-area... (test) / NNNN-<kind>-area...-<scene> (batch)
+    if KIND_GUIDANCE and kind in KIND_GUIDANCE.split(":")[0].split(","):
+        guidance = float(KIND_GUIDANCE.split(":")[1])
     grow = Image.fromarray(mask.astype(np.uint8) * 255).filter(ImageFilter.MaxFilter(15))   # room for the edge
     x0, y0, s = crop_box(np.asarray(grow) > 0, *base.size)
     box = (x0, y0, x0 + s, y0 + s)
