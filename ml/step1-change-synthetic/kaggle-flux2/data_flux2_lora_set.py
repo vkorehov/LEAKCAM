@@ -18,6 +18,9 @@ from data_flux2_test_set import LEAKS, test_picks
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEST = os.path.join(HERE, "data_flux2_leaks_kaggle.py")
 SIDE = 512
+# The faint kinds the first LoRA still did not draw (ML.txt 4.18, 2026-11-30): each crop in 3 times (as copies:
+# an imagefolder takes each file name once)
+REPEAT = {"ceiling-damp-spot": 3, "ceiling-fresh-ring": 3, "ceiling-seam-seep": 3}
 
 
 def prompts():
@@ -50,13 +53,15 @@ def main():
         img = Image.open(os.path.join(LEAKS, f)).convert("RGB")
         mask = Image.open(os.path.join(LEAKS, f[:-4] + "-mask.jpg")).convert("L").point(lambda v: 255 * (v > 96))
         x0, y0, s = crop_box(np.asarray(mask.filter(ImageFilter.MaxFilter(15))) > 0, *img.size)
-        img.crop((x0, y0, x0 + s, y0 + s)).resize((SIDE, SIDE), Image.LANCZOS).save(
-            os.path.join(out, "train", f), quality=95)
-        rows.append({"file_name": f, "text": what[m.group(1)] + "." + style})
+        crop = img.crop((x0, y0, x0 + s, y0 + s)).resize((SIDE, SIDE), Image.LANCZOS)
+        for r in range(REPEAT.get(m.group(1), 1)):
+            name = f if r == 0 else f"{f[:-4]}-r{r}.jpg"
+            crop.save(os.path.join(out, "train", name), quality=95)
+            rows.append({"file_name": name, "text": what[m.group(1)] + "." + style})
     with open(os.path.join(out, "train", "metadata.jsonl"), "w") as fh:
         fh.writelines(json.dumps(r) + "\n" for r in rows)
     shutil.copy(TEST, out)
-    print(len(rows), "training crops,", len(held), "held out for the test")
+    print(len(rows), "training crops (repeats included),", len(held), "held out for the test")
 
 
 if __name__ == "__main__":

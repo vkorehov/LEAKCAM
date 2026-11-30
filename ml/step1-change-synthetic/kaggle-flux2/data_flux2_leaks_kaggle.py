@@ -5,13 +5,15 @@ into the same place with FLUX.2 klein 4B. Only the masked area is pasted back on
 stays pixel-identical outside it, and the label is the difference mask. The local review compares the
 results with the Nano Banana leaks on the same scenes.
 
-Env: FLUX_RUN (models, comma-separated), FLUX_SIDE (crop size), FLUX_LORA (the LoRA folder).
+Env: FLUX_RUN (models, comma-separated), FLUX_SIDE (crop size), FLUX_LORA (the LoRA folder), FLUX_LORA_SCALE,
+FLUX_GUIDANCE, FLUX_SEED, FLUX_ONLY (test numbers), FLUX_TAG (added to the model name in the output names),
+FLUX_PART ("i/n": one part of a batch). The batch (data_flux2_batch_masks.py) is painted by this same script.
 Out: /kaggle/working/out/NN-<kind>-areaAAA-<model>.jpg (full frame, pasted) + -<model>-mask.jpg (difference).
 """
 import glob, os, shutil, subprocess, sys, time
 
 if len(sys.argv) == 1:                  # the parent: install, then one child process per model (below)
-    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-U", "diffusers==0.43.0", "transformers",
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-U", "diffusers==0.43.0", "transformers", "peft",
                     "accelerate"], check=True)
 
 import numpy as np, torch
@@ -23,6 +25,12 @@ OUT = "/kaggle/working/out"
 os.makedirs(OUT, exist_ok=True)
 SIDE = int(os.environ.get("FLUX_SIDE", 1024))   # the model works on a square crop around the mask at this size
 LORA = os.environ.get("FLUX_LORA")              # folder with pytorch_lora_weights.safetensors (the -lora models)
+LORA_SCALE = float(os.environ.get("FLUX_LORA_SCALE", 1))
+GUIDANCE = os.environ.get("FLUX_GUIDANCE")       # overrides the model's own
+SEED = int(os.environ.get("FLUX_SEED", 0))
+ONLY = os.environ.get("FLUX_ONLY")               # comma-separated test numbers ("01,09"), else all 20
+TAG = os.environ.get("FLUX_TAG", "")             # appended to the model name in the output names
+PART = os.environ.get("FLUX_PART")               # "i/n": every n-th item from the i-th (a batch split over runs)
 
 WHAT = {   # the Nano Banana prompts (data_generate_leaks.py FLOOR / CEILING), same words for both models
     "floor-single-drop": "one single small clear water drop on the floor, about 1 cm wide, with a slightly darker wet ring about 3 cm wide around it",
@@ -69,7 +77,8 @@ def load(name, repo, dtype):
     print("loading", src, flush=True)
     pipe = Flux2KleinInpaintPipeline.from_pretrained(src, torch_dtype=dtype)
     if name.endswith("-lora"):
-        pipe.load_lora_weights(LORA)
+        pipe.load_lora_weights(LORA, adapter_name="leak")
+        pipe.set_adapters(["leak"], [LORA_SCALE])
     pipe.enable_model_cpu_offload()                 # transformer + Qwen3 text encoder do not fit one T4 together
     return pipe
 
@@ -83,10 +92,10 @@ def crop_box(m, w, h):
     return x0, y0, s
 
 
-def one(pipe, name, steps, guidance, stem, seed=0):
+def one(pipe, name, steps, guidance, stem, seed=SEED):
     base = Image.open(f"{DATA}/{stem}-base.jpg").convert("RGB")
     mask = np.asarray(Image.open(f"{DATA}/{stem}-mask.jpg").convert("L")) > 96
-    kind = stem.split("-area")[0][3:]
+    kind = stem.split("-area")[0].split("-", 1)[1]   # NN-<kind>-area... (test) / NNNN-<kind>-area...-<scene> (batch)
     grow = Image.fromarray(mask.astype(np.uint8) * 255).filter(ImageFilter.MaxFilter(15))   # room for the edge
     x0, y0, s = crop_box(np.asarray(grow) > 0, *base.size)
     box = (x0, y0, x0 + s, y0 + s)
@@ -115,6 +124,11 @@ def one(pipe, name, steps, guidance, stem, seed=0):
 
 
 stems = sorted(f[:-9] for f in map(os.path.basename, glob.glob(f"{DATA}/*-base.jpg")))
+if ONLY:
+    stems = [s for s in stems if s[:2] in ONLY.split(",")]
+if PART:
+    i, n = map(int, PART.split("/"))
+    stems = stems[i - 1::n]
 if len(sys.argv) == 1:
     # Each model in its own process: loading the second model in the same process was killed for RAM (the first
     # one's CPU-offloaded weights were still held; 2026-11-29, ML.txt 4.18).
@@ -124,16 +138,18 @@ if len(sys.argv) == 1:
     sys.exit(0)
 name = sys.argv[1]
 repo, steps, guidance = MODELS[name]
+guidance = float(GUIDANCE) if GUIDANCE else guidance
+out_name = name + TAG
 t0 = time.time()
 for dtype in (torch.float16, torch.bfloat16, torch.float32):
     pipe = load(name, repo, dtype)
     try:
-        one(pipe, name, steps, guidance, stems[0])
+        one(pipe, out_name, steps, guidance, stems[0])
         break
     except RuntimeError as e:
         print(name, dtype, "failed:", e, flush=True)
         del pipe; torch.cuda.empty_cache()
 print(name, "dtype", dtype, "load + first", f"{time.time() - t0:.0f} s", flush=True)
 for stem in stems[1:]:
-    one(pipe, name, steps, guidance, stem)
+    one(pipe, out_name, steps, guidance, stem)
 print(name, "total", f"{time.time() - t0:.0f} s", flush=True)

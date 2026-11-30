@@ -6,6 +6,7 @@ captioned with the test's own prompts (data_flux2_lora_set.py). Training: diffus
 train_dreambooth_lora_flux2_klein.py (v0.43.0), fp16 (the T4 has no bf16). Then the test script (in the training
 dataset) paints the 20 test masks at 512 with and without the LoRA, same seed: the A/B.
 
+v2 2026-11-30: the faint kinds 3 times in the set, 600 steps (v1: 400 steps, ML.txt 4.18).
 Out: /kaggle/working/lora/pytorch_lora_weights.safetensors, /kaggle/working/out/ (the test pictures).
 """
 import glob, os, shutil, subprocess, sys, time, urllib.request
@@ -47,13 +48,16 @@ r = subprocess.run(["accelerate", "launch", "--num_processes", "1", "--mixed_pre
                     "--train_batch_size", "1", "--gradient_accumulation_steps", "4", "--gradient_checkpointing",
                     "--cache_latents", "--use_8bit_adam", "--optimizer", "adamW",
                     "--rank", "16", "--lora_alpha", "16", "--learning_rate", "1e-4", "--lr_scheduler", "constant",
-                    "--lr_warmup_steps", "20", "--max_train_steps", "400", "--checkpointing_steps", "100000",
+                    "--lr_warmup_steps", "20", "--max_train_steps", "600", "--checkpointing_steps", "100000",
                     "--skip_final_inference", "--seed", "0"])
 print("training exit", r.returncode, "after", round(time.time() - T0), "s", flush=True)
 if r.returncode:
     sys.exit(r.returncode)
 
 shutil.copy(test, "/tmp/test.py")
-os.environ.update(FLUX_RUN="kleinbase4b-lora,kleinbase4b", FLUX_SIDE="512", FLUX_LORA=LORA)
-r = subprocess.run([sys.executable, "/tmp/test.py"])
-print("test exit", r.returncode, "after", round(time.time() - T0), "s", flush=True)
+# v2 (2026-11-30): the faint kinds x3 in the data, 600 steps. Tested on all 20; and with guidance 7 on the six
+# that v1 left empty. (v1, 400 steps on the plain set, against no LoRA: ML.txt 4.18.)
+for extra in ({}, {"FLUX_GUIDANCE": "7", "FLUX_ONLY": "01,02,03,09,10,16", "FLUX_TAG": "-g7"}):
+    env = dict(os.environ, FLUX_RUN="kleinbase4b-lora", FLUX_SIDE="512", FLUX_LORA=LORA, **extra)
+    r = subprocess.run([sys.executable, "/tmp/test.py"], env=env)
+    print("test", extra, "exit", r.returncode, "after", round(time.time() - T0), "s", flush=True)

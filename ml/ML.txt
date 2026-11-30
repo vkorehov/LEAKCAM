@@ -661,8 +661,7 @@ step3-change-long-train/output/change-long-pgl-rgb.keras.
           lower, and keeps the change net as it is (seven passes of it and a net of two
           small convolutions over its maps): THE CANDIDATE TO BUILD ON is maps.
           DECIDED (user, 2026-11-15: "ok use maps"); the design: DESIGN.md 5.3.26.
-          THE TWO NETS AS BUILT (shapes printed from the models, 2026-11-16; drawn in
-          https://claude.ai/artifact/QREJt1W9EcjCbbrjHY5qZA; also DESIGN.md 5.3.26, 5.3.28):
+          THE TWO NETS AS BUILT (shapes printed from the models, 2026-11-16; also DESIGN.md 5.3.26, 5.3.28):
             stage 1, change net, one 240x320 tile (pgl-rgb, 5 channels uint8):
               Conv1 120x160x16 (trained) > blocks 0-2 60x80x8 > 3-5 30x40x16 > 6-9 15x20x24
               > 10-11 15x20x32 (ImageNet, kept) > block 12 + 13 expand 15x20x192 (trained)
@@ -1229,7 +1228,32 @@ step3-change-long-train/output/change-long-pgl-rgb.keras.
           (kaggle-flux2/data_flux2_lora_set.py, dataset vkorehov/leakcam-flux2-lora-train); diffusers'
           train_dreambooth_lora_flux2_klein.py v0.43.0, fp16, rank 16, lr 1e-4, 400 steps x 4 accumulated (~10
           epochs), 8-bit Adam, latents cached (kaggle-flux2/lora/model_flux2_lora_kaggle.py). Then the 20 test masks
-          at 512 with and without the LoRA, same seed. Result: open.
+          at 512 with and without the LoRA, same seed.
+          Result (2026-11-30, judged by eye on review sheets lora-compare-1/2): training 64 min (9.6 s a step, loss
+          1.13 at the end), 85 s a picture at 512 (77 s without), every picture identical outside the mask, 4.5 GPU h
+          for the whole notebook. With the LoRA 6 good (hanging drops 05/06 with halos, pinhole halo on wood 07, drop
+          cluster 14, single drop with wet ring 15, wall trail 20), 5 plausible (02, 04 fresh ring, 08, 12 floor damp,
+          13 drops drawn as clear rings, 19 trail on the seam), 5 nothing (01 + 03 faint ceiling damp, 09 + 10 seam
+          seeps, 16), 3 wrong colour (11 olive damp, 17 + 18 puddles pale green). Without the LoRA at 512: about 1 good,
+          4 plausible, 11 nothing, 4 wrong (04 black burn, 15 glass disc, 17/18 green). The LoRA learned the shapes
+          (halos, wet rings, damp patches instead of discs and drains); what is left: a colour cast (yellow, brown,
+          green where water only darkens) and the faintest ceiling damp + seam seeps still not drawn.
+          Lightness only (tried the same day on the CPU, scratch lumfix.py, sheets lumfix-compare-1/2): the base's
+          pixels times (generated luma / base luma) - the base keeps its own colour, the model gives only the
+          darkening and the highlights. Every cast gone, nothing wrong left: 7 good (06, 11, 12, 14, 15, 18, 20),
+          8 plausible (04 + 07 a little sooty, 05 the drop without its halo, 08, 13 rings, 17 faint puddle, 19),
+          6 nothing (01, 02, 03, 09, 10, 16). A halo made of colour alone (05) is lost with it.
+          Open: the faint ceiling damp (01, 03) and the seam seeps (09, 10) are still not drawn.
+       LoRA v2 (user 2026-11-30: "fix the faint kinds first ... and then launch batch"; running since 09:37 UTC): the
+          same set with ceiling damp spots, fresh rings and seam seeps 3 times each (280 crops), 600 steps; tested on
+          all 20 and with guidance 7 on the six v1 left empty (notebook vkorehov/leakcam-flux2-lora-v2: the push to
+          the old name sat queued 18 min). Result: open.
+       The batch (scripts ready 2026-11-30, nothing run): kaggle-flux2/data_flux2_batch_masks.py makes the places on
+          the PC (needs output/relight-cache): on the floor / ceiling plane found like the shader series, every kind
+          as often, sizes in cm from the prompts, 2 a scene (~500); dataset vkorehov/leakcam-flux2-batch; notebook
+          kaggle-flux2/batch/ (vkorehov/leakcam-flux2-batch) paints them with the test script in 2 parts (~6 h each,
+          Kaggle's limit 12 h a run); kaggle-flux2/data_flux2_import.py at home: lightness only, the label (> 18),
+          our names in output/leaks-flux2/ (until reviewed). Tried on the v1 test outputs: 17 kept, 3 nothing.
        Obstacles:
        - klein base 4B was "Killed" (RAM) while loading, after klein 4B in the same process: the first pipeline's
          CPU-offloaded weights were still held -> the script now runs each model in its own child process.

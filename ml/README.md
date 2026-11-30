@@ -3,8 +3,8 @@
 **Design, decisions, results and status of the ML side in one place: [ML.txt](ML.txt).**
 
 What the LEAKCAM board's own net is taught with and how (firmware/NN.txt: the net; DESIGN.md 5.3.24: why it is here).
-The conventions are the ML project's (leakcam-ml, ~/leakcam), copied into this repository's skills: `ml-naming`,
-`ml-dataset-layout`, `ml-coding`, `ml-cleanup`, `ml-genai-image-edit` (.claude/skills). In short:
+The conventions are the ML project's (leakcam-ml, ~/leakcam): naming, dataset layout, coding, cleanup, image
+generation. In short:
 
 - **Stages link forward, never copy:** `step0-change-real/` (the board's own pictures, the only originals) ->
   `step1-change-synthetic/` (what is made on them) -> `step2-change-label/` (a person's review: the approved set, as
