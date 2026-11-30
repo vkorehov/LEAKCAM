@@ -1,0 +1,142 @@
+loss mass: wet 2532 vs dry 2532 (ratio 1.00, keep near 1); 100 inoperational pairs (severity weight 0)
+pairs 2958 (592 validation), wet 2532, camera failures 100, 3123 frames read in 6 s
+
+A. floor, real water as a small disc (98 frames; 'lit': also under a made light change); negatives: made light on validation frames (n 592)
+  channel                              0.1 %     0.1 % lit         0.3 %     0.3 % lit         0.6 %     0.6 % lit         1.6 %     1.6 % lit         5.0 %     5.0 % lit    found: strict / 99 %
+  plain difference (now)             0% / 0%       1% / 1%       0% / 0%       1% / 1%       0% / 0%       0% / 1%       0% / 0%       0% / 1%       0% / 0%       0% / 1%
+  log ratio                          0% / 0%       0% / 1%       0% / 0%       0% / 4%       0% / 0%       0% / 2%       0% / 0%       0% / 1%       0% / 0%       0% / 1%
+  log ratio, smooth part off         0% / 0%       0% / 0%       0% / 0%       0% / 1%       0% / 0%       0% / 1%       0% / 0%       0% / 1%       0% / 0%       0% / 1%
+  locally normalised                 0% / 0%       1% / 1%       0% / 0%       0% / 0%       0% / 2%       0% / 4%       1% / 2%       2% / 7%      8% / 10%       6% / 7%
+  1 - local correlation              0% / 0%       1% / 3%       0% / 0%       0% / 0%       0% / 0%       1% / 3%       0% / 1%       0% / 1%       0% / 6%       0% / 8%
+  gradient direction                 0% / 0%       0% / 6%       0% / 0%       0% / 0%       0% / 1%       1% / 1%       2% / 3%       2% / 3%      8% / 12%      7% / 15%
+  colour at equal brightness         0% / 0%       0% / 0%       0% / 0%       0% / 0%       0% / 0%       0% / 0%       0% / 0%       0% / 0%       0% / 0%       0% / 0%
+
+real light pairs: 9 of 1070 same-camera board pairs kept (edges agree above 0.9)
+
+B. board at 320x240, made ceiling leaks against their base; negatives: made light on the same bases (n 192)
+  channel                     small kinds 26       ... lit other kinds 6       ... lit    found: strict / 99 %
+  plain difference (now)             0% / 0%       0% / 0%       0% / 0%      0% / 17%
+  log ratio                          0% / 0%       0% / 0%       0% / 0%       0% / 0%
+  log ratio, smooth part off         0% / 0%       0% / 0%       0% / 0%       0% / 0%
+  locally normalised                 4% / 4%       4% / 8%       0% / 0%       0% / 0%
+  1 - local correlation              0% / 0%       0% / 0%       0% / 0%       0% / 0%
+  gradient direction                 0% / 0%       0% / 0%       0% / 0%       0% / 0%
+  colour at equal brightness         0% / 0%       0% / 0%       0% / 0%       0% / 0%
+
+B. board at 320x240, made ceiling leaks against their base; negatives: REAL light changes between board pictures (n 9)
+  channel                     small kinds 26       ... lit other kinds 6       ... lit    found: strict / 99 %
+  plain difference (now)             4% / 4%     38% / 38%       0% / 0%     67% / 67%
+  log ratio                          0% / 0%       4% / 4%       0% / 0%     17% / 17%
+  log ratio, smooth part off         0% / 0%       0% / 0%       0% / 0%       0% / 0%
+  locally normalised                 4% / 4%       4% / 4%       0% / 0%       0% / 0%
+  1 - local correlation              4% / 4%     23% / 23%       0% / 0%     17% / 33%
+  gradient direction                 4% / 4%     23% / 23%       0% / 0%     17% / 17%
+  colour at equal brightness         0% / 0%       0% / 0%       0% / 0%       0% / 0%
+
+real light pairs: 9 of 1070 same-camera board pairs kept (edges agree above 0.9)
+
+B. board at 1280x960, made ceiling leaks against their base; negatives: made light on the same bases (n 192)
+  channel                     small kinds 26       ... lit other kinds 6       ... lit    found: strict / 99 %
+  plain difference (now)             0% / 4%       0% / 4%       0% / 0%       0% / 0%
+  log ratio                          0% / 0%       0% / 0%       0% / 0%       0% / 0%
+  log ratio, smooth part off         0% / 0%       0% / 0%       0% / 0%       0% / 0%
+  locally normalised                0% / 15%      4% / 12%     17% / 17%     17% / 17%
+  1 - local correlation              0% / 0%       0% / 0%       0% / 0%       0% / 0%
+  gradient direction                 0% / 4%       0% / 4%       0% / 0%       0% / 0%
+  colour at equal brightness         0% / 0%       4% / 8%       0% / 0%       0% / 0%
+
+B. board at 1280x960, made ceiling leaks against their base; negatives: REAL light changes between board pictures (n 9)
+  channel                     small kinds 26       ... lit other kinds 6       ... lit    found: strict / 99 %
+  plain difference (now)             4% / 4%     31% / 31%       0% / 0%     67% / 67%
+  log ratio                          0% / 0%       0% / 4%       0% / 0%      0% / 17%
+  log ratio, smooth part off         0% / 4%       0% / 4%       0% / 0%       0% / 0%
+  locally normalised               15% / 23%     19% / 23%     17% / 17%     17% / 17%
+  1 - local correlation              4% / 4%     19% / 23%       0% / 0%     17% / 17%
+  gradient direction               12% / 12%     23% / 23%       0% / 0%     17% / 17%
+  colour at equal brightness         0% / 0%       0% / 0%       0% / 0%       0% / 0%
+Traceback (most recent call last):
+  File "<stdin>", line 7, in <module>
+  File "/usr/lib/python3.12/random.py", line 430, in sample
+    raise ValueError("Sample larger than population or is negative")
+ValueError: Sample larger than population or is negative
+
+A2. floor, cell by cell: the cells of a 0.3 % wet disc under a made light (224 cells) against all cells of 592 light-only pairs
+  channel                       area under curve   wet cells found at 1 % / 0.1 % of light cells passed
+  plain difference (now)             0.544            0% / 0%
+  log ratio                          0.504            0% / 0%
+  log ratio, smooth part off         0.775            1% / 0%
+  locally normalised                 0.831            9% / 1%
+  1 - local correlation              0.839            6% / 0%
+  gradient direction                 0.907            8% / 0%
+  colour at equal brightness         0.492            0% / 0%
+
+A2. floor, cell by cell: the cells of a 1.6 % wet disc under a made light (690 cells) against all cells of 592 light-only pairs
+  channel                       area under curve   wet cells found at 1 % / 0.1 % of light cells passed
+  plain difference (now)             0.552            1% / 0%
+  log ratio                          0.500            3% / 1%
+  log ratio, smooth part off         0.819            7% / 0%
+  locally normalised                 0.873           11% / 3%
+  1 - local correlation              0.883            9% / 3%
+  gradient direction                 0.927           13% / 3%
+  colour at equal brightness         0.543            3% / 0%
+
+A2. floor, cell by cell: the cells of a 5.0 % wet disc under a made light (1494 cells) against all cells of 592 light-only pairs
+  channel                       area under curve   wet cells found at 1 % / 0.1 % of light cells passed
+  plain difference (now)             0.581            3% / 0%
+  log ratio                          0.507            3% / 0%
+  log ratio, smooth part off         0.856            8% / 0%
+  locally normalised                 0.915           15% / 3%
+  1 - local correlation              0.915           13% / 4%
+  gradient direction                 0.946           19% / 5%
+  colour at equal brightness         0.539            1% / 0%
+
+C. board, the frame's size: 28 made small ceiling leaks (mask share median 0.00 % of the frame) under a made light, against the same bases under a made light (2 each)
+   per channel: area under the curve cell by cell, wet cells found at 1 % of light cells passed, leaks found by the hottest cell strict / 99 %
+
+  frame 320x240, windows fixed in the scene; wet cells 47, a cell = 16 px of the 320x240 frame
+    plain difference (now)      0.510      0%     0% / 4%
+    locally normalised          0.774      6%     4% / 4%
+    1 - local correlation       0.782      9%     4% / 4%
+    gradient direction          0.868      9%     4% / 4%
+
+  frame 320x240, windows fixed in pixels; wet cells 47, a cell = 16 px of the 320x240 frame
+    plain difference (now)      0.510      0%     0% / 4%
+    locally normalised          0.774      6%     4% / 4%
+    1 - local correlation       0.782      9%     4% / 4%
+    gradient direction          0.868      9%     4% / 4%
+
+  frame 640x480, windows fixed in the scene; wet cells 107, a cell = 8 px of the 320x240 frame
+    plain difference (now)      0.529      1%     0% / 0%
+    locally normalised          0.813     25%     4% / 7%
+    1 - local correlation       0.805     19%     0% / 0%
+    gradient direction          0.932     25%    11% / 11%
+
+  frame 640x480, windows fixed in pixels; wet cells 107, a cell = 8 px of the 320x240 frame
+    plain difference (now)      0.529      1%     0% / 0%
+    locally normalised          0.772     34%     7% / 7%
+    1 - local correlation       0.811     26%     4% / 4%
+    gradient direction          0.906     30%     4% / 7%
+
+  frame 1280x960, windows fixed in the scene; wet cells 278, a cell = 4 px of the 320x240 frame
+    plain difference (now)      0.539      3%     0% / 4%
+    locally normalised          0.887     36%     4% / 7%
+    1 - local correlation       0.856     23%     4% / 4%
+    gradient direction          0.880     35%     7% / 7%
+
+  frame 1280x960, windows fixed in pixels; wet cells 278, a cell = 4 px of the 320x240 frame
+    plain difference (now)      0.539      3%     0% / 4%
+    locally normalised          0.784     32%     7% / 11%
+    1 - local correlation       0.850     31%     4% / 4%
+    gradient direction          0.930     51%     4% / 11%
+
+  frame 2560x1920, windows fixed in the scene; wet cells 874, a cell = 2 px of the 320x240 frame
+    plain difference (now)      0.530      4%     0% / 4%
+    locally normalised          0.890     38%    14% / 25%
+    1 - local correlation       0.859     25%     4% / 4%
+    gradient direction          0.603     39%     4% / 11%
+
+  frame 2560x1920, windows fixed in pixels; wet cells 874, a cell = 2 px of the 320x240 frame
+    plain difference (now)      0.530      4%     0% / 4%
+    locally normalised          0.724     22%    11% / 25%
+    1 - local correlation       0.768     20%     7% / 7%
+    gradient direction          0.878     47%    14% / 14%

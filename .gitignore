@@ -133,6 +133,7 @@ tools/jlcpcb-cart/cart_api.json
 !bugs/**/*.txt
 !firmware/**/*.txt
 !tools/**/*.txt
+!ml/**/*.txt
 !android/**/*.txt
 !mechanical/**/*.txt
 *.info
@@ -155,3 +156,5 @@ __pycache__/
 
 # the BLE pairing secret shared by the BL616 firmware and the app (pairing PIN per device); never in git
 .secrets/
+# the change service's kept "before" features (server/change/change.py STORE, 39 MB each)
+server/change/kept/

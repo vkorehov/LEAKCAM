@@ -1,0 +1,1325 @@
+LEAKCAM machine learning: the change net. Design, decisions, results, status.
+SINCE 2026-11-17 (DESIGN.md 5.3.30, DECIDED): every net here runs on the SERVER, not the board. The board only
+takes and uploads pictures. The KPU rules (int8, every layer on the KPU, ~210 KB, no upsampling, no two-pass
+head: 4.3, 5.3.25/5.3.28) no longer bind; the net is chosen anew by measurement (4.11). step6-change-kmodel/ is
+retired. Board-era results stay as the baseline a server net must beat.
+State of 2026-11-14 (UTC). The one place for the ML side; DESIGN.md 5.3.24 / 5.3.25 point here.
+Details per stage: ml/README.md (data and the stages), ml/step3-change-long-train/README.md (every
+variant's table), firmware/NN.txt (the board side, the first nets). The architecture drawn:
+ml/change-nets-architecture.pdf (source: the .html beside it, printed with headless Chromium).
+Folders since 2026-11-16 (user: "separate by folders two nets", "and naming conventions"): ml/lib/ (shared:
+change_net.py, tiles.py), step3-change-long-train/ (the long-gap net, the test set), step4-change-short-train/
+(the short-gap net), step5-change-series-train/ (the series net), step6-change-kmodel/ (compile + KPU check).
+Entries before that date name the old places: step3/ = step3-change-train/, model_train_change.py = lib/
+change_net.py, model_train_tiles.py = lib/tiles.py + model_train_long.py, change-tiles-pgl-rgb-2560.keras =
+step3-change-long-train/output/change-long-pgl-rgb.keras.
+
+1. What the net is for
+   The board compares the picture now with an earlier one of the same camera. A change may be
+   only the light (sun, lamp, LEDs, a shadow) or the surface itself (water). The change net
+   says which; only a surface change goes to the server, whose water model decides "leak"
+   (DESIGN.md 5.3.22). A second output, `unreliable`, says the picture cannot be judged
+   (defocus, fog, smudge, covered lens, failed camera).
+
+2. Decisions (all the user's, 2026-11-14, in the order made)
+   2.1 Dataset in this repository under ml/, pictures and models in git LFS, by the ML
+       project's conventions (skills ml-*): the name is the label, -base / -mask siblings,
+       no CSV.
+   2.2 Decide by measurement: every idea is a variant trained on the same data, epochs and
+       seed and judged by the same report; the losers stay in the tables.
+   2.3 Small leaks first: "big leaks means our device is useless already". The first hour
+       of a leak (a drop, a damp spot of a few cm, a thin trail) is what must be found.
+   2.4 The whole wet area is not judged at all: "unrealistic case, we have wide camera".
+       A leak is a small part of what a 222 degree lens sees. Training: 90 % of the wet
+       pairs are cut to a small disc (0.1-6.5 % of the frame); was 45 % and 0.4-15 %.
+   2.5 Where a leak comes from must not matter, only that the surface's texture changed:
+       every training pair is turned by any angle, mirrored and scaled 0.8-1.25 anew at each
+       draw, both frames and labels together. Nothing multiplied on disk. Always on.
+   2.6 No net layer on the K230's CPU. A candidate is compiled and its layers counted
+       before it is trained (the int16 first net, part on the CPU: 6.3 s; int8, all on the
+       accelerator: 0.5 ms).
+   2.7 Open to every architecture; among those that pass 2.6, also the most modern.
+   2.8 Made data with Nano Banana 2 in the user's own cloud project only; never a picture
+       with a person.
+
+   2.9 The change net is not a leak detector: it holds back light-only changes (room
+       light, LEDs, shadows, sun patches, exposure) and passes every other change of the
+       scene, water or not; only the server's big model decides leak or not (DESIGN.md
+       5.3.22, 5.3.25). A non-water change passed is correct. Consequences:
+       - positives in training should be any small change of the surface, not only water
+         (today they are only water: a gap, 6g);
+       - a light-only pair passed costs an upload, never an alarm, so the strict
+         "no light-only pair in 2539" threshold is stricter than the product needs: the
+         99 % level (1 light-only pair in 100 passed to the server) is a usable working
+         point, and the tables give both.
+
+   2.10 Resolution: the camera's full frame, 2560x1920 in 64 tiles ("go with fullframe
+        then"; 1280x960 was decided the same day from 4.5 d and replaced after 4.8). The
+        net's input stays 320x240. "A leak always starts small"; "ceiling is hard case,
+        but if we will train for it, we can detect subtle changes in textures on closer
+        distances as well". Consequences:
+        - training and the test set are tiles of pictures kept at 2560x1920; the board's
+          18 pictures taken at 1280x960 are not used (no detail to learn from);
+        - the sizes that count are the centimetre ones (radius 4, 7, 12 px of the
+          1280-frame = 5, 9, 16 cm across at 2.5 m): they lead every report;
+        - board side to build and measure: DESIGN.md 5.3.25.
+        Cleaned with it: the 1280x960 test set, every 1280-trained model and log (their
+        rows are 4.6-4.8), the kmodel compiled from the 1280-trained net.
+
+   2.11 The input encoding: pgl-rgb (2026-11-15, 4.8b): the current picture in colour and
+        two difference channels made from the grey pictures (gradient direction, locally
+        normalised difference; chosen 2026-11-14 as pair-grad-lnorm with a grey picture,
+        4.5-4.6). The network: MobileNetV2-0.35 (4.8, DESIGN.md 5.3.28).
+
+3. How a variant is judged
+   The held-out real poured water (98 frames) is cut to a disc and put into its dry base:
+   radius 5 / 8 / 12 / 20 / 35 px of the 320x240 frame = 0.1 / 0.3 / 0.6 / 1.6 / 5.0 % of
+   the frame. The hottest cell of the change map decides.
+     strict   above a threshold that none of the 2539 dry and light-only pairs reaches
+              (no false alarm in the whole set)
+     99 %     above the level 99 % of those pairs stay under
+   A variant is better when it finds more small discs at the strict threshold; then at the
+   99 % level; then the cheaper one. The 15 % disc and the whole area are printed for the
+   record only (2.4).
+
+3b. Use cases (test cohorts) and the data standards (user, 2026-11-19: "we need to think tru more cohorts of
+    test data", "and devine training data standards", "add all this to ML and implement some small set of data in
+    each use case")
+   USE CASES: every situation the product meets is a cohort of the test set, judged on its own row: its light-only
+   pairs (must stay under the threshold) and its marks (must be found). output/test-2560-days
+   (data_make_test.py --days, lib/rooms.py; since 2026-11-20 a little per cohort, many cohorts (user: "dont
+   generate too many images until camera arrives", "just a little bit. but better to have various cohorts"):
+   5 light-only pairs + 6 marks each (4/7/12 px "tiny", 20/35/50 px "small", one each); 1m20s to make, 15 light
+   cohorts, 190 pairs):
+     window-sun      the sun patch through a window appears or moves (bars, the sun's own speed)
+     overcast        a grey day: only diffuse daylight drifting, no patch
+     dusk            daylight fading while the lamp comes on (cold to warm)
+     basement        no window, lamps only, switched between the checks (user: "sun has no effect ... dominated by
+                     electrical lights. which network can recognize itself probably")
+     night-leds      a dark room lit by the board's own LEDs only: the same light at both checks
+     headlights      night, a car's light across the ceiling
+     reflection      a small bright glint from water or glass moving with the sun: as small as a leak's glint
+     profile-switch  the camera's exposure / white balance jumped between the checks
+     cold-lamp       a basement lit by a cold lamp (an LED or fluorescent tube), switched between the checks
+     dark-leds       a dark room lit by the board's LEDs at high gain: grainy at both checks
+     led-cross       the board took one check in the room's light, the other with its LEDs (the photographer)
+     mixed-light     daylight at one check, the lamp at the other; the board's white balance per block (a smooth
+                     colour map, other per check)
+     lamp-in-view    a lamp facing the camera, on at both checks: clipped, its halo
+     stacked         one check several frames averaged (half the grain), the other a single frame
+     (polar, southern and dst dropped 2026-11-20 with the sun inputs: they only tested those, 4.13)
+     other-change    not water: a piece of the scene changed (must be found too: 2.9)
+     unrel-<kind>    the board's real unusable pictures (covered, person, dark, broken) against a clean one of
+                     the same camera, and made ones (fog, smudge, person: a silhouette over a third of the frame;
+                     3 each) against the same picture clean: must be flagged unreliable, never judged (D7)
+   Planned: a pet passing, the short-gap follow-ups per use case (a mark growing at 15 s / 1 min / 5 min, for the
+   short-gap net), real captures per use case from the new 120 degree camera when it arrives (the full set then;
+   until then a little per cohort).
+   DATA STANDARDS (every made pair and test picture; checked in code where possible):
+   D1 Time: a realistic UTC moment in a real IANA time zone (zone1970.tab), the second picture's UTC, the gap and
+      the zone in the name (-tz<zone, / as .>-t<unix>-g<gap>; ml-naming). Lamps follow the zone's legal clock
+      (summer time included), the sun its place.
+   D2 (dropped 2026-11-20, 4.13: no sun or time inputs; the net judges the pictures alone. The zone and time of D1
+      only place the made room's sun and lamps.)
+   D3 A room is the same room over time (lib/rooms): window, lamp, surface, LEDs fixed; only the clock, the
+      weather, the lamp's switching and the camera's state change. Its randomness keyed by day / hour, the same in
+      every process; only the sensor noise is per picture.
+   D4 Every use case is in the training too (rooms' trait shares: basement 20 %, LEDs 10 %, headlights 15 %,
+      reflection 15 %, profile switch 15 %, overcast 15 %; since 2026-11-20 cold lamp 15 %, dark (of the LED rooms)
+      30 %, LED / room light per check 10 %, white balance per block 15 %, lamp in view 10 %, averaged frames 15 %; zones uniform over zone1970.tab); a test cohort forces
+      its trait, and a pair that does not meet its use case is refused (data_make_test.py, verified: every dst pair
+      spans a real switch).
+   D5 Held out: whole made rooms (tiles.HELD_ROOMS), every 5th board picture, the ML project's held-out water;
+      the test seed 7. A generator change makes the test sets anew and reruns the baseline: never compared across.
+   D6 Labels are names and siblings (-base, -mask): no CSV (ml-naming).
+   D7 A dry picture is an empty scene: the lens clear, no person, a usable exposure. The board's pictures that break
+      it are unreliable, not dry (user, 2026-11-19: "of cause move to unreliable, this is part of life, there will be
+      someone walking or something covering camera. should flag as unreliable, is someone walking temporarily we
+      should ignore succh shot"): 34 moved to captures/board-2026-11-14/unreliable-<kind>/ (covered 15: a cloth, a
+      smudge, the lens blurred; person 7: a body, an arm, a hand; dark 11: mean grey 5.6-23; broken 1: a striped
+      frame), 40 clean board pictures stay dry. Training: half of the unreliable pairs are real (a clean picture of
+      the same camera against its unusable one, the same tile; a person's tile only where the person is: mean grey
+      difference > 12), the other half made (defocus, fog, smudge, covered). Test: unrel-<kind> cohorts in
+      test-2560-days (held out: 5 covered, 2 person, 1 dark, 1 broken), reported as the share flagged unreliable.
+      Open: the server takes the frame's "unreliable" as the tiles' mean: a person over a few tiles stays under it;
+      the share of tiles above 0.5 or the hottest tile may fit better (to be judged on these cohorts).
+   D7b The board pictures' test split is by the file name's CRC-32 (tiles.held_board), not by the position in the
+      sorted list: moving pictures out shifted every 5th one (2026-11-19). Every test set and model before it used
+      the old split: compare across it only with that in mind.
+   D8 No picture with a person to an image model; made data from procedural code only until the 222 degree lens
+      (2.8, 7).
+   D10 In focus, always (user, 2026-11-20: "we will try to produce perfectly focused pictures, so dont train on
+      unfocused pictures for real data", "only failure modes please on unfocused"): every dry, light-only and mark
+      picture is sharp (the 120 degree camera focuses by itself, DESIGN.md 5.3.31); a blurred picture is only ever
+      a failure mode: the unreliable class (defocus, fog, smudge: D7), never a dry or a mark picture. Made pictures
+      below the camera's sharpness range are rejected by the QA of 3c, not kept as dry.
+   D9 Sizes in pixels of the 1280x960 frame (x K at 2560): tiny 4-12 (5-16 cm at 2.5 m), small 20-50.
+
+3c. The permutation grid for the 120 degree camera (user, 2026-11-20; DESIGN.md 5.3.31): "dark, dim, daylight,
+    warm, cold, then it can be subdivided by light into camera as well", "light facing camera, light partially
+    facing camera and light not facing camera", "permutated by block, 3x3 block of image, so all combinations can be
+    in each block", "applied to various bases and various textures and permutated", "make each of these into
+    filenames for training", "at least 5 training pairs of each permutation. Make sure we have tried EVERY
+    permutation", "target our new 120 degree lens ... control nanobanana produces similar artificial pictures, this
+    is very important", "use nanobanana batch to produce all these".
+   FACTORS (each value a name part; ml-naming: the parameters in the file name, no CSV)
+     profile  (5)  dark, dim, daylight, warm, cold: the board's light profiles (DESIGN.md 5.3.21)
+     facing   (3)  none (no light source in view), partial (a source at the frame's edge, flare, part of a halo),
+                   full (a source facing the camera: clipped, its halo)
+     block    (9)  b0-b8, the 3x3 grid of the frame (rows top to bottom): where the profile's light and the
+                   facing source fall; every (profile, facing) in every block
+     base     (9)  basement, room, attic, outdoor-roof (outdoors under a roof), chamber-small-pipes,
+                   chamber-large-pipes, chamber-tiny, electrical-small, electrical-pipes-small
+     density  (2)  crowded (4 fixed things of the base: boiler, shelving with boxes, pipes, meters ... filling much
+                   of the frame) or spacious (open surface, at most 1 fixed thing far off): half and half, alternating
+                   over surface and view so every scene has both (user 2026-11-20: "generate crowded and spatios
+                   images 50% by 50% distribution ... need to boost variety"); in the name after the surface;
+                   no loose objects in either (they would move between a pair's two pictures)
+     surface (24)  concrete-raw, concrete-polished, woodtile-mosaic, woodtile-plank, woodtile-large, wood-bare,
+                   plaster-polished, plaster-raw, putty-polished, putty-raw, ceiling-paint, gloss-white,
+                   gloss-light, gloss-dark, gloss-textured, block-ceramic, block-silicate, block-woodfilled,
+                   block-cinder, brick-red, tile-glazed, linoleum, epoxy, osb
+     = 5 x 3 x 9 = 135 lights per scene, 9 x 24 = 216 scenes: 29,160 permutations; at least 5 pairs each:
+     145,800 pairs. A pair: the scene in one permutation's light, then the same scene with a change (a mark of
+     4-50 px, or nothing: light only) and/or the light changed; the name carries both moments' permutation.
+   THE CAMERA (the target): OV5647 behind the 120 degree phone-type lens in a voice-coil can (DESIGN.md 5.3.31),
+     2592x1944, the board's ISP and JPEG; its field of view (calculated, 120 degrees taken as the diagonal:
+     f 1.31 mm, 108 x 92 degrees = a 12.5 mm lens on full frame, 2.77 x 2.08 times the distance in view; if the
+     seller's 120 is horizontal: 120 x 105, 3.46 x 2.60; measured on arrival), no lens distortion simulated, the
+     sensor's noise and sharpness at each light, its colour) taken from typical pictures of that camera and lens
+     until ours arrive, then from ours. Every made picture is checked against it (QA, below) before use.
+   QA OF THE MADE PICTURES (genai-image-edit: drift and fidelity): per picture the measures of
+     tools/test-runner/pictures.py (edge, contrast, noise, R/G B/G, brightness) and the field of view (the size of known
+     things: tiles, blocks, pipes, against the view's distance) within the ranges of the camera's own pictures;
+     a light-only pair's two pictures structurally the same (genai-image-edit scene_drift < the calibrated line);
+     outside: rejected and made again (at most 6 tries), the rejections counted per factor.
+   PRODUCED BY Nano Banana 2.1 (gemini-nano-banana-2.1, GA on Vertex; user 2026-11-20: "use google Nano Banana 2.1";
+     the pilot ran on the legacy gemini-2.5-flash-image) in batch mode (the Batch API: half the price, answers within
+     24 h), the account and project of ml-cloud-vm only; pictures with a person never sent. COST AND SCALE: see
+     4.15 (to decide before the batch is sent).
+   STATUS (2026-11-20): bases being made (user: "this looks reasonable now, lets produce test data like that but
+     review each batch please to ensure we dont overpay for nothing, and use batch API"; the earlier "dont generate
+     images yet" lifted). One batch per base (24 surfaces x 5 views = 120 pictures, ~2 USD), a contact sheet reviewed
+     before the next base is sent. Batch API in the "global" location only (us-central1: MODEL_NOT_SUPPORTED_FOR_BATCH
+     for gemini-nano-banana-2.1). image_size "4K" is ignored by 2.1 (1200x896 back at 1K and at "4K", pilot of 5
+     pipe-closet views); the camera's 2592x1944 is not reached: the bases are upscaled, the made marks drawn at
+     the camera's resolution on top. Training stays paused until the cameras arrive.
+   BATCH 1, basement (2026-11-20, 114 of 115, ~2 USD): orientation and field of view right, believable surfaces;
+     the user: rooms "too empty and alike" (same wooden joists overhead), "add more variation in that direction".
+     From batch 2 on (data_generate_scenes.py FIXED, CEILINGS, GLOSSY): each picture gets two fixed things of its
+     base (a boiler, shelving with boxes, pipes, a meter ...; no loose objects, they would move between a pair's
+     pictures), a ceiling kind per up view (slab, joists, drywall, ducts, tiles ...), and the glossy surfaces are
+     asked satin (their lamp reflections fought the relighting). The basement stays as made.
+   PILOT 2026-11-20 (6 scenes, data_generate_scenes.py --pilot, deleted): rejected by the user ("this is bullshit
+     bases"). Seen: asked for "a 120 degree camera", the model drew square 1024x1024 round fisheye pictures with black
+     corners, nothing like the camera; a lamp in view although none was asked for; tidy show-room scenes, not the
+     cramped real places the bases name.
+   PILOT 2 2026-11-20 (1 scene, Nano Banana 2.1, the rectilinear 4:3 prompt above in data_generate_scenes.py;
+     output/scenes/pilot2/nano-banana-scene-basement-concrete-raw-down-001.jpg, kept as the reference; made with the earlier
+     view text "looking down at the floor from about 1.2 m above it"): "perfect result" (user).
+     A plain 4:3 photo filling the frame (1200x896 at 1K), believable raw concrete, even light, no source in view,
+     sharp throughout. Seen by me, not by the user: a standing person's view across a large empty room, not the
+     asked "looking down from 1.2 m"; checked again against our camera's pictures (step 1) before the batch.
+   HOW THE SCENES ARE MADE (when the cameras are here; each step checked on a few pictures before the next):
+     1. The target first: a few dozen pictures of real places of each base (basement, closet with pipes, cabinet,
+        attic ...) by our camera, every profile; pictures.py's measures and the lens's distortion and fall-off
+        measured from them (the field of view once with a tape measure; one picture per direction kept as the
+        reference sent with the requests: step1-change-synthetic/camera-ref/<down|up>.jpg).
+     2. The base: Nano Banana asked for a plain rectilinear 4:3 photo (image_config aspect_ratio 4:3), evenly lit,
+        no light source in view, the place as it really is (cramped, used, cables, dust); never "fisheye" or "120
+        degree" in the prompt: the model draws a fisheye's look, not a lens.
+     3. The camera: no lens distortion simulated (user 2026-11-20: "120 degrees wont distort that much, just need
+        to simulate similar FoV"): the prompt asks for the same field of view (~108 x 92 degrees, "a 14 mm lens on a
+        full-frame camera", the width of surface in view at the view's distance), and a typical picture of our camera
+        for that direction (down / up) goes with every request (user: "pass typical camera picture") for the field
+        of view, sharpness, noise and colour. Our code adds only what the model misses (measured: noise per profile,
+        JPEG).
+     4. The light: per block, relit with open weights on the GPU (Marigold-IID albedo + shading, Depth Anything V2
+        depth, our sources per block; IC-Light as a cross-check), never by the image model.
+     5. QA against step 1's measures (above); the user looks at a contact sheet of each base before the batch.
+     A real picture of the camera as an edit input instead of text (genai-image-edit: "the same place, a different
+     surface") is the first thing tried in step 2: it carries the camera's look by itself.
+
+4. Results so far
+
+   4.1 The input's encoding (12 epochs, before 2.4 and 2.5; logs in step3/before-geom/)
+       found, strict / 99 %:      1.6 % disc    5 % disc    15 % disc
+       luma (grey, first nets)      0 /  4        0 / 21       6 / 53
+       clahe (grey + CLAHE)         0 / 21        2 / 42       1 / 67
+       rgb (colour)                 0 /  6        0 / 24       7 / 50
+       rgb-clahe                    0 / 13        0 / 37       0 / 60
+       diff (ref, cur, cur-ref)    11 / 40       19 / 57      38 / 82
+       -> the difference encoding wins every line and is the only one that finds a small
+          disc at the strict threshold; one backbone pass instead of two. Its weak side:
+          defocus / smudge flagged unreliable in 88 % / 89.5 % (the others 100 %).
+
+   4.2 Turning the pairs (on luma, 12 epochs)
+       luma                         0 /  4        0 / 21       6 / 53
+       luma + turned pairs          0 /  8        0 / 28       0 / 58
+       -> a little better on small discs at 99 %, the dry and light-only pairs sit lower
+          (their 99 % level 0.986 -> 0.956), worse at strict in the same 12 epochs.
+          Decided on (2.5).
+
+   4.2b The plain difference under 2.4 + 2.5 (12 epochs, 320x240; strict / 99 %):
+                                  0.3 % disc   0.6 % disc   1.6 % disc   5 % disc
+       diff                         0 / 10       3 / 27       1 / 33       1 / 39
+       diff-clahe (CLAHE in all)    0 / 11       3 / 26       2 / 22       0 / 39
+       The other 320x240 variants were stopped when the resolution was decided (2.10);
+       their encodings are compared again on 1280x960 tiles.
+
+   4.3 Which nets run on the accelerator alone (int8 kmodel, nncase 2.11, compiler's IR)
+       net (input 240x320 unless said)      map     on the CPU       kmodel
+       MobileNetV2-0.35 (now)               15x20   none             210 KB
+       MobileNetV2-0.35, cut earlier        30x40   none              79 KB
+       MobileNetV2-0.35, 480x640 tile       30x40   none             339 KB
+       MobileNetV2-0.35 early, 480x640      60x80   none             187 KB
+       MobileNetV2-0.5                      15x20   none             309 KB
+       MobileNetV1-0.25                     15x20   none             186 KB
+       MobileNetV1-0.5                      15x20   none             547 KB
+       MobileNetV1-0.5, cut earlier         30x40   none              90 KB
+       MobileNetV3-small                    15x20   none             332 KB
+       MobileNetV3-small minimalistic       15x20   none             186 KB
+       MobileNetV3-large                    15x20   none            1148 KB
+       MobileNetV3-large minimalistic       15x20   none             718 KB
+       MobileNetV3-large min., cut earlier  30x40   none             126 KB
+       plain 3x3 conv net                   30x40   none             128 KB
+       V2 + top-down head (upsampling)      30x40   2 x Tile         OUT
+       the two-pass net with its head       15x20   8 small ops      OUT as built
+       MobileNetV2-1.0                      15x20   none             847 KB
+       EfficientNet-B0                      15x20   none            1390 KB
+       EfficientNetV2-B0 (2021)             15x20   none            1935 KB
+       MobileNetV4-conv-small (2024)        15x20   none             408 KB
+       ConvNeXt-tiny (2022, 12.3 M parameters), checked for curiosity on the cloud
+       machine: it does NOT go onto the K230 at all. The compiler refuses the model at
+       import, in under a second ("Only The Expr Have CheckedType Can Get It's Shape").
+       The two hours it "compiled" under the local emulation were a dead process, not a
+       slow one. Taken out of the candidates.
+       THE WINNER AS A WHOLE (4.6, the tile-trained pair-grad-lnorm net with its heads,
+       one input of three encoded channels 1x240x320x3): all on the accelerator, no CPU
+       layer, 463 accelerator ops, kmodel 242 KB. Not timed on the board yet.
+       The compiler (nncase 2.11) is x86 only: here under emulation 165 s for the
+       current net, on the cloud x86 machine 15 s (ml/infra_cloud_vm.sh, skill
+       ml-cloud-vm; it stops by itself after 3 h).
+
+   4.4 The earlier nets (firmware/NN.txt 2.3): the third net found every held-out puddle
+       as a whole at a threshold no light-only pair crossed, small areas mostly not. By
+       2.4 that measure no longer counts.
+
+   4.5 Leaving the light out by how the difference is made (the idea, not yet trained)
+       Light multiplies the picture; a subtraction keeps it, a ratio or a local
+       correlation does not. Seven encodings made before the net from both pictures
+       (plain arithmetic, 1-4 ms a pair in Python at 320x240, no net layer): the current
+       grey picture plus two of: plain difference, log ratio, log ratio without its
+       smooth part, difference of locally normalised pictures, 1 - local correlation,
+       turn of the gradient's direction, change of colour at equal brightness.
+       One held-out real wet pair against the same base under a made light change, mean
+       size of the channel inside the wet mask / over the light-only frame:
+         plain difference            22.2 / 10.8    ratio  2.1
+         log ratio                   17.9 / 13.5           1.3
+         log ratio, smooth part off  11.8 /  4.5           2.6
+         locally normalised          16.7 /  2.7           6.3
+         1 - local correlation       59.7 /  2.6          23
+         gradient direction          39.4 /  1.3          30
+         colour at equal brightness  30.2 / 89.1           0.3  (the made light changes
+                                                                 the colour; floor water has none)
+       ONE pair, a made light: a hint only. Measured properly, with no net at all
+       (step3/model_channel_stats.py, channel-stats.txt), the hint shrinks a lot:
+
+       a. Cell against cell on the floor data: the cells of a small real-water disc under
+          a made light against all cells of 592 light-only pairs. Area under the curve
+          (0.5 = chance, 1 = perfect), then wet cells found while 1 % of light cells pass:
+                                        0.3 % disc     1.6 % disc     5 % disc
+          plain difference (now)        0.54   0 %     0.55   1 %     0.58   3 %
+          log ratio                     0.50   0 %     0.50   3 %     0.51   3 %
+          log ratio, smooth part off    0.78   1 %     0.82   7 %     0.86   8 %
+          locally normalised            0.83   9 %     0.87  11 %     0.92  15 %
+          1 - local correlation         0.84   6 %     0.88   9 %     0.92  13 %
+          gradient direction            0.91   8 %     0.93  13 %     0.95  19 %
+          colour at equal brightness    0.49   0 %     0.54   3 %     0.54   1 %
+          -> the plain difference and the log ratio alone are near chance against a
+             light change; gradient direction, local correlation and local normalising
+             carry real information (0.83-0.95), the same order as the hint. None is a
+             detector by itself: at 1 % of light cells passed they find 6-19 % of wet cells.
+       b. Whole pairs, the hottest cell deciding (as the nets are judged): every channel
+          alone finds 0-12 % of small discs; the plain difference 0 %. The made hard-edged
+          shadows give single hot cells that set the threshold.
+       c. Board data (32 made ceiling leaks, 26 small): nearly nothing found at 320x240
+          by any channel; at 1280x960 locally normalised finds 15 % of the small kinds
+          against a made light, gradient direction 12 % against real light changes.
+          Only 9 real light-only board pairs passed the "scene stood still" check out of
+          1070 (the bench moves): too few to rest anything on.
+       So: the channels are inputs for the net, not a replacement for it; which of them
+       the net can use is what the seven queued trainings measure. The finer frame helps
+       the board's small leaks even without a net.
+       d. The frame's size alone (user: "go with higher resolutions experiment"): the 28
+          made small ceiling leaks under a made light against their bases under a made
+          light, cells of 16x16 px at each frame size; wet cells found while 1 % of light
+          cells pass (area under the curve in brackets), windows fixed in pixels:
+                                    320x240     640x480     1280x960    2560x1920
+          plain difference          0 % (.51)   1 % (.53)   3 % (.54)   4 % (.53)
+          locally normalised        6 % (.77)  34 % (.77)  32 % (.78)  22 % (.72)
+          1 - local correlation     9 % (.78)  26 % (.81)  31 % (.85)  20 % (.77)
+          gradient direction        9 % (.87)  30 % (.91)  51 % (.93)  47 % (.88)
+          with the windows fixed in the scene instead: locally normalised 6 / 25 / 36 /
+          38 %, gradient direction 9 / 25 / 35 / 39 %.
+          -> from 320x240 to 1280x960 the share of wet cells found goes up three to five
+             times; 1280x960 (16 tiles of the net's size) is about where it levels off,
+             the full 2560x1920 adds nothing here. The plain difference stays at chance
+             at every size. By the hottest cell a whole leak is still found in only
+             4-14 % strict: the channels feed a net, they are not one.
+          Limits: 28 leaks, painted by an image model on a 2K picture (their finest
+          detail is the model's, not the lens's), a made light. The real session decides.
+
+       Chosen (user, 2026-11-14: "select best option and continue as decided"): the
+       gradient direction as the leading difference channel, with the locally normalised
+       difference or the local correlation as the second (the three best alone). Trained
+       first: pair-grad-lnorm, pair-grad-ncc, pair-lnorm-ncc, then each alone, then the
+       remaining plain-difference variants. The best of them by the small-disc lines is
+       the encoding for the finer frame (6b) and for the nets (6c).
+       Known limit: an evenly damp, merely darker patch is itself a multiplication, as a
+       soft shadow is; inside it only the texture (gloss, the rim, drops) tells them apart.
+       The physical way around it is our own light: the picture with the LEDs minus the
+       one without holds only LED light, the same at both times (needs real pairs from
+       the device: the capture session shoots both).
+
+   4.6 Retraining at 1280x960 (2.10): step3/model_train_tiles.py, judged on the fixed
+       test set of step3/data_make_test.py (step3/output/test, whole frames, 16 tiles):
+         light-only frames, made light          168   (28 held-out dry pictures x 6)
+         real floor water as a patch            200   (radius 20/35/50/80/140 px =
+                                                       0.1/0.3/0.6/1.6/4.8 % of the frame, 40 each)
+         made ceiling leaks, held-out scenes     17   (12 of them small kinds)
+         a change that is not water              36   (radius 20/50/140 px)
+       Held out and never trained on: 5 made rooms, every 5th board picture, every 3rd
+       scene leaks were made on (with its leaks), the ML project's held-out real water.
+       Training tiles are cut anew at each draw from 69 dry pictures; changes: 400 floor
+       water patches + the made ceiling leaks of the training scenes, and other texture
+       through random shapes (2.9). Water patches change the brightness inside them by
+       23 % at the median (weakest tenth: 10 %).
+       Result (12 epochs each, MobileNetV2-0.35; found strict / 99 %; strict = above
+       every one of the 168 light-only frames):
+                                    grad+lnorm    grad+ncc     plain diff
+         floor water 0.1 % (r 20)    48 / 52      18 / 20      25 / 25
+         floor water 0.3 % (r 35)    68 / 70      10 / 22      35 / 48
+         floor water 0.6 % (r 50)    45 / 48       0 /  5      15 / 22
+         floor water 1.6 % (r 80)    28 / 38       0 /  0      12 / 18
+         floor water 4.8 % (r 140)   28 / 28       0 /  0      15 / 18
+         SMALL, the three first      53 / 57       9 / 16      25 / 32
+         not water, r 20 / 50 / 140  33 / 25 / 25  0 / 0 / 0    8 / 0 / 0   (strict)
+         made ceiling leaks (17)     6 of 17       0 of 17      0 of 17     (strict)
+         strict threshold            0.858         0.989        0.939
+       -> pair-grad-lnorm (current grey, gradient direction, locally normalised
+          difference) is the encoding: 53 % of small real-water patches found with no
+          light-only frame passed, against 25 % for the plain difference; at 320x240 the
+          best was 11 % of a 1.6 % disc. Resolution and encoding together did this.
+       ONE RUN SAYS LITTLE. The same setup (pair-grad-lnorm, MobileNetV2-0.35) trained
+       seven more times with other seeds (on the cloud machine, six at once): small
+       floor-water patches found strict 39, 40, 46, 41, 46, 48, 54 % (mean 45, the run
+       above 53); by size, strict, range over the seeds: 0.1 % 28-52, 0.3 % 55-68,
+       0.6 % 30-45, 1.6 % 15-38, 4.8 % 12-22; not water r 20: 8-75 (12 frames only).
+       So a difference under about 10 points between two single runs is noise; every
+       comparison from here on is the mean of several seeds (`--seed`). The gap to the
+       plain difference (25 %) and to the finer-map cuts (8-17 %) stands; the ranking
+       among the full backbones (4.7) does not yet.
+       Read with care: the bigger patches are found LESS (28 %): they reach past one tile
+       and past the sizes trained (radius up to 120 px), and the inside of an evenly
+       damp patch is what a shadow looks like; of the made leaks the faint ones (damp
+       spot, fresh ring, hairline trail, thin film) are missed; the light is made, not
+       real. The losers' models and logs are deleted (their rows are these).
+       No real light-only pair in the test yet (none among the held-out board pictures).
+
+   4.7 The backbones on pair-grad-lnorm, 1280x960 tiles, ONE run each (see 4.6: +-8):
+       small floor water strict / 99 %, the 4.8 % patch strict, not water r 20 strict
+         MobileNetV2-0.35 (now)        45 mean of 8     12-28      8-75
+         MobileNetV2-0.5               59 / 59          40         75
+         MobileNetV3-small             42 / 49          55         25
+         MobileNetV1-0.5               38 / 47          18         17
+         MobileNetV3-small min.        32 / 50          25         25
+         MobileNetV1-0.5, 30x40 map    17 / 18           5          8
+         MobileNetV3-large min. 30x40  10 / 22           0          8
+         MobileNetV2-0.35, 30x40 map    8 / 16           8          8
+       The finer-map cuts are clearly worse (they keep only shallow layers). The runs
+       of MobileNetV3-large, V2-1.0 and the EfficientNets were stopped here when the
+       frame went to 2560x1920; V2-0.5, the EfficientNets and MobileNetV4 were measured
+       there (4.8). The decision with all numbers: DESIGN.md 5.3.28.
+
+   4.8 "Small" in centimetres (user, 2026-11-14: "how big leak in centimeters is small?")
+       The test's sizes are pixels of the 1280x960 frame; what that is in the room
+       depends on the lens and the distance. The board pictures have no dark corners
+       (the lens's circle is wider than the sensor), so the frame holds less than the
+       lens's 222 degrees; NOT measured, taken here as about 190 degrees on the width =
+       0.15 degrees a pixel. On the lens's axis:
+         patch radius   across at 1 m   at 2.5 m     found strict / 99 % (current net; V2-0.5)
+            4 px           2 cm           5 cm         0 /  0       2 /  2
+            7 px           4 cm           9 cm         2 /  5       2 /  2
+           12 px           6 cm          16 cm        22 / 30      20 / 20
+           20 px          10 cm          26 cm        48 / 52      50 / 50
+           35 px          18 cm          45 cm        68 / 70      72 / 72
+           50 px          26 cm          65 cm        45 / 48      55 / 55
+       -> what was called "small" (radius 20-50 px) is 26-65 cm at ceiling distance:
+          NOT small. The marks the product is for (a few cm: radius 4-12 px) are found
+          in 8 % together. A 1 cm drop at 2.5 m is 1.5 px here and 3 px in the full
+          2592x1944 frame: under what any of this can see.
+       THE FULL FRAME (user: "try yes, use the full 2592x1944 frame"): 2560x1920 in 64
+       tiles, the same net and encoding, its own test set (step3/output/test-2560: the
+       same marks, twice the pixels; 75 light-only frames, 20 frames a size). ONE run:
+         across at 2.5 m     1280x960 (strict)    2560x1920 (strict / 99 %)
+            5 cm                  0                    0 /  0
+            9 cm                  2                   20 / 20
+           16 cm                 22                   60 / 60
+           26 cm                 48                   40 / 50
+           45 cm                 68                   65 / 65
+           65 cm                 45                   60 / 60
+          1 m                    28                   45 / 45
+          1.8 m                  28                   10 / 10
+         the three smallest       8                   27 / 27
+       -> the full frame finds three times as many of the centimetre marks (27 % against
+          8 %), the 16 cm mark in 60 % instead of 22 %; the 5 cm mark still never. The
+          sizes from 26 cm up do not change beyond the noise (4.6: +-8, and here only 20
+          frames a size, steps of 5 points).
+       THE NET, at the full frame, three seeds each (23:16-23:48), found strict:
+                              5 cm        9 cm        16 cm       the three     26-65 cm
+         MobileNetV2-0.35     0  0  0    20 15 10    60 60 55    27 25 22      53 53 27
+         MobileNetV2-0.5      5 10 10     5 15 40    40 50 75    17 25 42      47 37 43
+         mean of the three smallest: 25 % against 28 %; the spread between seeds of one
+         net (22-27, 17-42) is as wide as the gap. Made ceiling leaks found: 9, 8, 6 of
+         30 against 5, 10, 11.
+       -> DECIDED BY THE RULE SET BEFORE THE RUNS: MobileNetV2-0.35 stays. The wider net
+          is not clearly better on the centimetre marks and costs about twice the
+          compute (an estimate from its width), with 64 tiles a check. The one thing it
+          did that the smaller never did: a 5 cm mark found now and then (1-2 of 20).
+       THE HEAVIER NETS, one run each (2026-11-14 23:23 UTC), found strict:
+                              5 cm   9 cm   16 cm   the three   26-65 cm   compiled
+         MobileNetV2-0.35      0     15      58      25 (mean)   44 (mean)   210 KB
+         EfficientNet-B0       0     15      65      27          55         1390 KB
+         EfficientNetV2-B0     5      5      65      25          40         1935 KB
+         EfficientNet-B0 let the not-water changes through less often at the strict
+         level (found 25 / 100 / 50 % of r 20 / 50 / 140; V2-B0 0 / 0 / 0); made ceiling
+         leaks 6 of 30 both. A training epoch here 111 s and 88 s against about 37 s.
+       -> both out: level with the current net on the centimetre marks at seven and
+          nine times its compiled size, with 64 tiles a check.
+       MobileNetV4-conv-small (2024; published ImageNet weights ported to Keras by
+       step3/model_mnv4_port.py, checked against the original to 1.3e-4; KPU only, 408 KB;
+       the same training rule), three seeds (2026-11-15 06:14 UTC), found strict:
+                              5 cm       9 cm       16 cm       the three     26-65 cm
+         MobileNetV2-0.35     0  0  0   20 15 10   60 60 55    27 25 22      53 53 27
+         MobileNetV4-small    0  0  0    0  0  0   10  5  0     3  2  0       3 15  5
+         made ceiling leaks 2, 3, 2 of 30 (against 9, 8, 6). Its training loss ends where
+         the current net's does (0.24 against 0.25), but on the held-out light-only
+         frames it answers near 1 (strict threshold 0.995-0.999 against 0.84): it does
+         not carry over to pictures it has not seen. A training epoch 35-45 s.
+       -> out, clearly. THE NET IS MobileNetV2-0.35 (decided 2026-11-15, on the trial
+          data: to re-check on real-lens pictures, see 7): every candidate that fits the
+          KPU was measured at the full frame; none is clearly above it on the centimetre
+          marks and it is the smallest (210 KB).
+       TRAINED ONLY ON MARKS UP TO RADIUS 30 PX (`--rmax 30`, one run): 5 cm 5 %, 9 cm
+       25 %, 16 cm 75 %, the three 35 % (against 25 mean); but 26-65 cm drops to 8 %
+       (20, 0, 5) and 1 m and above to 0. Concentrating helps the centimetre marks and
+       loses the grown leak: next, most of the training on the small sizes and a part
+       on the rest (`--small 0.7`).
+       MOST OF THE TRAINING ON THE SMALL SIZES, A PART ON THE REST (`--small 0.7`: 70 %
+       of the changes up to radius 30 px; three seeds; `--small 0.5`, one run), strict:
+                              5 cm       9 cm        16 cm       the three     26-65 cm
+         one spread (above)   0  0  0   20 15 10    60 60 55    27 25 22      53 53 27
+         --small 0.7          0  5  5   15 10 25    65 60 70    27 25 33      37 57 52
+         --small 0.5          0          5          65          23            45
+       -> means 28 % against 25 % on the centimetre marks, 49 % against 44 % on 26-65 cm:
+          no loss of the grown leak, and no gain beyond the noise either. The training's
+          spread of sizes is not what holds the centimetre marks at about a quarter.
+          Where it stands, whatever the variant: 16 cm found in about 6 of 10, 9 cm in
+          1-2 of 10, 5 cm almost never (radius 8 px in the full frame).
+       What has not been tried and could move it: real small marks from the device (all
+       water here is floor texture from another camera, pasted); a loss that counts a
+       mark, not its cells; a finer map for the smallest (a cell is 16 px, a 5 cm mark
+       is 16 px across); more made ceiling leaks; the lens's real scale.
+       The price on the board: 64 inferences instead of 16, a stored earlier picture of
+       4.9 MB instead of 1.2 MB a camera, four times the arithmetic before the net.
+       Next: two more seeds of it; the same trained only on marks up to radius 30 px
+       (`--rmax 30`: where the product's sizes are); the lens's real degrees a pixel.
+
+   4.8b Finer tuning of the chosen encoding (user, 2026-11-15: "color no color, clahe no
+       clahe, finer tuning of selected encoding"). One thing changed at a time against
+       pair-grad-lnorm (current grey picture, gradient direction, locally normalised
+       difference); MobileNetV2-0.35, full frame, the test of 4.8; found strict, a figure
+       a run (variants: PAIR_TUNE in model_train_change.py):
+                                                 5/9/16 cm together   26-65 cm       made of 30
+         pair-grad-lnorm (as decided)            27 25 22   (25)      53 53 27 (44)   9 8 6
+         pgl-rgb      the picture in colour, 5   22 35 32 22 (28)     67 60 60 40 (57) 8 9 7 4
+                      channels
+         pgl-g2       gradient after a 2 px blur 33 15 27   (25)      63 48 53 (55)  13 8 5
+                      (1 px now)
+         pgl-rgb-g2   the two together           22 22 27   (24)      35 43 42 (40)   4 3 6
+         pgl-clahe0   CLAHE on the picture       23 17                53 48           7 9
+         pgl-ln16     lnorm window 16 px (8 now) 23 25                42 40           8 6
+         pgl-ln2s     windows 4 and 16, 4 chan.  27 13                40 17           5 5
+         pgl-g05      gradient after 0.5 px      28 20                30 28           2 5
+         pgl-ln4      lnorm window 4 px          27 17                35 17           7 6
+         pgl-chroma   + colour change at equal   30 12                32 18           5 2
+                      brightness, 4 channels
+         pgl-nopic    no picture: + correlation  20 12                25  8           5 3
+         pgl-clahe    CLAHE on both pictures     15 10                20 27           3 3
+                      before every channel
+         pgl-rgbmax   the differences on R, G, B  2  5                 0  2           1 0
+                      apart, the strongest kept
+       The variants with more than three channels also train the first convolution
+       (its new filters must learn); the others keep it frozen.
+       -> nothing moves the centimetre marks: every mean is within the spread of the
+          decided encoding (22-27).
+          CLAHE: on the picture channel no change; on both pictures first, clearly worse
+          (the difference channels are already local; CLAHE adds its own tile pattern).
+          Colour: in the difference channels it hurts (rgbmax: the strongest of three
+          noisy channels is noise; chroma: no gain). As the PICTURE it is the one
+          variant above on the 26-65 cm patches (57 against 44 mean; runs 40-67 against
+          27-53), not on the centimetre marks; it would cost a stored earlier picture
+          in colour (three times the bytes) and two more input channels.
+          Windows: narrower ones (lnorm 4 px, gradient 0.5 px) lose the larger patches;
+          wider ones are level. The two "best" together are not better than either.
+       -> DECIDED (user, 2026-11-15: "switch to color picture we have plenty of space"):
+          THE ENCODING IS pgl-rgb: five channels, the current picture in colour (R, G, B),
+          the gradient-direction change and the locally normalised difference. Both
+          difference channels are still made from the two GREY pictures, so the stored
+          earlier picture stays grey (4.9 MB a camera); only the current picture is
+          taken in colour. Its gain is on the 26-65 cm patches and is not proven on the
+          centimetre marks (inside the spread): to check again on real-lens pictures.
+          The training and model_export_kmodel.py default to it; the kept model is
+          step3-change-long-train/output/change-long-pgl-rgb.keras.
+
+   4.9 A series of checks: is it spreading? (user, 2026-11-15; DESIGN.md 5.3.26; planned)
+       After a first candidate the board checks again at 15 s, 1 min, 5 min and on with
+       a growing pause; the net sees the series, not one pair. For the ML side:
+       - what the net gets: for each step its difference channels against the picture
+         before the candidate and against the step before, with the pause; or, cheaper
+         and first to try, the 320x240 net as it is on every step and a small second
+         stage on the stack of its change maps (a few layers over time: "the changed
+         cells grow in place"). The second keeps today's net and its kmodel.
+       - why it should help the small marks most: a 5 cm mark is at the edge of what one
+         pair shows (4.8: almost never found), but the same place changing again and
+         again, in nearly the same light, adds evidence at each step.
+       - data to make (nothing stored, as now): a mark that GROWS over the steps (its
+         radius with the square root of the time for a steady drip; a trail that gets
+         longer; drops that appear one by one), at several speeds; against it the
+         negatives over the same pauses: only the light changing a little between steps
+         (seconds to minutes apart: far less than between slots), a shadow that moves, a
+         change that appears once and stays (an object: passed once, not "growing").
+       - the test, by speed: fast (clearly bigger within 15 s), medium (within 1-5 min),
+         slow (only over 25 min - 2 h); found = reported as growing with no light-only
+         series reported; and how early: at which step.
+       - real data: the capture session's "drying" steps are already a series of one
+         place over minutes; a "dripping" round (a drop every N seconds from a syringe)
+         would be the real growing series, shot at these pauses.
+       Open: whether the board reports at the candidate and adds the series, or waits
+       for growth; the pauses and how many steps.
+
+       BUILT AND MEASURED (2026-11-15; step3/model_train_series.py). One sample is a tile
+       over five pictures: before the candidate (another light), then the candidate,
+       +15 s, +1 min, +5 min in nearly the same light (the same made light; each shot its
+       own small gain, gradient and noise). Made anew at every draw: a mark GROWING at
+       three speeds (fast: bigger at every check; medium: from 1 min; slow: only at
+       5 min; radius x 1.2-1.6 a step, slow x 1.15-1.4), against: a static mark, light
+       only, a shadow that moves, a mark that dries (shrinks), a lamp switching between
+       checks. Test: 1000 fixed series from the held-out pictures and water (300 growing:
+       3 speeds x radius 4, 7, 12, 20, 35 px x 20; 700 not), one tile each; found = the
+       hottest cell above every not-growing series (strict) / above 99 % of them.
+       How the series is given to the net (all with the last check in colour and the two
+       difference channels of 2.11 per pair of pictures), ONE training each:
+                                                       growing found     5-16 cm
+         10 epochs                                     strict / 99 %     strict / 99 %
+         single        last check vs before             1 /  6            1 /  6
+         lastpair      last check vs candidate          0 /  9            0 / 12
+         lastpair-ref  + last vs before                 4 / 10            5 / 13
+         steps         each check vs the one before    13 / 26           11 / 26
+         steps-ref     + last vs before                 4 / 34            4 / 33
+         maps          the change net of 2.11 on all   13 / 50            7 / 41
+                       7 pairs, a small net (two 3x3
+                       convolutions) over its maps
+         25 epochs
+         maps                                          20 / 54           13 / 49
+         maps, another seed                            16 / 58            7 / 51
+         steps-first   steps-ref + the candidate's      7 / 41            9 / 43
+                       grey picture
+         all           the 7 pairs of maps as stacked  10 / 31           14 / 38
+                       channels, one pass
+       -> the series is what does it: one pair (single) cannot say "growing" at all.
+          Static marks and plain light score near nothing in the series variants (median
+          0.01-0.09). What sets the strict threshold: drying, the moving shadow, the lamp.
+          Fast leaks were found by maps in 0 % strict (medium 32-41 %): a mark changing at
+          every check looks the same growing and drying.
+       DRYING COUNTED AS WANTED TOO (`--dry positive`: "the mark keeps changing size in
+       place"; drying out of the negatives, reported apart), 25 epochs, one training:
+                          growing strict / 99 %   fast     medium   slow     5-16 cm   drying
+         maps             40 / 60                 40 / 60  55 / 69  24 / 51  28 / 50   23 / 46
+         steps-first      47 / 60                 46 / 62  55 / 67  39 / 50  47 / 58   32 / 38
+       -> telling growing from drying was what held the strict figures down (16-20 % ->
+          40-47 %; fast 0 % -> 40-46 %). Now the moving shadow and the lamp set the
+          threshold (highest scores 0.93-0.97).
+       MORE TRAININGS OF THE TWO (drying wanted, 25 epochs), found strict / 99 %:
+                          growing                     5-16 cm              shadow's median score
+         maps             40 / 60,  33 / 62           28 / 50,  21 / 51    0.21, 0.26
+         steps-first      47 / 60,  23 / 57, 23 / 55  47 / 58,  22 / 52,   0.63, 0.72, 0.82
+                                                      23 / 53
+       -> steps-first's first training was a lucky one; means 37 / 61 (maps) against
+          31 / 57. maps is at least as good, steadier, scores the moving shadow far
+          lower, and keeps the change net as it is (seven passes of it and a net of two
+          small convolutions over its maps): THE CANDIDATE TO BUILD ON is maps.
+          DECIDED (user, 2026-11-15: "ok use maps"); the design: DESIGN.md 5.3.26.
+          THE TWO NETS AS BUILT (shapes printed from the models, 2026-11-16; drawn in
+          https://claude.ai/artifact/QREJt1W9EcjCbbrjHY5qZA; also DESIGN.md 5.3.26, 5.3.28):
+            stage 1, change net, one 240x320 tile (pgl-rgb, 5 channels uint8):
+              Conv1 120x160x16 (trained) > blocks 0-2 60x80x8 > 3-5 30x40x16 > 6-9 15x20x24
+              > 10-11 15x20x32 (ImageNet, kept) > block 12 + 13 expand 15x20x192 (trained)
+              > heads: 1x1 64, 1x1 64, 1x1 sigmoid = change map 15x20
+                       1x1 32, avg+max pool, dense sigmoid = unreliable
+              backbone 98 800 weights, heads ~23 000, int8 kmodel ~210 KB
+            stage 2, series net: seven change maps (P0-C1..P0-C4, C1-C2, C2-C3, C3-C4)
+              stacked 15x20x7 > 3x3 conv 32 ReLU > 3x3 conv 32 ReLU > 1x1 sigmoid
+              "growing" 15x20; 11 329 weights, sees 5x5 cells (80x80 px) of all seven maps
+       DECIDED (user, 2026-11-16): shrinking is wanted too, "relevant to moderate leaks
+       only": the dry series are made from radius 20 px of the 1280 frame (about 26 cm)
+       up and count as wanted (--dry positive is the default now).
+       Open: the shadow
+       and the lamp (the LEDs' own light at the checks should make both smaller than
+       made here: to be measured on the board); how early (after which check).
+
+   4.10 Two change nets: a long gap and a short gap (user, 2026-11-16; DESIGN.md 5.3.29)
+       User: "different change net which detects changes from long times 1h, 6h etc and
+       different net to detect changes on short time intervals".
+       long gap   check slot against the slot before: the light may differ completely.
+                  The net of 4.8b (step3-change-long-train, made light changes).
+       short gap  the follow-ups (15 s, 1 min, 5 min): the same light. step4-change-short-
+                  train/model_train_short.py: both pictures in one made light (or none),
+                  the second shot jittered (gain 0.97-1.03, a faint gradient, noise sd
+                  0.5-3); "same" pairs are that jitter only; half of the changes a mark
+                  already there grown 1.15-1.6x in radius, labelled at the new rim only;
+                  half of those from radius 20 px (26 cm) up run backwards (shrinking).
+                  Same net, encoding (pgl-rgb), sizes, epochs (12) as the long net.
+       Judged on the 1000 test series of 4.9 (step5-change-series-train/model_train_series.py):
+         a. the pause pairs alone (the hottest cell of C1-C2, C2-C3, C3-C4), by the long
+            and by the short net: negatives static/light/shadow/lamp set the threshold
+         b. the series net with --pause short against --pause long (4.9: 33-40 % strict,
+            60-62 % at 99 %), two seeds each, shrinking (moderate) counted as wanted. The
+            test set's dry series are moderate only since 2026-11-16: the 4.9 numbers
+            are rerun on it, not compared across.
+       FIRST SHORT NET (no light events in its training; time-based test set, 1150 series),
+       the pause pairs alone: growing 5 % strict / 12 % at 99 % (TINY 8 / 18), shrinking
+       2 / 2: worse than the long net. It fires on every light change it never saw:
+       median scores lamp 0.93, jumping shadow 0.92, sun shadow 0.81, static 0.41,
+       light 0.39 (the strict threshold 0.987). A lamp or a shadow inside a 15 s - 5 min
+       pause must be "same" for it too -> second short net: --events 0.5 (half of its
+       "same" pairs a lamp switch, a sun-speed shadow or a jumping one). Model deleted.
+       SECOND SHORT NET (--events 0.5, step4 output/change-short-pgl-rgb-events50.keras)
+       against the long net, the pause pairs alone, the same time-based test set:
+                                   long net        short net (events)
+         growing strict / 99 %     37 / 44         17 / 47
+         TINY 5-16 cm              29 / 36         24 / 54
+         45 cm marks, fast         75 / 85          5 / 30
+         shrinking                 27 / 33          6 / 14
+         median lamp/shadow/sun    0.31/0.33/0.13  0.54/0.59/0.29
+       The two complement each other: the short net finds the small marks (half at 99 %),
+       the long net the big and shrinking ones and holds the strict threshold. Next: the
+       series net on both (--pause both: the long net's seven maps + the short net's three
+       pause maps, 10; on the board three more change-net runs a candidate tile).
+       SERIES NET, pause pairs by the long net, 25 epochs, seed 0, the time-based test set
+       (1150 series; growing, strict / 99 %):
+                          growing    TINY 5-16 cm  shrinking   sun's highest
+         maps             38 / 54    27 / 42       34 / 51     0.961
+         maps + sign      36 / 53    25 / 41       32 / 47     0.975
+         maps + sign-time 38 / 54    28 / 43       31 / 43     0.972
+       -> no gain from the cell-mean sign or the timestamp planes (inside one run's
+          spread); the sun shadow sets the strict threshold in all three. A cell mean
+          averages a moving shadow's thin dark/light strips away; the made gaps vary only
+          x0.6-1.6, little for the time plane to learn. Models of sign / sign-time deleted.
+          Against the pause pairs alone (37 / 44) the series net adds the 99 % level
+          (54) and shrinking (34 / 51 against 27 / 33).
+       MORE (2026-11-17; growing / TINY / shrinking, strict / 99 %; who sets the threshold):
+         maps seed 1           37 / 55   26 / 44   37 / 52   sun 0.941
+           -> two seeds of maps differ by 1-3 points only
+         maps + sign2          46 / 56   35 / 46   40 / 48   shadow 0.946 (sun 0.931)
+           -> +8 points at the strict threshold: the pixel shares keep a moving
+              shadow's thin strips that a cell mean loses
+         both + sign-time      39 / 60   28 / 49   33 / 52   sun 0.989
+           -> the short net's pause maps (--pause both) +6 at the 99 % level, mostly
+              small and slow marks (slow 21 / 38 against 22 / 31)
+         maps + sign2 seed 1   42 / 48   30 / 34   40 / 42   sun 0.950, shadow 0.946
+           -> sign2's gain at the strict threshold repeats (+4..+8 growing, +3..+9
+              TINY, +3..+6 shrinking over maps' two seeds); at 99 % its two seeds
+              differ by 8 (56 / 48): no gain there on average
+         both (no planes)      34 / 51   23 / 41   33 / 49
+           -> the short net's pause maps alone add nothing; both + sign-time's 60 at
+              99 % was one run (series seeds differ by up to 8)
+         both + sign2          48 / 57   37 / 46   44 / 50   sun and lamp 0.966
+           -> the best at the strict threshold so far (fast leaks 66 %, fast 45 cm
+              marks 90 %; 5 cm slow still 0-10 %); one run, +2..+6 over sign2 alone,
+              inside the seed spread
+         both + sign2 seed 1   43 / 53   29 / 41   44 / 47   shadow 0.956
+         both + sign2 seed 2   48 / 60   37 / 48   43 / 52   sun 0.947
+       MEANS over seeds (growing / TINY / shrinking, strict / 99 %):
+         maps          (2)     38 / 55   27 / 43   36 / 52
+         maps + sign2  (2)     44 / 52   33 / 40   40 / 45
+         both + sign2  (3)     46 / 57   34 / 45   44 / 50
+       DECIDED (2026-11-17): the series net reads both + sign2 (the defaults of
+       model_train_series.py; model output/series-maps-sign2-pause-both-short-pgl-rgb-
+       events50.keras, seed 0). Over sign2 alone +2 growing / +2 TINY strict, +5 / +5 at
+       99 %, shrinking +4 strict in every seed (43-44 against 40 and 40); over maps alone
+       +8 growing strict. Cost on the board: the short net's kmodel (about 210 KB) and three
+       more change-net runs per candidate tile (0.5 ms each on the KPU). Still weak: 5 cm
+       slow marks (0-10 %); sun shadows and lamps set the strict threshold. Models and
+       logs of maps, maps + sign2, both, both + sign-time and the two extra seeds deleted.
+       Shadow against leak (user, 2026-11-16: "judge by sun movement speed"): the made
+       shadows were random jumps of up to 40 px a check, not what a shadow does. Now
+       kind `sun`: an object's or a window edge's shadow moving at the sun's speed
+       (0.1-11 px a minute: distance 0.1-3 m x 2 pi/1440 x slant 1-3 / 3.5 mm a px),
+       steady, one direction, penumbra by distance; a third fade as a cloud passes. The
+       jumping kind stays at 5 %. Drying is slow: shrunk only by the 5 min check (our
+       assumption). Encodings beside the seven maps (--extra): sign (per pause pair the
+       cell's log brightness ratio: a leak one-signed, a shadow a dark/light pair, a lamp
+       everywhere) and sign-revert (+ a cell that changed against P0 and came back).
+       Test set since then: 150 sun shadows added (seed 7 as before).
+       Time (user, 2026-11-16: "each image should include timestamp", "difference of
+       timestamps should be encoded"): every series has its five times (checks at 15 s,
+       1 min, 5 min x 0.6-1.6, P0 1-24 h before); growth radius x sqrt(1 + t/tau), tau
+       fast 0.5 / medium 3 / slow 20 min (x 0.6-1.6), drying x sqrt(1 - t/tau), tau
+       10-60 min; the sun shadow moves with the real minutes. --extra time: per pair
+       log2(seconds)/17 as a plane. Variants: none, sign, time, sign-time, sign-revert-time.
+       Before the time model (fixed steps, random-jump shadows): the long net on the
+       pause pairs alone found 37 % strict / 51 % at 99 % of growing series (TINY
+       27 / 41), the jumping shadow setting the threshold (median 0.40).
+       Later, real data only (DESIGN.md 5.3.26, proposed): the time of day as inputs: local
+       clock time (lamps), the sun's height h and direction from UTC + the board's coarse
+       location; sin(h) bounds the daylight; per board the room's daylight envelope (the
+       brightness from exposure/gain with LEDs off, highest per sun height).
+       Both strategies (user, 2026-11-16, "if this is basement that could be pretty
+       invariant"): train on rooms with daylight and rooms without (lamps only); the
+       time/sun/envelope inputs dropped at random (and "unknown" for a new board), so
+       the nets work without them. The same for the camera's settings (user: "same
+       applies for exposure, white balance slots etc"): exposure x gain, the white
+       balance preset and gains, LEDs, slot, kept in each picture's EXIF; per pair their
+       ratios as planes, dropped at random in training. Skill ml-change-nets holds these.
+       Data for small changes: every small mark so far is made (floor water from another
+       camera or a made ceiling leak, scaled down); no real short-gap pair exists. Planned:
+       the capture session (5. below) with +15 s / +1 min / +5 min shots after each step.
+
+   4.11 The server's net (user, 2026-11-17: "choose better net, dont be constrained", "try to
+        have poc on server net immediately and see how it compares with results we got
+        onprem"; DESIGN.md 5.3.30)
+       The board-era net (MobileNetV2-0.35, five channels, trained) on the full-frame test set
+       (step3-change-long-train/output/test-2560: 160 floor-water marks r 4-140 px, 75 light-only,
+       30 made ceiling leaks, 12 other changes), found strict / 99 % of the light-only level:
+         TINY (5-16 cm) 22 / 28, SMALL (26-65 cm) 67 / 68 (train-long.log)
+       PoC 1 (2026-11-17/18): a frozen DINOv2-small, NO training: both pictures through it
+       (2576x1904 in 4x4 tiles of 644x476, 14x14 patches), per patch 1 - cosine of the features,
+       the frame's hottest patch its score (model_server_dinov2.py). Found strict / 99 %:
+         layer   light-only median / strict   TINY      SMALL     made ceiling leaks (30)
+           6          0.695 / 0.947           3 / 3     3 / 5     13 / 23
+           9          0.832 / 0.936          13 / 13   10 / 10    10 / 10
+          12          0.931 / 1.070           0 / 0     0 / 0      0 / 3
+       -> FAILS: a light change moves the features as much as water does (the light-only
+          frames' hottest patch is as high as the marks'); the board-era trained net finds 22 / 28
+          and 67 / 68. Untrained features are no change detector here; any backbone needs the
+          training on made light. Also slow: ~7.5 s a picture on this 5-core CPU (the 5 s
+          answer target, DESIGN.md 5.3.30). Log deleted (numbers here).
+       PoC 2 (2026-11-18): the same training as the board-era net (pgl-rgb, 12 epochs, seed 0),
+       without the KPU's limits. Found strict / 99 %:
+                                         light-only   TINY       SMALL      made     epoch
+                                         median       5-16 cm    26-65 cm   leaks
+         board-era mnv2-035 (121 k)       0.624       22 / 28    67 / 68     8/30     ~55 s
+         mnv2-100 (677 k, 15x20 map)      0.213       45 / 52    57 / 65    14/30     139 s
+         mnv2-100-up8 (820 k, 30x40 map)  0.207       45 / 48    42 / 43    11/30     145 s
+         by size, mnv2-100 strict: r4 0, r7 45, r12 90, r20 50, r35 65, r50 55, r80 35, r140 15
+         (board-era 5, 5, 55, 60, 70, 70, 40, 20)
+       -> the wider net doubles the centimetre marks (9 and 16 cm: 45 and 90 % against 5 and
+          55 %) and answers light-only frames far lower (median 0.21 against 0.62); 26-65 cm
+          -10 strict (inside one run's spread?).
+       SEEDS of mnv2-100 (strict / 99 %; made leaks strict):
+         seed 0   TINY 45 / 52   SMALL 57 / 65   made 14   light-only median 0.21
+         seed 1   TINY 28 / 28   SMALL 47 / 47   made 11   median 0.56
+         seed 2   TINY 32 / 38   SMALL 35 / 50   made  8   median 0.79
+         mean     TINY 35 / 39   SMALL 46 / 54   made 11
+         board-era mnv2-035, three seeds (4.8): the three smallest 27, 25, 22 (mean 25); 26-65 cm
+         53, 53, 27 (mean 44); made leaks 9, 8, 6 (mean 8)
+       -> mnv2-100 is the server's long-gap net for now (decided 2026-11-18): +10 on the
+          centimetre marks (every seed above every board-era seed: 28-45 against 22-27), level
+          on 26-65 cm, +3 made ceiling leaks. A real but modest gain; its seeds spread widely
+          (the light-only median 0.21-0.79: training not settled in 12 epochs). Speed, this
+          5-core VM, one 2560x1920 frame of 64 tiles with the encoding: 1.06 s (board-era net
+          0.73 s): two cameras ~2 s, inside the 5 s answer (DESIGN.md 5.3.30). Kept: seed 0
+          (output/change-long-pgl-rgb-mnv2-100.keras, train-long-mnv2-100.log); seeds 1-2
+          deleted. Next: more epochs (does the spread shrink?), then the short and series nets
+          on it.
+       24 EPOCHS (2026-11-18, here on the CPU), mnv2-100:
+         seed 0   TINY 47 / 47   SMALL 65 / 65   made 15   light-only median 0.79
+         seed 1   TINY 35 / 35   SMALL 52 / 52   made 14   median 0.86
+         mean     TINY 41 / 41   SMALL 58 / 58   made 14.5  (12 epochs: 35 / 39, 46 / 54, 11)
+       -> longer training helps every measure: mnv2-100 at 24 epochs is the server's long-gap
+          net (output/change-long-pgl-rgb-mnv2-100-ep24.keras); the 12-epoch model and the
+          seed-1 model deleted.
+       PoC 3 (2026-11-18, GPU machine: one L4, us-central1-a; DESIGN.md 5.3.30): a pretrained
+       DINOv2, FROZEN, with a trained head (Lin et al. 2024: per 14-pixel patch the two pictures'
+       features projected, |difference|, product, + the pgl difference channels pooled; two 3x3
+       convs at 30x40, pooled to 15x20), the same made pairs and test, 12 epochs, seed 0
+       (model_train_long_dinov2.py; ~100 / 135 s an epoch, the test report 13-16 min):
+         dinov2-small (22 M frozen, 0.8 M trained)  TINY 27 / 27  SMALL 65 / 65  made 16
+         dinov2-base  (86 M frozen)                 TINY 17 / 33  SMALL 62 / 80  made  5
+       -> no gain on the centimetre marks over the board-era net (22 / 28), behind mnv2-100
+          (41); base better only on big marks (r80 75 %, r140 60 % against 20-35) and at 99 %.
+          Frozen features do not single out a few-pixel stain against light.
+         dinov2-small frozen, seed 1                TINY 27 / 33  SMALL 67 / 78  made  8
+         dinov2-small, last 4 blocks TRAINED too (lr 1e-5; 7.9 M trained), seed 0:
+                                                    TINY 50 / 50  SMALL 82 / 82  made 16
+           by size strict: r4 25, r7 40, r12 85, r20 70, r35 85, r50 90, r80 80, r140 60
+       -> the best so far on every measure, and the first net to find the 5 cm mark (r4) at the
+          strict threshold (25 %; every other net 0-5 %).
+         dinov2-small, last 4 blocks trained, seed 1:
+                                                    TINY 77 / 78  SMALL 87 / 87  made 19
+           by size strict: r4 55, r7 80, r12 95, r20 80, r35 90, r50 90, r80 90, r140 70
+         dinov2-small, ALL 12 blocks trained:       TINY  2 / 13  SMALL 58 / 62  made  6
+       -> DECIDED (2026-11-18): the server's long-gap change net is DINOv2-small with its last
+          4 blocks trained (lr 1e-5) and the head (lr 1e-3), 12 epochs. Mean of 2 seeds: TINY 63
+          strict (50, 77; mnv2-100 at 24 epochs 41, the board-era net 22), SMALL 84 (58; 67),
+          made ceiling leaks 17.5 of 30 (14.5; 8), the 5 cm mark 40 % (0; 5). Both seeds above
+          every run of every other net on the centimetre marks. Training every block wrecks the
+          pretrained features (TINY 2 %); frozen gives too little (27 %).
+          Cost: on the L4 a test pair (both 2560x1920 pictures, 64 tiles each, the encoding on
+          the CPU included) 2.5 s; on a CPU several times that (frozen PoC 1: ~7.5 s a picture
+          on 5 cores): serving wants a GPU (DESIGN.md 5.3.30).
+          The models (.pt) stay on the GPU machine's disk (us-central1-a, stopped).
+       More runs (2026-11-18 evening, one seed each unless named; TINY / SMALL strict / 99 %):
+         dinov2-small tune4, seed 2                 TINY 48 / 60  SMALL 82 / 87  made 13
+         dinov2-small tune2                         TINY 23 / 42  SMALL 58 / 80  made 13
+         dinov2-small tune6                         TINY 52 / 68  SMALL 85 / 88  made 17
+         dinov2-small tune8                         TINY 18 / 27  SMALL 75 / 82  made 11
+         dinov2-small tune4, --scale 3 (45x60)      TINY 18 / 47  SMALL 60 / 85  made  5
+         dinov2-small LoRA r8 (q/v, 0.9 M trained)  TINY 15 / 45  SMALL 62 / 83  made  6
+         dinov3-small (vits16) tune4                TINY  0 / 32  SMALL  0 / 73  made  0
+         dinov3-small (vits16) LoRA r8              TINY  0 / 42  SMALL  0 / 77  made  0
+       -> tune4 over 3 seeds: TINY 58 strict / 63 at 99 % (50, 77, 48), SMALL 84, made 16 of 30:
+          seed 1 was lucky, the decision stands (still far above mnv2-100's 41). 4-6 trained
+          blocks is the range; 2 learns too little, 8+ overfits. Finer patches and LoRA lose
+          (strict TINY 15-18). DINOv3 (licence granted 2026-11-18, own Meta licence, DINOv2 is
+          Apache 2.0) scores 1.000 on some light-only frame, so nothing passes the strict line,
+          and at 99 % it is still behind DINOv2: not taken (one seed, same recipe; its features
+          may want another learning rate). Losing models (.pt) to delete on the machine at its
+          next start: tune2, tune6, tune8, scale3, lora8, both dinov3.
+       DINOv3's learning rate (2026-11-19 05:41-07:21 UTC, the backbone's own rate --bblr, tune4, one seed):
+         dinov3-small tune4, bblr 3e-6              TINY 23 / 35  SMALL 60 / 78
+         dinov3-small tune4, bblr 3e-5              TINY 28 / 42  SMALL 68 / 83
+         dinov3-small frozen (tune 0)               not finished: the machine's 3 h stop came first (07:21)
+       -> with a lower rate DINOv3 now passes the strict line, but stays far behind DINOv2 tune4
+          (58 / 63, 84): not taken; the decision stands. Its models (.pt) join the list above.
+       -> DINOv3 closed (user, 2026-11-19: "keep DINOv2 for now, decided"): the frozen run is not rerun.
+ mnv2-100 at full frame with five channels was never
+          run before (4.7 stopped V2-1.0 when the frame changed). The upsampling head (30x40)
+          adds nothing on TINY and loses on SMALL: dropped, model and log deleted.
+          The 5 cm mark (r4) stays at 0 strict for all.
+
+       ONE NET (user, 2026-11-18: "single arch please, no any mobilenet anymore, we need to select one best
+       net"): DINOv2-small, last 4 blocks trained (seed 1's model, output/change-long-dinov2-small-tune4-seed1.pt,
+       served as ONNX: server/change/) is the only architecture. Every MobileNet model is deleted (the board-era
+       change-long-pgl-rgb, mnv2-100-ep24, the short-gap events50 and the series net); the mnv2 rows above stay as
+       the record of why. The short-gap and series nets are to be rebuilt on the DINOv2 backbone.
+
+   4.12 The sun as input; one net or two (user, 2026-11-19: "encode to input sun location average by timezone. so we
+        can estimate speed of daylight changes comparing to speed of leak changes. Also find tuning for separate
+        fast and long differences do we need two nets?")
+       Inputs (lib/daylight.py): the zone's reference point (zone1970.tab) stands for the board's place; per pair
+       sin(sun height) at both moments, its change, its speed per hour now, log2(gap s)/17, local hour sin/cos; one
+       constant plane each into the head (--cond 1), all zero ("unknown") for 30 % of the training pairs.
+       Made light by the clock (--timed 1, lib/daylight.scene, our numbers): a room's daylight share (0 = basement,
+       30 % of rooms), clouds, a lamp switched by the local hour, direct sun whose patch edge moves at the sun's own
+       angular speed (0.1-3 m from the surface, slant 1-3, 3.5 mm a px). The light change's strength 0-1 scales
+       change_net.light (s = 1: the old pictures exactly). Long gap 1-24 h: strength median 0.94; short gap
+       15 s - 5 min: mostly 0 (a lamp 3 %, a sun edge moving 7 %, median 3.5 px); --events 0.5 makes half of the
+       short light-only pairs eventful.
+       Test sets (data_make_test.py --timed, seed 7, place and times in every name): output/test-2560-long-timed
+       (75 light-only, 160 floor-water marks r4-140; no real pair: held-out board pictures an hour apart never
+       stood still) and output/test-2560-short-timed (light-same/lamp/cloud 25 each, light-sun 50, one real pair
+       161 s apart; new marks, grown rims 1.15-1.6x and shrinking rims, 20 per radius). Plain test-2560 stays for
+       comparing with 4.11.
+       (The two timed sets were made anew later the same day with the time zone's name in every name and the lamps by
+       the legal clock (ML.txt 3b D1): not the same pictures as the numbers below; the short set is not kept.)
+       Round 1 (2026-11-19 12:40-13:35 UTC, GPU machine, four at once, 150 s an epoch; tune4, 12 epochs, seed 0;
+       strict / 99 %; growing / shrinking = the mean over their radii):
+                           long-gap test               short-gap test
+                           TINY      SMALL     TINY      SMALL     growing   shrinking
+         1 long            33 / 45   70 / 77   57 / 62   75 / 83   35 / 39   14 / 19
+         2 long + sun       0 / 47    0 / 77   53 / 58   83 / 85   36 / 43   17 / 24
+         3 short           47 / 52   82 / 83   35 / 52   72 / 77   38 / 49   46 / 61
+         4 both + sun      32 / 32   78 / 78   25 / 53   58 / 82   34 / 58   24 / 44
+       -> the sun inputs: no gain on made data (2 against 1 inside one run's spread; 2's long-test 0 strict is one
+          light-only frame at 1.000). Expected: on made light the clock only scales the change's strength; its
+          worth needs real pictures over days. Only the short-gap training learns shrinking rims (46 strict against
+          14-24); it was also best on the long test (one seed). Round 2 (seeds 1, and both without sun) follows.
+          Logs of the kept nets: step3-change-long-train/train-long-timed-seed1.log, train-short-timed.log.
+       Round 2 (13:40-14:40 UTC, the same set-up):
+                           long-gap test               short-gap test
+                           TINY      SMALL     TINY      SMALL     growing   shrinking
+         1 long seed 1     65 / 70   87 / 88   45 / 72   70 / 83   27 / 42   16 / 27
+         3 short seed 1    67 / 75   80 / 83   35 / 62   60 / 78   30 / 48   38 / 56
+         both, no sun      20 / 47   67 / 82    2 / 50   38 / 65   23 / 45   17 / 38
+         4 both + sun s1    0 / 37    0 / 82   47 / 62   78 / 85   53 / 63   49 / 60
+       -> the joint net swings by up to 50 points between runs (seed 1 with sun the best on the short test, 0
+          strict on the long one; without sun the worst): not dependable. Shrinking is learned only with short
+          pairs in the training (short 38-46 strict, long 14-16). Kept: change-long-dinov2-small-timed-tune4-seed1.pt
+          (the long net: best on its test) and change-short-dinov2-small-timed-tune4.pt (seed 0: shrinking 46 / 61,
+          growing 38 / 49 on its test); every other model of 4.12 and their seed's twins deleted on the GPU machine.
+       DECIDED (user, 2026-11-19: "ok decided Best so far: two separate nets, not one joint net"): a long-gap net
+       (check slot against the slot before) and a short-gap net (the follow-ups, 15 s - 5 min), both DINOv2-small
+       tune4, trained separately; no joint net (it lost the strict line in both seeds: one light-only frame at
+       1.0). The sun inputs: no gain on made light per picture; in made rooms over days they help a lot and are
+       DECIDED as inputs (4.13).
+
+   4.13 Made rooms over days: does the sun's place help with a history? (user, 2026-11-19: "The sun's real value
+        would show on real pictures taken over days, imitate this")
+       lib/rooms.py: a room keeps its window (bearing, size, bars), so the sun patch falls on the same place whenever
+       the sun stands in the same place (x by the sun's bearing against the window's, y and length by its height),
+       moves at the real speed, shows only in sun (clouds per day and hour); a window-side gradient by the daylight,
+       a lamp at a fixed spot on a schedule, 20 % basements; exposure, light colour and noise by the level. A check
+       pair 1-24 h apart plus the history: the same room at the second moment's sun position 1-3 days before,
+       without the change (its own clouds and lamp). Test set output/test-2560-days (data_make_test.py --days:
+       light-patch 50, light 25, floor-water r4-140 20 each; -hist.jpg beside every pair).
+       Runs (--gap days, tune4, 8 epochs to fit the machine's 3 h, seed 0): A the pair; B + the sun inputs;
+       C + the sun inputs + the history picture (its features and |current - history| into the head).
+       Results (2026-11-19 14:47-15:31 UTC, the first test-2560-days: window rooms 75 light-only pairs, 50 with
+       the patch, and floor water; before the use cases of 3b):
+                                  strict threshold   TINY 5-16 cm   SMALL
+         A the pair                     0.996           22 / 55       80 / 88
+         B + the sun inputs             0.836           70 / 72       92 / 92
+         C + sun + history          report cut by the machine's 3 h stop (log on its disk)
+       -> in a room that stays itself over days the sun's place helps a lot: no light-only pair above 0.84 against
+          0.996, three times the 5-16 cm marks at the strict line (one seed; the gap far beyond one run's +-8).
+       DECIDED (user, 2026-11-19: "nice results decided, for sun and timezones and time"): the sun's place, the
+       time zone and the time are inputs of the change nets (DESIGN.md 5.3.30); the bearing added (12 values).
+       Next: the use cases of 3b with the sun inputs (12) and the history, A / B / C again, two seeds.
+       Round 3 (2026-11-19 19:54-21:00 UTC, 12 epochs, the use-case test set test-2560-days of 3b: 12 use-case
+       cohorts, 110 light-only pairs, TINY / SMALL 72 each, plus the unrel cohorts; the sun inputs 12 values):
+                                  strict threshold   light median   TINY strict / 99 %   SMALL strict / 99 %
+         A the pair                     0.957            0.55           64 / 64              89 / 90
+         B + the sun inputs, seed 0     1.000            0.58            0 / 6                0 / 44
+         B + the sun inputs, seed 1     0.965            0.38           38 / 46              67 / 72
+         C + sun + history              1.000            0.93            0 / 0                0 / 0
+       unrel cohorts (covered 5, dark 1, person 2): flagged unreliable 100 % by every net; A also scored a change
+       on them above its strict line (100 %), B none.
+       -> on the use cases the first result does NOT hold: the pair alone is the best, the sun inputs swing between
+          seeds (one light-only pair at 1.0 in seed 0) and lose, and the history picture breaks the light-only
+          pairs (median 0.93). The first round's gain came from window rooms only (its test had no basement, LEDs,
+          headlights, reflection, profile switch or overcast cohorts).
+       DECIDED (user, 2026-11-20: "Without sun inputs (A) is clearly best. ok, lets abandon sun input by time. always
+       better judge by picture", "concentrate on more experiment with that net", "KPU will tell you how much daylight
+       instead for taking best picture. once picture taken backend net should concentrate on finding differences
+       from pictures taken, it will recognize sun by itself"; replaces the 2026-11-19 decision above): the change
+       nets get the two pictures only: no sun, time or time zone input, no history picture; no time zone is kept
+       for a board (DESIGN.md 5.3.30). The code is gone (2026-11-20): --cond and --history in
+       model_train_long_dinov2.py, the export's `sun` input, lib/daylight.cond / COND / PLACES / cond_of_name,
+       tiles' sun inputs and history, the test set's -hist.jpg (deleted from output/test-2560-days), the change
+       service's X-Zone / X-Times. Kept for MADE data only: lib/rooms and lib/daylight.scene still place a sun patch,
+       clouds and lamps by a realistic UTC moment, so the net learns light changes from the pictures. Models to
+       delete on the GPU machine at its next start: every -sun and -sun-hist model of 4.13 (rounds 1 and 3: B seed
+       0, B seed 1, C) and the 4.12 sun runs if any are still there; A (change-days-dinov2-small-tune4.pt) stays.
+       Next: 4.14.
+
+   4.14 More experiments with the pair alone (PAUSED until the 120 degree cameras arrive, user 2026-11-20: "pause
+        training until camera arrives"; the L4 was out of stock in us-central1-a all morning, never started; PLANNED 2026-11-20; user: "concentrate on more experiment with that
+        net"). Baseline: A of round 3 (--gap days, tune4, 12 epochs, one seed): TINY 64 / 64, SMALL 89 / 90, light-
+        only median 0.55, strict line 0.957. Goal: TINY and SMALL up at the strict line while no light-only pair
+        rises (the strict line is set by the worst light-only pair). Every run: the use-case set test-2560-days and
+        the plain test-2560 (comparison with 4.11). On the L4 four runs at once, ~150 s an epoch each: a round of four
+        12-epoch runs with their reports ~1 h; three rounds fit one 3 h start of the machine (then it stops itself).
+       Round 4 (~1 h): how much does A move?
+         A seeds 1, 2, 3 (as round 3's A) + A at 20 epochs (seed 0; 4.11 showed longer training helped)
+         -> A's spread (round 3 had one seed; tune4 seeds spread 48-77 TINY in 4.11) and whether 12 epochs is short.
+       Round 5 (~1 h): the training mix and the small marks (each against the round-4 mean)
+         a) --gap days with the plain made light mixed in (half the pairs from --gap long --timed 1: more kinds of
+            light than the rooms make; a new GAP value "days+long" in lib/tiles, a few lines)
+         b) --small 0.5 (half the changes up to radius 30 px: the centimetre marks drawn more often; lib/tiles.P_SMALL,
+            never tried on DINOv2)
+         c) the light-only share up (LIGHT 0.33 -> 0.45) and their weight up (LIGHT_WEIGHT), against the light-only
+            pairs that set the strict line
+         d) tune5 (between tune4 and tune6: 6 had the best TINY at 99 %, 52 / 68, in 4.11)
+       Round 6 (~1 h): the two best of round 5 combined, two seeds each, against round 4's spread; the winner becomes
+         the served long-gap net only when its mean beats A's mean by more than the seeds' spread (export:
+         model_export_onnx.py, server/change).
+       Not again (tried, 4.11-4.13): frozen backbones, all 12 blocks trained, tune2 / tune8, --scale 3, LoRA, DINOv3,
+       the joint long + short net, sun / time inputs, the history picture.
+       Cost: about 3 h of the L4 (one start; the 3 h stop is the bound), runs in parallel as in 4.12.
+
+   4.16 The photographer net, first experiment (DONE 2026-11-20; DESIGN.md 5.3.21 "The photographer net"; user:
+        "start training", "use same generated test data for now", "maybe add some pre-trained net as experiment")
+       step4-photographer-train/model_train_photographer.py: the made scenes (3c, 124 so far) relit per block on the
+       fly (lib/photo_light.py, provisional level bands and LED rule), 224x168; outputs per 3x3 block wb profile (5),
+       exposure profile (5), facing (3), per frame LED power (5); held out by surface (gloss-dark, brick-red, osb,
+       putty-raw). Three bases, 6 epochs x 120 steps x 16 on this CPU: MobileNetV2 ImageNet, the same from random
+       weights, ResNet-18 ImageNet. Logs: train-<net>.log. Facing accuracy alone is flattered (most blocks: none).
+       RESULT (2026-11-20, 6 epochs each, held-out accuracy at the end):
+         net                     wb     exposure  facing  led
+         MobileNetV2 ImageNet    0.760  0.724     0.994   0.719
+         MobileNetV2 random      0.597  0.661     0.983   0.693
+         ResNet-18 ImageNet      0.756  0.733     0.994   0.729
+       Pre-training buys ~16 points on the white-balance profile; MobileNetV2 and ResNet-18 the same: MobileNetV2
+       stays the base (proven on the KPU, smaller). Still learning at epoch 6 (loss falling): longer runs next.
+       Caveats: the held-out set grew from 20 to 21 scenes between the first run and the other two (scenes added
+       and renamed during the run); the labels are the provisional bands of lib/photo_light.py, not bench winners.
+       Cleaned 2026-11-20: the random-weight MobileNetV2 and the ResNet-18 models (their rows above); kept
+       output/photographer-mnv2-seed0.pt.
+
+   LEAKS ON THE SCENES (2026-11-20, step1-change-synthetic/data_generate_leaks.py, output/leaks): the way of
+     data_generate_board.py on the new scenes, Nano Banana 2.1: a floor leak on a down view, a ceiling leak on an
+     up view, small kinds only, asked per 3x3 block; only the model's difference kept (the mask), the rest the
+     scene's own pixels. First 10 (~0.80 USD with 13 rejected tries: puddles and wall trails changed too much of
+     the floor): "leaks are very good now" (user). Weak: the ceiling fresh ring barely visible (its prompt to be
+     made stronger); a "floor" drop landed on a wall where the down view shows mostly wall.
+     Not used for leaks: FLUX.1 Fill or any open-weights inpainting (user 2026-11-20: "dont use FLUX.1 it was
+     disaster before"; local SD1.5 inpainting hallucinated drains and discs in small masks in the leakcam project).
+
+   RELIGHTING (2026-11-20, step1-change-synthetic/data_relight_scenes.py, output/relit; user: "work on lighting
+     change in gpu please", "we need to have permutation of different lighting next", "go with 5GB"): per scene once
+     on the GPU Marigold-IID lighting (albedo) + Depth Anything V2 small (3D points, normals with the 108 degree field
+     of view), ~1 s a scene on an L4 (250 scenes, cache output/relight-cache); then every permutation (5 profiles x
+     3 facings x 9 blocks = 135 a scene, 33,750 pictures, ~5 GB) on the CPU: a point source of the profile's colour
+     and power, falling off with the square of the distance, Lambert on the normals, screen-space shadows from the
+     depth, a low ambient; a facing source seen as a small clipped lamp with 1/r^2 glare (full) or its glare from the
+     frame's edge (partial); exposure metered on the room, then the sensor's noise and gamma. Names
+     marigold-relight-<scene>-<profile>-<facing>-b<B>.jpg, -base.jpg the even-lit scene (a light-only pair).
+     First version (a flat white disc for the lamp, ambient too strong) rejected by me on the contact sheet; the
+     second: lamps, light pools and the dark profile's grain right, pools a little spotlight-like, weak shadows.
+     GPU: us-central1-a out of stock (L4) all day; a new leakcam-ml-gpu made in us-east4-a (user: "try other
+     zones"); torchaudio of the Deep Learning image does not load (removed), cv2 installed. My mistake: a `pkill -f`
+     on the machine matched the shell of my own ssh command and killed it (the never-kill-by-pattern rule): PIDs from
+     `ps` instead.
+     Then (user: "cloud is too expensive", "will continue this project on home windows PC"): the GPU machine stopped
+     at 29,643 of 33,750 pictures; only the 250 caches (2.46 GB) came down (the cloud's SSH tunnel gave 1.4 MB/s: the
+     16 GB of pictures would have outlasted the machine's stop); every cloud machine, disk and bucket deleted. The
+     whole render runs again on the PC from the caches (C:\hw\LEAKCAM\ml, venv C:\hw\tools\mlvenv, 7 workers,
+     ~370 pictures a minute; log step1-change-synthetic/render-pc.log). Obstacle: the first PC run (started over
+     ssh, 17:05 UTC) died with that ssh session at 17:48 UTC after 574 pictures (Windows OpenSSH ends a session's
+     processes when it closes); restarted 19:05 UTC as its own process (start-render.ps1: Win32_Process Create via
+     CIM), which outlives the ssh session; all 33,750 done 20:40 UTC. Review (2026-11-20): the floor views look
+     right; the far room views (1 m, 3 m) do not: the back wall glows as a flat panel with hard edges, the floor in
+     front stays dark, the window frame gets bright stripes. Suspected cause: cache() turns each normal to face the
+     camera by the sign of its z part, which is noise on surfaces seen at a grazing angle (floor, side walls,
+     frames), so many of them point away from the light; the right test is the view ray (n . p < 0). Also the
+     screen-space shadow treats small depth jumps as blockers. Fix (user: "fix", "run it tomorrow"): orient the
+     normals by the view ray in render() (no new caches), a larger shadow bias, a softer light edge; re-render the
+     far views only. Done 2026-11-21: confirmed 78 % of the room's normals pointed away (the floor and ceiling all);
+     facing_camera() by the view ray + shadow bias 0.12: floor, ceiling and side walls now lit with gradients. Since
+     the bug hit every slanted surface, the whole grid is rendered again (not only the far views). Also fixed: a
+     "partial" source of the middle block landed inside the view (1.4 x a near-zero ray); now just past the
+     nearest frame edge.
+   CAMERA LOOK (user 2026-11-21: "get how typical our camera current shoots and make similar looking light", "match
+     in resolution and lighting to real camera", "only take most sharp pictures out of our camera for reference").
+     Reference: step0-change-real/board-2026-11-20 cam1 (edge score at full size: room 0.22, LEDs ~0.115; cam0 out
+     of focus, 0.05, not used). Real cam1 vs the clean renders: 1st..99th percentile 0.21-0.27..0.52-0.65 (renders
+     0.06..0.57-1.0), saturation 0.04-0.06, corners 0.72 of the centre (renders ~1.0), edges spread over ~5 px,
+     little grain, a white-balance cast of +-5-10 %. lib/camera_look.py models it: upscale to 2592 x 1936, lens
+     blur (sigma 1.5-2.8 px), veiling haze 10-22 % + black lift, vignetting 0.35-0.58 linear with a corner tint, a
+     partial grey-world white balance (a cast stays), auto exposure, the ISP's denoised grain (more with gain),
+     gamma, flat tone (contrast 0.65-0.85) and saturation. Optics and tone fixed per scene (one unit; the -base is
+     the scene through the same unit: output/scenes-camera/), white balance and noise per shot. Fitted look: range
+     0.20-0.29, sat 0.02-0.05, corners 0.74-0.88, edge 0.09-0.20. Full render on the PC: ~95 pictures a minute
+     (the full size costs 4x), ~6 h, ~0.45 MB a picture (~15 GB). The leaks get the same look with their scenes'
+     light (LEAKS RELIT, below).
+   LIGHTING v3 (2026-11-21/22; the render with one point light per block was stopped at 81 %, user: "too many
+     point lights ... in reality there will be multipoint lighting and rarely singlepoint", "looking like computer
+     game, not like realistic lights", "still light profile is very directional, use wider light"; "much better
+     lighting" for v3). The profile x facing x block grid is gone: each scene gets 135 shots, each drawing a setup:
+     ceiling 30 % (1-4 fixtures of one white: warm / neutral / cold), mixed 20 % (a window + 1-2 warm lamps),
+     window 18 %, lamps 14 % (2-3), dark 10 % (a faint spill: high gain, the LEDs needed), bulb 8 % (the only hard
+     light). Sources are areas sampled 4-8 times (soft shadows; panels and windows across their face only), lit at
+     a quarter of the size with smoothed normals, wrapped Lambert, falloff 1/(d^2 + size^2 + 0.15), bounce (the lit
+     albedo blurred wide, x1.2-2) and ambient 30-55 % of the direct; times the fine part of the photo's own shading
+     (its contact shadows; the broad part carried the photo's light direction into every setup). Free lamps stay out
+     of view (drawn in mid-air they looked like game objects); a ceiling fixture in view is a small clipped disc.
+     Names: marigold-relight-<scene>-<setup>-<NNN>.jpg. The per-block probe frames of the photographer net are
+     lib/photo_light.py, not this. Full render: ~1 s a picture on the PC; started 2026-11-22, stopped after 5
+     pictures when the user had the PC shut down; restarted 2026-11-23 and stopped again at 954 for LEAKS RELIT
+     (those 954 deleted: drawn before the per-shot seed, they would not match their leaks' light).
+   LEAKS RELIT (2026-11-23, user: "adjust contrast on them in a similar way to produce training ready set"): every
+     approved leak of output/leaks (186 on 89 scenes) gets its scene's 135 shots in the identical light, ONE render:
+     the leak enters as the surface's reflectance change (leak / scene, inside the mask widened 2 px and feathered,
+     exactly 1 outside: the leaks were pasted, outside the mask they are the scene), so it darkens, tints and falls
+     into shadow with its surface. Same camera unit, same white balance per shot (lib/camera_look.white_balance:
+     a shared draw; separate draws left a 2-5 level cast between a leak and its base), own sensor noise. Each shot
+     is seeded by scene + index (a stopped run continues with the same light). Names:
+     marigold-relight-leak-<kind ...>-<setup>-<NNN>.jpg, -base.jpg -> the scene's shot of the same setup and index,
+     -mask.jpg at 2592 x 1936. Checked on 3 shots x 3 leaks: outside the mask 1.4-3.7 levels apart (sensor noise
+     only, colour ratio 1.000), inside 6-12. 25,110 leak + 33,750 dry pictures, ~26 GB on the PC; restarted
+     2026-11-23 (rerun start-render.ps1 if stopped: it skips finished pictures).
+   SHADER LEAK SERIES (2026-11-23, user: "use leak drawing, and made some 4 samples of leak, so we can train also our
+     temporal axis. simulate typical leak area grow, and take our timing intervals defined"; FLUX.2 not used: no
+     CUDA GPU on the PC, ~10-15 min a picture on its CPU): step1-change-synthetic/data_shader_leak_series.py. A
+     series = the dry relit shot + the same leak at the candidate and the follow-ups 15 s, 1 min, 5 min (DESIGN.md
+     5.3.26), radius x sqrt(1 + t/tau), tau fast 30 s / medium 3 min / slow 20 min x 0.6-1.6 (4.10), 2-10 cm at the
+     candidate (small leaks first). Kinds: floor damp / puddle / drops (more drops with time), ceiling damp / drip.
+     Drawn ON the floor (down views) / ceiling (up views): the plane from the cached 3D points (bottom / top centre
+     third's normal + offset; pieces >= 20 % of the largest, e.g. the bays between joists), the shape in cm on it
+     (perspective follows), clipped where the plane ends. The wet look as a reflectance change in the shot's exact
+     light (data_relight_scenes.render, same seed): darker + deeper colour, mottled, a darker fresh front; puddle
+     smoother + a faint sheen; drops weak lenses (x0.8) with a small highlight. Review 2026-11-23, three rounds:
+     a. drops on a brick wall, a puddle up a wall, no perspective, flat painted patches -> the plane + mottle;
+     b. drops like glass marbles -> weaker lens, rim, highlight. 4 series a scene: 1012 series, 4048 pictures
+     (~2 GB), output/leak-series/, names shader-series-<floor|ceiling>-<kind>-<NNN>-<speed>-t<SSSS>-cm<CC>.jpg
+     (+ -base.jpg -> the relit shot, -mask.jpg). On the PC after the relight (start-render.ps1 runs both).
+     The leak batch was cancelled: 254 of 774
+     answered, 176 kept (output/leaks: 186 leaks with the first 10).
+
+   4.15 Cost and scale of the permutation grid (3c; PLANNED, nothing spent beyond the pilot's ~0.25 USD)
+       Bases by Nano Banana, 5 views a scene (user's choice; 3 down, 2 up: the unit's typical orientation, one camera
+       mostly down at 15 cm - 1 m (views 15 cm, 50 cm, 1 m), the other mostly up at 40 cm - 3 m (views
+       40 cm, 3 m), user 2026-11-20, DESIGN.md 5.3.31): 9 bases x 24 surfaces x 5 = 1,080 pictures, batch
+       price ~0.034 USD each at 1K standard (third-party price lists, 2026-11; batch said to be half: ~0.017) = ~18-37
+       USD, plus retries after QA (at most 6 tries a picture; budget 2x = ~37-74 USD). Before the batch: Google's own
+       price page and whether the Batch API takes this model.
+       Temporary bucket in us-central1 for the batch, deleted by --fetch. Lights and pairs (135 lights x 5 pairs a
+       scene) are made by our relighting on the L4, not bought: Marigold + Depth once a base picture (1,080 runs),
+       then the 145,800 pairs are cheap per-block arithmetic. Not started before 3c's step 1 (the cameras).
+
+   4.17 Where to look: a rectangle head (PLANNED, DESIGN.md 5.3.32; user 2026-11-23: "neural net should also output
+       some rect where to look for leak along its outputs", "we will show to user that rect in red, so we can find
+       leak easier visually"). Every leak net (long gap, short gap, series) gets a box head on its shared features:
+       x, y, w, h (0..1) + a score, one rectangle a picture. Labels from the -mask.jpg siblings at load time (the
+       mask's box; a series: the newest frame's); dry / light-only / other changes: score 0, no box loss. Loss: BCE on
+       the score + L1 + GIoU on leaks. Judged: IoU with the mask's box per size beside the found rates (IoU < 0.1 =
+       a box miss). Trained with the nets when training resumes (paused until the 120 degree cameras).
+
+   4.18 FLUX.2 klein leaks on Kaggle's free GPU (both judged 2026-11-30: not usable as they come; user: "flux.2 could be worth trying for
+        generating leaks, but catch is we need to have two pixel identical pictures apart from leaks", "no budget
+        for gpu", "lets try free kaggle")
+       Why: Nano Banana costs per picture and redraws the whole frame (drift check + paste-back); FLUX.2 klein 4B
+       (Apache 2.0, not gated) has a mask inpainting pipeline (diffusers 0.43 Flux2KleinInpaintPipeline) and runs
+       free on Kaggle (skill ml-kaggle-gpu). Not FLUX.1 Fill (user 2026-11-20: "it was disaster before").
+       Pixel-identical pairs: no diffusion model keeps the pixels outside a mask (its VAE re-encodes everything);
+       as with Nano Banana, only the masked area is pasted onto the original and the label is the difference mask
+       (|grey diff| > 18), so outside the paste mask the pair is the original byte for byte.
+       Test: step1-change-synthetic/kaggle-flux2/ (data_flux2_test_set.py, data_flux2_leaks_kaggle.py,
+       kernel-metadata.json): 2 approved Nano Banana leaks per kind (smallest + median area, 20 scenes), FLUX.2
+       paints into the SAME masks (grown 15 px) with the Nano Banana prompts; a square crop around the mask at
+       1024x1024, fp16, model CPU offload. Two models: klein 4B (step-distilled, 4 steps) and klein base 4B (28
+       steps, guidance 4). Kaggle dataset vkorehov/leakcam-flux2-test-scenes, kernel vkorehov/leakcam-flux2-leak-test-c (-b until the base run: queued 34 min again, replaced).
+       Judged on a review sheet: base | Nano Banana | FLUX.2 4B | FLUX.2 base, with masks; dropped for good if small
+       leaks come out as discs or drains (the FLUX.1 failure). If close but wrong: a LoRA on the 186 approved leaks
+       (on klein base 4B, on Kaggle).
+       First numbers (T4, fp16, klein 4B): load + first picture 170 s, then ~42 s a picture (4 steps; the CPU
+       offload dominates); fp16 gave no black/NaN output. 3 of the first 5 left a label of 0 px (nothing above 18
+       grey levels: ceiling damp spots, the small fresh ring); the big ring 8626 px, the hanging drop 739 px.
+       RESULT klein 4B (20 scenes, 982 s on the T4; my review of the sheet base | Nano Banana | FLUX.2 | label):
+         good 6: both hanging drops (a clear drop, though without the damp halo), the larger pinhole halo, both
+           drop clusters (clear drops, cleaner than Nano Banana's sooty ones), the floor wall trail (152).
+         nothing 7: all ceiling damp spots and the small ring, the small pinhole, the 2nd seam seep, the
+           plywood wall trail: faint damp darkening is not drawn at all at 4 steps.
+         wrong 7: the green/yellow colour cast on floor water (both damp spots, both puddles); objects instead of
+           water: the larger fresh ring as a dark broken hole in the plaster, the single drops as a brown disc and
+           a glass ring around a pipe, the larger puddle as a drain-like hole with green water: the FLUX.1
+           failure (discs, drains) again on the small masks.
+       -> klein 4B as it comes is not usable for the training set: Nano Banana is far better on the faint damp
+          kinds, which are the most important (small leaks first). Still to judge: klein base 4B (28 steps,
+          guidance 4), which never ran (below); after it, either a LoRA on the 186 approved leaks or FLUX.2 dropped.
+       RESULT klein base 4B (28 steps, guidance 4; 20 scenes, 6865 s = 334 s a picture on the T4, 8x klein 4B; every
+       picture identical to the original outside the paste mask after the fix):
+         good 3: the first hanging drop (now with a damp halo), the larger drop cluster (five clear drops), the
+           larger pinhole halo (a damp round mark, too grey and strong).
+         plausible 2: the second hanging drop (sooty halo), the concrete wall trail (rust-brown).
+         nothing 7: the same faint kinds as klein 4B (ceiling damp spots, small ring, small pinhole, both seam
+           seeps, the plywood trail): 28 steps and guidance do not make it paint faint darkening either.
+         wrong 8: floor damp spots brown/olive (oil-like); the small cluster's drops with black rims; the large
+           ring as a burn hole; the single drops as a brown dome/disc and a brown bead; BOTH puddles as bowls or
+           holes with pale blue-green water (the drain failure, worse than klein 4B).
+       -> neither klein model is usable as it comes: about 6 / 20 good, the faint damp kinds (the most important,
+          small leaks first) never drawn, and puddles turned into drains or bowls in both: the FLUX.1 failure.
+          Nano Banana stays far ahead. GPU used: 4.6 h of the week's 30 (this test and its failed starts).
+          Decided 2026-11-30 (user: "lets try lora, we have no option of nanabanana, it is too expensive"): a LoRA.
+       LoRA (running since 2026-11-30 06:35 UTC, notebook vkorehov/leakcam-flux2-lora): the 166 approved leaks
+          outside the test set, square crops around each mask at 512 px, captioned with the test's own prompts
+          (kaggle-flux2/data_flux2_lora_set.py, dataset vkorehov/leakcam-flux2-lora-train); diffusers'
+          train_dreambooth_lora_flux2_klein.py v0.43.0, fp16, rank 16, lr 1e-4, 400 steps x 4 accumulated (~10
+          epochs), 8-bit Adam, latents cached (kaggle-flux2/lora/model_flux2_lora_kaggle.py). Then the 20 test masks
+          at 512 with and without the LoRA, same seed. Result: open.
+       Obstacles:
+       - klein base 4B was "Killed" (RAM) while loading, after klein 4B in the same process: the first pipeline's
+         CPU-offloaded weights were still held -> the script now runs each model in its own child process.
+       - The weights notebook (kaggle-flux2/weights, saves klein base 4B as its output for kernel_sources) died
+         after 88 s in Hugging Face's Xet download ("File reconstruction error: ... receiver dropped"), yet the
+         notebook stayed RUNNING for 15+ min afterwards -> HF_HUB_DISABLE_XET=1 (plain HTTP) and the HF cache in
+         /tmp; version 2 pushed. Read the live log early: the status alone hid the failure.
+       - Version 2 then hit "No space left on device": the repo holds the model twice (one single-file checkpoint
+         7.75 GB + the diffusers folders), 23.7 GB against the 20 GB notebook output -> ignore_patterns for the
+         single file (16 GB left); version 3.
+       - The base run loading the weights straight from the attached notebook output (/kaggle/input/notebooks/...)
+         took 20 min for half the text encoder (from the HF cache on local disk: 25 s), on GPU time -> stopped by
+         pushing a new version that first copies the weights folder to /tmp.
+       - The first push sat QUEUED 20 min; a second copy under a new slug started at once -> the queued one was
+         deleted (no CLI cancel; the web "Delete Notebook"). P100 is retired on Kaggle: only GPU T4 x2.
+       - Version 1 found 0 scenes (IndexError): Kaggle mounts a dataset deeper than /kaggle/input/<slug>/ -> the
+         script finds the files with a recursive glob.
+       - "outside identical False" on every picture: the paste mask was blurred AFTER growing, so the soft edge
+         reached ~9 px past the checked area -> the blur now stays inside the grown mask (ImageChops.darker with
+         the mask); the running version 2 still has the halo (fine for judging the water, not for training data).
+       - Hugging Face warns about unauthenticated downloads (slower, rate-limited; the model is public) -> next run:
+         the weights saved once as a Kaggle notebook output and attached by kernel_sources (user: "do it on next
+         run"), no token on Kaggle.
+
+5. Data
+   deleted         2026-11-20 (user: "delete yes, we will make improved test data now"): the old camera's board
+                   pictures (ml/step0-change-real/board-2026-11-14, 74) and the made ceiling leaks
+                   (step1-change-synthetic/output/images, ~600 Nano Banana 2 pictures). The code that read them
+                   (lib/tiles.py BOARD, lib/rooms.py, data_generate_board.py, data_review_board.py,
+                   data_make_test.py, model_channel_stats.py) has no input until it is moved onto the new scenes
+                   (3c); training is paused until then anyway.
+   real            ml/step0-change-real/<session>/: the board's real pictures, recovered by the user later (user, 2026-11-20:
+                   "take board real captured pictures but only select best focus and place in real cohort", "we will
+                   need to delete only badly focused one and keep best contrast only"). Kept: the sharpest of each
+                   place and setting, judged by tools/test-runner/pictures.py's edge and contrast; the badly focused
+                   ones deleted (blur is only a failure mode, D10, and the failure cohort has it already).
+                   Restored 2026-11-20 (user: "restore existing images from windows pc", "add only most contrast
+                   images"): the PC server's kept pictures (media/check, media/base, media, change/probe: 63, all
+                   from 2026-11-19/20; the 2026-11-14 set is not on the PC) -> the 2592x1936 ones of this board,
+                   duplicates dropped, kept where contrast >= 60 and edge >= 4: step0-change-real/real-pc-2026-11-20 (9);
+                   deleted by the user the same day ("they are of no use"). Kept: today's LED sweep,
+                   step0-change-real/board-2026-11-20 (10).
+   real, floor     the ML project's pairs (640x480, another camera), read in place: used
+                   only as water texture (400 training patches; 100 held-out real water
+                   frames for the test)
+   failures        ml/step3-change-long-train/output/failures: the only pairs kept of the old sets (user,
+                   2026-11-20: "remove old training data please lets start fresh with designed data permutation",
+                   "only keep failures"): 18 procedural (fog, smudge, person: 3 each, pair + -base) and 18 real
+                   (covered, broken, dark, person) files. Deleted the same day: test-2560, test-2560-days, the
+                   tune4 seed1 model, the round-4 package, the old logs and review sheets (their numbers are in 4).
+   bases           ml/step1-change-synthetic/output/scenes: the permutation grid's scenes (3c), made per base.
+   planned, real   small leaks under the device itself: ml/step0-change-real/data_capture_session.py
+                   (a drop, a cluster, a 5 cm spot, a 15 cm trail, a 10 cm patch, drying;
+                   LEDs and room light; both cameras). Held out to judge. Needs a hand.
+                   To add (2026-11-16, DESIGN.md 5.3.29): after each step shots at +15 s,
+                   +1 min, +5 min with nothing touched (real short-gap pairs, a drop still
+                   spreading); the steps in a row as a real growth series; several
+                   surfaces (paint, tiles, wood, a pipe) and two or three room lights.
+                   After the 222 degree lens is mounted (7).
+   cleaned         2026-11-14: every 320x240 variant's model and log (their rows are in 4),
+                   the compile check's .tflite / .kmodel (the counts are in 4.3).
+
+6. Running / next (in this order)
+   Training PAUSED until the 120 degree cameras arrive (user, 2026-11-20); the bases of 3c are made meanwhile.
+   a. the long-gap net (DINOv2-small tune4, the pair alone): the rounds of 4.14
+      (the board-era MobileNet items that stood here are closed: ONE NET, 4.11)
+   c. the lens's real degrees a pixel on the bench (the centimetres here are an estimate)
+   d. the made ceiling leaks reviewed by a person; more of them as the quota allows
+   e. the real small-leak session as the held-out set; real light-only pairs
+   f. (closed: change detection runs on the server, DESIGN.md 5.3.30; no change kmodel)
+   g. the series of follow-up checks (4.9): made growing sequences, the test by speed,
+      a second stage over the change maps of the steps
+   later: a loss that counts a leak, not its cells; training
+   with 8-bit in the loop; LED-lit pairs (DESIGN.md 5.3.23 time slots).
+
+7. Not done / known gaps
+   - nothing of this is on the board; the board still runs the first untrained net
+   - best small-leak result so far: a 1.6 % disc found in 11 % at the strict threshold
+   - no real LEAKCAM leak picture exists yet; all judging is on floor water from another
+     camera
+   - the board's first-stage picture comparison (imgdiff) is not checked on small marks;
+     the net only runs on what it passes
+   - THE DATA SO FAR IS A TRIAL SET (user, 2026-11-15): its board pictures are not through
+     the product's 222 degree lens; picture generation is stopped until that lens and
+     camera are mounted. Planned then: measure the lens (angle to pixel, light falloff
+     to the edge, blur to the edge), emulate it, and convert the trial data to it
+     (user: "we can emulate lens effect of that camera and convert training data
+     later"); every choice in 4 is re-checked on real-lens pictures.
+   - the sensor stays 5 MP with the 222 degree lens (2026-11-15, DESIGN.md 5.3.27: 12 MP
+     does not fit the K230's capture stage, 8 MP needs a new board and a larger lens);
+     at 2 m on the axis that is, calculated, 3-4 mm a pixel: a mark found in about 6
+     of 10 from 14-19 cm across, 8-11 cm in 1-2 of 10
+   - nothing committed

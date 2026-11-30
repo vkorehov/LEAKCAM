@@ -1,0 +1,281 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>LEAKCAM change nets: architecture</title>
+<!-- source of ml/change-nets-architecture.pdf; regenerate:
+     chromium-browser --headless --no-pdf-header-footer --print-to-pdf=ml/change-nets-architecture.pdf ml/change-nets-architecture.html -->
+<style>
+@page { size: A4 landscape; margin: 12mm 14mm; }
+:root { --ink:#18242c; --mute:#56656e; --line:#8b9aa3; --long:#2f6db5; --longbg:#e3edf9; --short:#c56a12;
+        --shortbg:#fbecd9; --series:#2e8b57; --seriesbg:#e0f2e7; --cpu:#ffffff; --plan:#8a5fb8; --planbg:#f1e9fa;
+        --water:#1f8a9e; --warn:#b3261e; }
+* { box-sizing: border-box; }
+body { font-family: "DejaVu Sans", "Liberation Sans", Arial, sans-serif; color: var(--ink); font-size: 9.8pt;
+       line-height: 1.32; margin: 0; }
+.page { page-break-after: always; break-after: page; }
+.page:last-child { page-break-after: auto; }
+h1 { font-size: 17pt; margin: 0 0 2mm; }
+h2 { font-size: 13.5pt; margin: 0 0 2mm; }
+h3 { font-size: 11pt; margin: 3mm 0 1mm; }
+p { margin: 0 0 2mm; max-width: 255mm; }
+.sub { color: var(--mute); margin-bottom: 3mm; }
+svg { display: block; width: 100%; height: auto; }
+svg.h1 { height: 112mm; } svg.h2 { height: 62mm; } svg.h3 { height: 66mm; }
+svg text { font-family: "DejaVu Sans", "Liberation Sans", Arial, sans-serif; font-size: 12px; fill: var(--ink); }
+svg .s { font-size: 10.5px; fill: var(--mute); }
+svg .b { font-weight: bold; }
+svg .m { font-family: "DejaVu Sans Mono", monospace; font-size: 10.5px; }
+.ar { stroke: var(--mute); stroke-width: 1.4; fill: none; }
+table { border-collapse: collapse; font-size: 8.8pt; margin: 1mm 0 2mm; }
+th, td { border-bottom: 1px solid #c9d2d8; padding: 0.7mm 2.2mm; text-align: left; vertical-align: top; }
+th { color: var(--mute); font-size: 8.5pt; text-transform: uppercase; letter-spacing: .03em; }
+td.n { font-family: "DejaVu Sans Mono", monospace; white-space: nowrap; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; }
+.key { display: flex; gap: 6mm; flex-wrap: wrap; font-size: 9pt; color: var(--mute); margin-top: 1mm; }
+.key span { display: inline-flex; align-items: center; gap: 1.5mm; }
+.sw { width: 4mm; height: 3mm; border: 1px solid var(--line); display: inline-block; }
+.tag { font-size: 8pt; padding: 0 1.5mm; border-radius: 1mm; }
+.plan { color: var(--plan); }
+.best { font-weight: bold; }
+</style></head>
+<body>
+
+<!-- ============================================================ page 1 -->
+<div class="page">
+<h1>LEAKCAM change nets: how a leak is found</h1>
+<p class="sub">State 2026-11-17. Design: DESIGN.md 5.3.25-5.3.29; numbers: ml/ML.txt 4.8b-4.10; rules: skill ml-change-nets.
+All results are on made trial data, not on the board.</p>
+
+<svg class="h1" viewBox="0 0 1100 470">
+ <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#56656e"/></marker></defs>
+ <!-- stage A -->
+ <text x="10" y="18" class="b">A. Every check slot (hours apart)</text>
+ <rect x="10" y="30" width="150" height="62" rx="4" fill="#f4f6f7" stroke="#8b9aa3"/>
+ <text x="20" y="50" class="b">Earlier picture P</text><text x="20" y="66" class="s">stored, grey, per slot</text><text x="20" y="81" class="s">2560x1920, both cameras</text>
+ <rect x="10" y="102" width="150" height="62" rx="4" fill="#f4f6f7" stroke="#8b9aa3"/>
+ <text x="20" y="122" class="b">Picture now C</text><text x="20" y="138" class="s">colour, 2560x1920</text><text x="20" y="153" class="s">UTC time + camera settings</text>
+ <path d="M160,61 H190 V97 H208" class="ar" marker-end="url(#a)"/><path d="M160,133 H190 V97" class="ar"/>
+ <rect x="210" y="62" width="130" height="70" rx="4" fill="#fff" stroke="#8b9aa3" stroke-dasharray="5 4"/>
+ <text x="220" y="84" class="b">64 tiles</text><text x="220" y="100" class="s">320x240 each,</text><text x="220" y="115" class="s">difference channels</text><text x="220" y="128" class="s">on the CPU</text>
+ <path d="M340,97 H368" class="ar" marker-end="url(#a)"/>
+ <rect x="370" y="55" width="170" height="84" rx="4" fill="#e3edf9" stroke="#2f6db5" stroke-width="1.6"/>
+ <text x="382" y="78" class="b" fill="#2f6db5" style="fill:#2f6db5">LONG-gap change net</text>
+ <text x="382" y="95" class="s">ignores light, shadows,</text><text x="382" y="110" class="s">white balance; per tile</text><text x="382" y="125" class="s">a 15x20 change map</text>
+ <path d="M540,97 H568" class="ar" marker-end="url(#a)"/>
+ <path d="M570,97 L620,62 L670,97 L620,132 Z" fill="#fff" stroke="#8b9aa3"/>
+ <text x="597" y="94" class="b">a cell</text><text x="593" y="108" class="s">changed?</text>
+ <path d="M620,132 V160" class="ar" marker-end="url(#a)"/><text x="628" y="152" class="s">no: done until the next slot</text>
+ <path d="M670,97 H700" class="ar" marker-end="url(#a)"/><text x="672" y="88" class="s">yes:</text>
+ <rect x="702" y="62" width="150" height="70" rx="4" fill="#fff" stroke="#8b9aa3"/>
+ <text x="712" y="84" class="b">CANDIDATE</text><text x="712" y="100" class="s">C1 = this picture;</text><text x="712" y="115" class="s">which tiles changed</text>
+
+ <!-- stage B -->
+ <text x="10" y="205" class="b">B. Follow-up checks of the candidate tiles (the same light: the LEDs)</text>
+ <path d="M60,252 H1000" class="ar" marker-end="url(#a)"/>
+ <g>
+  <rect x="40" y="215" width="78" height="60" rx="3" fill="#f4f6f7" stroke="#8b9aa3"/><text x="66" y="296" class="b">P0</text><text x="30" y="311" class="s">before (hours)</text>
+  <rect x="300" y="215" width="78" height="60" rx="3" fill="#f4f6f7" stroke="#8b9aa3"/><circle cx="339" cy="245" r="6" fill="#1f8a9e"/><text x="327" y="296" class="b">C1</text><text x="305" y="311" class="s">candidate</text>
+  <rect x="470" y="215" width="78" height="60" rx="3" fill="#f4f6f7" stroke="#8b9aa3"/><circle cx="509" cy="245" r="10" fill="#1f8a9e"/><text x="497" y="296" class="b">C2</text><text x="487" y="311" class="s">+15 s</text>
+  <rect x="640" y="215" width="78" height="60" rx="3" fill="#f4f6f7" stroke="#8b9aa3"/><circle cx="679" cy="245" r="15" fill="#1f8a9e"/><text x="667" y="296" class="b">C3</text><text x="660" y="311" class="s">+1 min</text>
+  <rect x="860" y="215" width="78" height="60" rx="3" fill="#f4f6f7" stroke="#8b9aa3"/><circle cx="899" cy="245" r="22" fill="#1f8a9e"/><text x="887" y="296" class="b">C4</text><text x="880" y="311" class="s">+5 min</text>
+ </g>
+ <text x="760" y="205" class="s">every picture keeps its UTC time; the gaps go into the series net</text>
+
+ <!-- stage C -->
+ <text x="10" y="350" class="b">C. Is the mark changing size? (per candidate tile)</text>
+ <rect x="10" y="362" width="160" height="92" rx="4" fill="#e3edf9" stroke="#2f6db5"/>
+ <text x="20" y="381" class="b" style="fill:#2f6db5">Long net, 7 runs</text><text x="20" y="397" class="m">P0-C1 P0-C2 P0-C3</text><text x="20" y="411" class="m">P0-C4</text><text x="20" y="425" class="m">C1-C2 C2-C3 C3-C4</text><text x="20" y="444" class="s">-> 7 maps 15x20</text>
+ <rect x="185" y="362" width="160" height="92" rx="4" fill="#fbecd9" stroke="#c56a12"/>
+ <text x="195" y="381" class="b" style="fill:#c56a12">Short net, 3 runs</text><text x="195" y="397" class="m">C1-C2 C2-C3 C3-C4</text><text x="195" y="413" class="s">the same light: finds</text><text x="195" y="427" class="s">thin new rims</text><text x="195" y="444" class="s">-> 3 maps 15x20</text>
+ <rect x="360" y="362" width="160" height="92" rx="4" fill="#fff" stroke="#8b9aa3" stroke-dasharray="5 4"/>
+ <text x="370" y="381" class="b">sign2, CPU</text><text x="370" y="397" class="s">per pause, per cell:</text><text x="370" y="411" class="s">share darker, share</text><text x="370" y="425" class="s">lighter (shadow strips)</text><text x="370" y="444" class="s">-> 6 planes 15x20</text>
+ <path d="M170,408 H178" class="ar"/><path d="M345,408 H353" class="ar"/>
+ <path d="M520,408 H548" class="ar" marker-end="url(#a)"/>
+ <rect x="550" y="372" width="150" height="72" rx="4" fill="#e0f2e7" stroke="#2e8b57" stroke-width="1.6"/>
+ <text x="562" y="394" class="b" style="fill:#2e8b57">SERIES net</text><text x="562" y="410" class="s">2 small convolutions</text><text x="562" y="425" class="s">over the stack;</text><text x="562" y="439" class="s">11-13 k weights</text>
+ <path d="M700,408 H728" class="ar" marker-end="url(#a)"/>
+ <rect x="730" y="372" width="140" height="72" rx="4" fill="#fff" stroke="#8b9aa3"/>
+ <text x="740" y="394" class="b">"changing size"</text><text x="740" y="410" class="s">15x20 map: growing,</text><text x="740" y="425" class="s">or a moderate mark</text><text x="740" y="439" class="s">shrinking</text>
+ <path d="M870,408 H898" class="ar" marker-end="url(#a)"/>
+ <rect x="900" y="362" width="190" height="92" rx="4" fill="#f4f6f7" stroke="#8b9aa3"/>
+ <text x="910" y="383" class="b">Server</text><text x="910" y="399" class="s">gets the whole series;</text><text x="910" y="414" class="s">its big model decides</text><text x="910" y="429" class="s">"leak" -> the alarm</text><text x="910" y="446" class="s">(the board never does)</text>
+</svg>
+<div class="key">
+ <span><i class="sw" style="background:#e3edf9;border-color:#2f6db5"></i>long-gap change net</span>
+ <span><i class="sw" style="background:#fbecd9;border-color:#c56a12"></i>short-gap change net</span>
+ <span><i class="sw" style="background:#e0f2e7;border-color:#2e8b57"></i>series net</span>
+ <span><i class="sw" style="border-style:dashed"></i>plain code on the CPU</span>
+</div>
+<p style="margin-top:3mm">A change that appears and stays as it is (an object put down) is passed to the server once, as before. The
+follow-ups exist because water does something no light does in a few minutes: it spreads (or, for a moderate leak,
+dries back) in place. On the board a candidate tile costs 6 more long-net runs, 3 short-net runs and one run of the
+small series net; the KPU holds two change-net kmodels of about 210 KB each.</p>
+</div>
+
+<!-- ============================================================ page 2 -->
+<div class="page">
+<h2>The change net: one network, trained twice</h2>
+<p class="sub">The same construction for the long gap and the short gap; only what it is trained on differs.</p>
+<svg class="h2" viewBox="0 0 1100 330">
+ <defs><marker id="b2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#56656e"/></marker></defs>
+ <rect x="10" y="20" width="150" height="50" rx="4" fill="#f4f6f7" stroke="#8b9aa3"/><text x="20" y="41" class="b">Earlier tile</text><text x="20" y="58" class="s">grey (stored that way)</text>
+ <rect x="10" y="80" width="150" height="50" rx="4" fill="#f4f6f7" stroke="#8b9aa3"/><text x="20" y="101" class="b">Tile now</text><text x="20" y="118" class="s">colour</text>
+ <rect x="190" y="20" width="230" height="110" rx="4" fill="#fff" stroke="#8b9aa3" stroke-dasharray="5 4"/>
+ <text x="200" y="42" class="b">CPU, before the net</text><text x="200" y="62" class="s">the tile now in grey, then from both:</text>
+ <text x="200" y="82">- gradient-direction change</text><text x="212" y="96" class="s">edges that turned; blind to brightness</text>
+ <text x="200" y="114">- locally normalised difference</text>
+ <path d="M160,45 H183" class="ar" marker-end="url(#b2)"/><path d="M160,105 H183" class="ar" marker-end="url(#b2)"/>
+ <g transform="translate(450,20)">
+  <rect width="150" height="20" fill="#d9534f" opacity=".75"/><text x="8" y="14" style="fill:#fff">R now</text>
+  <rect y="22" width="150" height="20" fill="#4c9a52" opacity=".75"/><text x="8" y="36" style="fill:#fff">G now</text>
+  <rect y="44" width="150" height="20" fill="#3f6fc0" opacity=".75"/><text x="8" y="58" style="fill:#fff">B now</text>
+  <rect y="66" width="150" height="20" fill="#cfeaf0" stroke="#1f8a9e"/><text x="8" y="80">gradient change</text>
+  <rect y="88" width="150" height="20" fill="#cfeaf0" stroke="#1f8a9e"/><text x="8" y="102">normalised diff.</text>
+  <text x="0" y="126" class="b">input 240x320x5, uint8</text>
+ </g>
+ <path d="M420,75 H443" class="ar" marker-end="url(#b2)"/>
+ <path d="M525,152 V172 H60 V188" class="ar" marker-end="url(#b2)"/>
+ <text x="120" y="186" class="b">MobileNetV2, width 0.35, cut at block 13 (99 k weights)</text>
+ <g>
+  <rect x="10" y="195" width="105" height="120" rx="3" fill="#f6d9a8" stroke="#8b9aa3"/><text x="18" y="214" class="b">Conv1</text><text x="18" y="229" class="s">3x3, stride 2</text><text x="18" y="305" class="m">120x160x16</text>
+  <rect x="125" y="210" width="105" height="90" rx="3" fill="#e9eef1" stroke="#8b9aa3"/><text x="133" y="229" class="b">blocks 0-2</text><text x="133" y="292" class="m">60x80x8</text>
+  <rect x="240" y="222" width="105" height="66" rx="3" fill="#e9eef1" stroke="#8b9aa3"/><text x="248" y="241" class="b">blocks 3-5</text><text x="248" y="280" class="m">30x40x16</text>
+  <rect x="355" y="232" width="105" height="46" rx="3" fill="#e9eef1" stroke="#8b9aa3"/><text x="363" y="251" class="b">blocks 6-9</text><text x="363" y="270" class="m">15x20x24</text>
+  <rect x="470" y="232" width="105" height="46" rx="3" fill="#e9eef1" stroke="#8b9aa3"/><text x="478" y="251" class="b">blocks 10-11</text><text x="478" y="270" class="m">15x20x32</text>
+  <rect x="585" y="226" width="115" height="58" rx="3" fill="#f6d9a8" stroke="#8b9aa3"/><text x="593" y="245" class="b">block 12 +</text><text x="593" y="259" class="b">13 expand</text><text x="593" y="277" class="m">15x20x192</text>
+ </g>
+ <path d="M700,240 H730 V215 H748" class="ar" marker-end="url(#b2)"/><path d="M700,270 H730 V292 H748" class="ar" marker-end="url(#b2)"/>
+ <rect x="750" y="195" width="150" height="42" rx="3" fill="#f6d9a8" stroke="#8b9aa3"/><text x="758" y="212" class="s" style="fill:#5a3b00">1x1 conv 64, 1x1 conv 64,</text><text x="758" y="227" class="s" style="fill:#5a3b00">1x1 sigmoid</text>
+ <rect x="750" y="272" width="150" height="42" rx="3" fill="#f6d9a8" stroke="#8b9aa3"/><text x="758" y="289" class="s" style="fill:#5a3b00">1x1 conv 32, avg + max</text><text x="758" y="304" class="s" style="fill:#5a3b00">pool, dense sigmoid</text>
+ <path d="M900,216 H925" class="ar" marker-end="url(#b2)"/><path d="M900,293 H925" class="ar" marker-end="url(#b2)"/>
+ <text x="930" y="212" class="b">change map 15x20</text><text x="930" y="227" class="s">one cell = 16x16 px</text>
+ <text x="930" y="289" class="b">"unreliable"</text><text x="930" y="304" class="s">focus, fog, covered lens</text>
+</svg>
+<div class="key"><span><i class="sw" style="background:#f6d9a8"></i>trained on LEAKCAM pictures</span><span><i class="sw" style="background:#e9eef1"></i>ImageNet weights, kept</span><span>box height = picture size inside the net</span></div>
+
+<h3>Why two trainings</h3>
+<table>
+ <tr><th></th><th>Long gap: a slot against the slot before</th><th>Short gap: the follow-ups</th></tr>
+ <tr><td>Time between the pictures</td><td>1 h, 6 h, a day</td><td>15 s, 45 s, 4 min</td></tr>
+ <tr><td>Light between them</td><td>may differ completely: day/night, sun, lamps</td><td>nearly the same (LEDs); now and then a lamp or a moving shadow</td></tr>
+ <tr><td>"Same" pairs in training</td><td>made light changes (gain, gradients, soft and hard shadows, a lamp's spot)</td><td>the shot's own jitter (gain 3 %, noise); half with a lamp switch or a shadow moving at the sun's speed or jumping</td></tr>
+ <tr><td>"Changed" pairs in training</td><td>a new mark (real/made water, or another picture) under a light change</td><td>half a new mark, half a mark grown 1.15-1.6x (only the new rim labelled); from 26 cm up half of those shrinking</td></tr>
+ <tr><td>Pause pairs alone, growing found (strict / 99 %)</td><td class="n">37 / 44 %</td><td class="n">17 / 47 %</td></tr>
+ <tr><td>5-16 cm marks</td><td class="n">29 / 36 %</td><td class="n best">24 / 54 %</td></tr>
+ <tr><td>45 cm marks, fast leak</td><td class="n best">75 / 85 %</td><td class="n">5 / 30 %</td></tr>
+ <tr><td>Folder, model</td><td>ml/step3-change-long-train, change-long-pgl-rgb.keras</td><td>ml/step4-change-short-train, change-short-pgl-rgb-events50.keras</td></tr>
+</table>
+<p>The short net finds small marks the long net misses (it pays nothing for ignoring big light changes); the long net
+finds big and shrinking marks and is calmer about lamps and shadows. They complement each other, so the series net
+reads both. The first short net, trained without lamps and shadows, flagged every one of them (median score 0.9) and
+found 5 % / 12 %: a few minutes are enough for the light to change.</p>
+</div>
+
+<!-- ============================================================ page 3 -->
+<div class="page">
+<h2>The series net: what it reads and how it tells a leak from a shadow</h2>
+<svg class="h3" viewBox="0 0 1100 260">
+ <defs><marker id="c3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#56656e"/></marker></defs>
+ <text x="10" y="18" class="b">The input: a stack of 15x20 planes for one tile</text>
+ <g transform="translate(10,30)">
+  <g><rect width="46" height="34" fill="#e3edf9" stroke="#2f6db5"/><text x="5" y="21" class="m">P0-C1</text></g>
+  <g transform="translate(50,0)"><rect width="46" height="34" fill="#e3edf9" stroke="#2f6db5"/><text x="5" y="21" class="m">P0-C2</text></g>
+  <g transform="translate(100,0)"><rect width="46" height="34" fill="#e3edf9" stroke="#2f6db5"/><text x="5" y="21" class="m">P0-C3</text></g>
+  <g transform="translate(150,0)"><rect width="46" height="34" fill="#e3edf9" stroke="#2f6db5"/><text x="5" y="21" class="m">P0-C4</text></g>
+  <g transform="translate(200,0)"><rect width="46" height="34" fill="#e3edf9" stroke="#2f6db5"/><text x="5" y="21" class="m">C1-C2</text></g>
+  <g transform="translate(250,0)"><rect width="46" height="34" fill="#e3edf9" stroke="#2f6db5"/><text x="5" y="21" class="m">C2-C3</text></g>
+  <g transform="translate(300,0)"><rect width="46" height="34" fill="#e3edf9" stroke="#2f6db5"/><text x="5" y="21" class="m">C3-C4</text></g>
+  <g transform="translate(360,0)"><rect width="46" height="34" fill="#fbecd9" stroke="#c56a12"/><text x="5" y="21" class="m">C1-C2</text></g>
+  <g transform="translate(410,0)"><rect width="46" height="34" fill="#fbecd9" stroke="#c56a12"/><text x="5" y="21" class="m">C2-C3</text></g>
+  <g transform="translate(460,0)"><rect width="46" height="34" fill="#fbecd9" stroke="#c56a12"/><text x="5" y="21" class="m">C3-C4</text></g>
+  <g transform="translate(520,0)"><rect width="170" height="34" fill="#fff" stroke="#8b9aa3" stroke-dasharray="4 3"/><text x="8" y="21" class="m">sign2: 3 x (dark, light)</text></g>
+  <g transform="translate(700,0)"><rect width="150" height="34" fill="#f1e9fa" stroke="#8a5fb8" stroke-dasharray="2 3"/><text x="8" y="21" class="m">time gaps: 7 planes</text></g>
+  <text x="0" y="52" class="s">long net: against before (4), each pause (3)</text>
+  <text x="360" y="52" class="s">short net: the pauses again</text>
+  <text x="520" y="52" class="s">CPU: shares darker / lighter</text>
+  <text x="700" y="52" class="s">measured: no gain yet</text>
+ </g>
+ <path d="M420,90 V112" class="ar" marker-end="url(#c3)"/>
+ <rect x="250" y="115" width="140" height="44" rx="3" fill="#e0f2e7" stroke="#2e8b57"/><text x="260" y="134" class="m">3x3 conv, 32</text><text x="260" y="150" class="s">ReLU</text>
+ <rect x="405" y="115" width="140" height="44" rx="3" fill="#e0f2e7" stroke="#2e8b57"/><text x="415" y="134" class="m">3x3 conv, 32</text><text x="415" y="150" class="s">ReLU</text>
+ <rect x="560" y="115" width="140" height="44" rx="3" fill="#e0f2e7" stroke="#2e8b57"/><text x="570" y="134" class="m">1x1 conv, 1</text><text x="570" y="150" class="s">sigmoid</text>
+ <path d="M390,137 H403" class="ar" marker-end="url(#c3)"/><path d="M545,137 H558" class="ar" marker-end="url(#c3)"/><path d="M700,137 H728" class="ar" marker-end="url(#c3)"/>
+ <text x="733" y="134" class="b">"changing size" 15x20</text><text x="733" y="150" class="s">each cell sees 5x5 cells (80x80 px) of every plane</text>
+ <text x="10" y="195" class="b">How the cases look in the planes</text>
+ <!-- mini pictograms -->
+ <g transform="translate(10,205)">
+  <text x="0" y="12" class="s">growing leak:</text><circle cx="120" cy="25" r="8" fill="#1f8a9e"/><circle cx="150" cy="25" r="12" fill="#1f8a9e"/><circle cx="185" cy="25" r="16" fill="#1f8a9e"/>
+  <text x="210" y="30" class="s">-> rings at the rim, darker only (a glossy floor: lighter), the centre stays</text>
+  <text x="560" y="12" class="s">moving sun shadow:</text>
+  <rect x="680" y="13" width="30" height="24" fill="#555" opacity=".6"/><rect x="718" y="13" width="30" height="24" fill="#555" opacity=".6"/><rect x="760" y="13" width="30" height="24" fill="#555" opacity=".6"/>
+  <text x="800" y="30" class="s">-> a thin dark strip in front, a light one behind,</text><text x="800" y="44" class="s">   wider as the pause is longer; shape kept</text>
+ </g>
+</svg>
+<table>
+ <tr><th>What happened</th><th>Against before (4 maps)</th><th>Pauses (3 + 3 maps)</th><th>sign2</th><th>Answer</th></tr>
+ <tr><td>Light changed only</td><td>empty</td><td>empty</td><td>nothing</td><td>no</td></tr>
+ <tr><td>Object put down, stays</td><td>the same spot 4 times</td><td>empty</td><td>nothing</td><td>no (passed once)</td></tr>
+ <tr><td>Leak growing, fast / medium / slow</td><td>a spot widening</td><td>rims at every / later / the last pause</td><td>darker at the rim</td><td>yes</td></tr>
+ <tr><td>Moderate leak drying (from about 26 cm)</td><td>a spot narrowing</td><td>rims</td><td>lighter at the rim, all round</td><td>yes</td></tr>
+ <tr><td>Sun shadow moving (0.1-11 px a minute)</td><td>a moving patch</td><td>thin strips</td><td>dark strip + light strip side by side</td><td>no; the hardest case</td></tr>
+ <tr><td>Shadow jumping (a person outside the view)</td><td>patches moving</td><td>big changes</td><td>dark and light areas</td><td>no</td></tr>
+ <tr><td>Lamp switched between checks</td><td>may light up</td><td>the whole tile</td><td>the same everywhere</td><td>no</td></tr>
+</table>
+<p class="plan"><b>Planned, not built</b> (needs real pictures over days): the time of day as input (local clock time for lamps;
+the sun's height and direction from UTC and the phone's time zone saved at registration); the most daylight possible
+at that hour and the room's own daylight envelope; the camera's exposure, gain, white balance preset and slot of each
+picture (kept in its EXIF), per pair as ratios. Trained for both kinds of room, with daylight and without (a basement),
+and with these inputs dropped at random, so the nets work without them.</p>
+</div>
+
+<!-- ============================================================ page 4 -->
+<div class="page">
+<h2>Results so far and what is open</h2>
+<p class="sub">1150 fixed test series (seed 7) from held-out pictures: 300 growing (3 speeds x 5 sizes, 5-45 cm),
+100 shrinking, 750 not wanted (static, light, sun shadow, jumping shadow, lamp). Found at the strict threshold (above every
+not-wanted series) / at 99 % (1 % of them let through). 25 epochs each.</p>
+<table>
+ <tr><th>Series net</th><th>Pause maps from</th><th>Extra planes</th><th>Growing</th><th>5-16 cm</th><th>Shrinking</th><th>Sets the strict threshold</th></tr>
+ <tr><td>maps, seed 0</td><td>long net</td><td>-</td><td class="n">38 / 54</td><td class="n">27 / 42</td><td class="n">34 / 51</td><td>sun shadow 0.96</td></tr>
+ <tr><td>maps, seed 1</td><td>long net</td><td>-</td><td class="n">37 / 55</td><td class="n">26 / 44</td><td class="n">37 / 52</td><td>sun shadow 0.94</td></tr>
+ <tr><td>maps + sign</td><td>long net</td><td>cell-mean brightness ratio</td><td class="n">36 / 53</td><td class="n">25 / 41</td><td class="n">32 / 47</td><td>sun shadow 0.975</td></tr>
+ <tr><td>maps + sign + time</td><td>long net</td><td>+ timestamp gaps</td><td class="n">38 / 54</td><td class="n">28 / 43</td><td class="n">31 / 43</td><td>sun shadow 0.97</td></tr>
+ <tr><td>maps + sign2</td><td>long net</td><td>shares darker / lighter</td><td class="n">46 / 56</td><td class="n">35 / 46</td><td class="n">40 / 48</td><td>jumping shadow 0.946</td></tr>
+ <tr><td>both + sign + time</td><td>long + short</td><td>sign + time</td><td class="n">39 / <b>60</b></td><td class="n">28 / <b>49</b></td><td class="n">33 / 52</td><td>sun shadow 0.989</td></tr>
+ <tr><td>maps + sign2, seed 1</td><td>long net</td><td>shares darker / lighter</td><td class="n">42 / 48</td><td class="n">30 / 34</td><td class="n">40 / 42</td><td>sun shadow 0.95</td></tr>
+ <tr><td>both</td><td>long + short</td><td>-</td><td class="n">34 / 51</td><td class="n">23 / 41</td><td class="n">33 / 49</td><td>-</td></tr>
+ <tr><td>both + sign2, seed 0</td><td>long + short</td><td>shares darker / lighter</td><td class="n best">48 / 57</td><td class="n best">37 / 46</td><td class="n best">44 / 50</td><td>sun shadow, lamp 0.966</td></tr>
+ <tr><td>both + sign2, seed 1</td><td>long + short</td><td>shares darker / lighter</td><td class="n">43 / 53</td><td class="n">29 / 41</td><td class="n">44 / 47</td><td>jumping shadow 0.956</td></tr>
+ <tr><td>both + sign2, seed 2</td><td>long + short</td><td>shares darker / lighter</td><td class="n">48 / 60</td><td class="n">37 / 48</td><td class="n">43 / 52</td><td>sun shadow 0.947</td></tr>
+</table>
+<p class="sub">Means over seeds: maps (2) 38 / 55, 27 / 43, 36 / 52; maps + sign2 (2) 44 / 52, 33 / 40, 40 / 45;
+<b>both + sign2 (3) 46 / 57, 34 / 45, 44 / 50</b>.</p>
+<p>For comparison: one comparison alone (no series) found 6 % at 1 % let through; the pause pairs alone without a series
+net 37 / 44 %. One setup's seeds differ by up to 8 points, so only means over seeds decide: sign2 repeats its
+gain at the strict threshold; the short net's maps add nothing alone but, with sign2, +5 at 99 % and shrinking +4 in
+every seed. Decided: both + sign2 (2026-11-17). Weakest still: 5 cm slow marks (0-10 %).</p>
+
+<div class="cols">
+<div>
+<h3>Decided</h3>
+<table>
+ <tr><td>Change net</td><td>MobileNetV2-0.35, five channels (pgl-rgb), 15x20 map</td></tr>
+ <tr><td>Two change nets</td><td>long gap and short gap, trained apart (user, 2026-11-16)</td></tr>
+ <tr><td>Series form</td><td>change maps + a small net over them ("ok use maps")</td></tr>
+ <tr><td>Wanted</td><td>growing, and shrinking from about 26 cm (moderate leaks)</td></tr>
+ <tr><td>Time</td><td>every picture keeps UTC; the phone's time zone saved at registration</td></tr>
+ <tr><td>Series input</td><td>long + short maps + sign2 (three seeds, 2026-11-17); on the board three more short-net runs per candidate tile</td></tr>
+ <tr><td>Folders</td><td>ml/lib, step3 long, step4 short, step5 series, step6 kmodels</td></tr>
+</table>
+</div>
+<div>
+<h3>Open</h3>
+<table>
+ <tr><td>Real data</td><td>every number here is on made trial data; the capture session (drops, spots, trails, drying, +15 s/+1 min/+5 min, UTC names) after the 222 degree lens is mounted</td></tr>
+ <tr><td>"Moderate"</td><td>26 cm is our reading; to confirm</td></tr>
+ <tr><td>Board</td><td>none of these nets compiled or timed on the KPU yet</td></tr>
+ <tr class="plan"><td>Planned inputs</td><td>time of day, sun height, daylight envelope, camera settings (page 3)</td></tr>
+</table>
+</div>
+</div>
+</div>
+</body></html>
