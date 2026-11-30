@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The photographer net (DESIGN.md 5.3.21 "The photographer net"): probe frame -> per block (3x3) the white-balance
 profile, the exposure profile and the facing; per frame the LED power. Trained on the permutation grid's scenes
-(ML.txt 3c, step1-change-synthetic/output/scenes) relit per block on the fly (lib/photo_light.py: the labels known
+(ML.txt 3c, step2-change-synthetic/output/scenes) relit per block on the fly (lib/photo_light.py: the labels known
 by construction); judged on scenes held out by surface (never seen in training).
 
 Backbones (user 2026-11-20: "take as a basis some proven net", "maybe add some pre-trained net as experiment"):
@@ -30,7 +30,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 from lib import photo_light as P  # noqa: E402
 
-SCENES = os.path.join(HERE, "..", "step1-change-synthetic", "output", "scenes")
+SCENES = os.path.join(HERE, "..", "step2-change-synthetic", "output", "scenes")
 OUT = os.path.join(HERE, "output")
 W, H = 224, 168
 HELD_OUT = ("gloss-dark", "brick-red", "osb", "putty-raw")   # surfaces never trained on: the test

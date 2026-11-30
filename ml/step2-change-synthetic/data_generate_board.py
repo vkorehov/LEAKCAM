@@ -3,7 +3,7 @@
 (user 2026-11-14: "train better change net, produce more training data if needed, use nanobanana in my gcp",
 "produce artificial leaks on ceiling", "could be good cohort of training data, ceiling with leaks").
 
-Bases: the board's own native pictures (2592x1936, ../step0-change-real/board-<date>/, taken from the
+Bases: the board's own native pictures (2592x1936, ../step1-change-real/board-<date>/, taken from the
 LEAKCAM server's media: the bench under a ceiling and walls). Never a picture with a person in it: the list is named below.
 
 New ceilings (user 2026-11-14: "you can ask nanobanana to generate different ceilings, inspired by our current
@@ -55,7 +55,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ACCOUNT = "vladislavs.korehovs@gmail.com"
 PROJECT = "project-329ca7a0-00bf-4502-8ff"
 MODEL = "gemini-3.1-flash-image"            # Nano Banana 2 (listed in the project 2026-11-14)
-BASES = os.path.join(HERE, "..", "step0-change-real", "board-2026-11-14")
+BASES = os.path.join(HERE, "..", "step1-change-real", "board-2026-11-14")
 OUT = os.path.join(HERE, "output", "images")
 # the scenes without a person (looked at one by one, 2026-11-14): ceiling, walls, a window, lamps
 SCENES = """7C3E8262B149-1794474960-p1 7C3E8262B149-1794479085-p1 7C3E8262B149-1794479456-p1
@@ -275,7 +275,7 @@ def next_index(prefix):
 
 
 def base_path(scene):
-    """a real board picture (step0-change-real) or a made ceiling (this stage's output)"""
+    """a real board picture (step1-change-real) or a made ceiling (this stage's output)"""
     return os.path.join(OUT if scene.startswith("nano-banana-ceiling-room-") else BASES, scene + ".jpg")
 
 
@@ -284,7 +284,7 @@ def link_base(name, scene):
     if os.path.lexists(dst):
         os.remove(dst)
     os.symlink(scene + ".jpg" if scene.startswith("nano-banana-ceiling-room-") else
-               os.path.join("..", "..", "..", "step0-change-real", "board-2026-11-14", scene + ".jpg"), dst)
+               os.path.join("..", "..", "..", "step1-change-real", "board-2026-11-14", scene + ".jpg"), dst)
 
 
 def main():

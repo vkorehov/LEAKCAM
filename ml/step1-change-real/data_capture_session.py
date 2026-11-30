@@ -26,10 +26,10 @@ Names (the skill ml-naming; the name is the label, no CSV), in board-<date>-smal
                                                                   (user, 2026-11-16: "each image should include
                                                                   timestamp": the nets read the time between two)
   real-ceiling-<step>-...-base.jpg -> the dry picture of the same round, light and camera (a link)
-The masks are measured afterwards from picture and base and reviewed (ml/step2-change-label); none is written here.
+The masks are measured afterwards from picture and base and reviewed (ml/step3-change-label); none is written here.
 
-    ml/step0-change-real/data_capture_session.py --round a --light daylight      a whole round
-    ml/step0-change-real/data_capture_session.py --check                         one dry shot into a scratch folder, no hand
+    ml/step1-change-real/data_capture_session.py --round a --light daylight      a whole round
+    ml/step1-change-real/data_capture_session.py --check                         one dry shot into a scratch folder, no hand
 Needs: the board on USB in the full firmware, the server on the PC (the bench as for the tests). UTC date.
 """
 import argparse

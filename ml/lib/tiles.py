@@ -1,9 +1,9 @@
 """The change net's training on tiles (library, ml/lib): pairs cut anew at every draw from the dry pictures at the
 full frame (2560x1920, 64 tiles of 320x240) and the fixed long-gap test set's report. Used by the DINOv2 trainer
-(step3-change-long-train/model_train_long_dinov2.py, GAP "long"; the short gap's pairs wait for its DINOv2 net).
+(step4-change-long-train/model_train_long_dinov2.py, GAP "long"; the short gap's pairs wait for its DINOv2 net).
 
 A training pair (nothing stored, nothing multiplied on disk):
-  ref   a 320x240 tile of a dry picture: the board's own pictures (ml/step0-change-real) and the made other rooms
+  ref   a 320x240 tile of a dry picture: the board's own pictures (ml/step1-change-real) and the made other rooms
   cur   the same tile, and one of
         light only (LIGHT of the pairs)  long gap: a made light change (change_net.light); short gap: the same
                                          light, only the second shot's jitter (gain, gradient, noise): label "same"
@@ -35,10 +35,10 @@ from . import daylight as dl
 from . import rooms
 
 ML = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))   # ml/ (the stages reach lib/ through a link)
-OUT = os.path.join(ML, "step3-change-long-train", "output")   # the long-gap net's models and test sets
+OUT = os.path.join(ML, "step4-change-long-train", "output")   # the long-gap net's models and test sets
 TEST = os.path.join(OUT, "test")                # the long-gap test set (data_make_test.py), set_frame names it
-MADE = os.path.join(ML, "step1-change-synthetic", "output", "images")
-BOARD = os.path.join(ML, "step0-change-real", "board-2026-11-14")
+MADE = os.path.join(ML, "step2-change-synthetic", "output", "images")
+BOARD = os.path.join(ML, "step1-change-real", "board-2026-11-14")
 FW, FH = 1280, 960              # the frame the board's net works on (DESIGN.md 5.3.25); --frame 2560: the camera's
 K = 1                           # full frame, 2560x1920 in 64 tiles (K = 2: every size below in 1280-frame pixels x K)
 TW, TH = 320, 240               # one tile: the net's input
@@ -124,7 +124,7 @@ def dry_files():
     board = sorted(glob.glob(os.path.join(BOARD, "*.jpg")))
     rooms = sorted(f for f in glob.glob(os.path.join(MADE, "nano-banana-ceiling-room-*.jpg")))
     scenes = sorted({os.path.realpath(f) for f in glob.glob(os.path.join(MADE, "nano-banana-ceiling-*-sev*-base.jpg"))
-                     if "step0-change-real" in os.path.realpath(f)})
+                     if "step1-change-real" in os.path.realpath(f)})
     board = [os.path.realpath(f) for f in board]
     held = [f for f in board if held_board(f) and f not in scenes] + scenes[::3] + \
            [f for f in rooms if re.search("room-(" + "|".join(HELD_ROOMS) + ")-", f)]

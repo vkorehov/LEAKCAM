@@ -6,10 +6,11 @@ What the LEAKCAM board's own net is taught with and how (firmware/NN.txt: the ne
 The conventions are the ML project's (leakcam-ml, ~/leakcam): naming, dataset layout, coding, cleanup, image
 generation. In short:
 
-- **Stages link forward, never copy:** `step0-change-real/` (the board's own pictures, the only originals) ->
-  `step1-change-synthetic/` (what is made on them) -> `step2-change-label/` (a person's review: the approved set, as
-  links) -> `step3-change-long-train/` (the long-gap change net), `step4-change-short-train/` (the short-gap change
-  net) -> `step5-change-series-train/` (the series net over both) -> (retired 2026-11-17: `step6-change-kmodel/`, the board's kmodels; the nets run on the server, DESIGN.md 5.3.30).
+- **Stages link forward, never copy:** `step0-photographer-train/` (the photographer net, first: it sets how the
+  board takes its pictures) and `step1-change-real/` (the board's own pictures, the only originals) ->
+  `step2-change-synthetic/` (what is made on them) -> `step3-change-label/` (a person's review: the approved set, as
+  links) -> `step4-change-long-train/` (the long-gap change net), `step5-change-short-train/` (the short-gap change
+  net) -> `step6-change-series-train/` (the series net over both) -> (retired 2026-11-17: `step7-change-kmodel/`, the board's kmodels; the nets run on the server, DESIGN.md 5.3.30).
   Each stage's `output/` holds only what that stage makes; shared code is in `lib/` (a `lib -> ../lib` link in each
   stage).
 - **The name is the label, no CSV:** `<generator>-<cohort with its kind>-<NNN>[-sev<SSS>][-area<AAA>].jpg`;
@@ -23,15 +24,15 @@ generation. In short:
 
 | Stage | Holds | Scripts |
 |---|---|---|
-| `step0-change-real/` | the real pictures only: `board-<date>/` the board's native pictures (2592x1936), the sharpest and most contrasty of each place and setting kept (ML.txt 5); never one with a person in it used as a base | `data_capture_session.py` (a capture session under the device) |
-| `step1-change-synthetic/` | made pictures only: `output/scenes/` the permutation grid's evenly lit scenes (ML.txt 3c), Nano Banana 2.1 in the user's own cloud project | `data_generate_scenes.py` (pilot / batch submit / fetch); `data_generate_board.py`, `data_review_board.py` (the old leaks on board pictures: no input since 2026-11-20) |
-| `step2-change-label/` | the approved set (links), after a person's look at the sheets | to come |
+| `step0-photographer-train/` | the photographer net (DESIGN.md 5.3.21): probe frame -> per-block white-balance and exposure profile, facing, LED power; the made scenes relit per block (`lib/photo_light.py`) | `model_train_photographer.py` |
+| `step1-change-real/` | the real pictures only: `board-<date>/` the board's native pictures (2592x1936), the sharpest and most contrasty of each place and setting kept (ML.txt 5); never one with a person in it used as a base | `data_capture_session.py` (a capture session under the device) |
+| `step2-change-synthetic/` | made pictures only: `output/scenes/` the permutation grid's evenly lit scenes (ML.txt 3c), Nano Banana 2.1 in the user's own cloud project | `data_generate_scenes.py` (pilot / batch submit / fetch); `data_generate_board.py`, `data_review_board.py` (the old leaks on board pictures: no input since 2026-11-20) |
+| `step3-change-label/` | the approved set (links), after a person's look at the sheets | to come |
 | `lib/` | the shared code: the net, its encodings, made light and degradations (`change_net.py`); tiles, sources, the training loop and the test report (`tiles.py`) | - |
-| `step3-change-long-train/` | the long-gap change net (a check slot against the one before: other light), `output/failures/` (the only pairs kept of the old sets, 2026-11-20) | `model_train_long.py`, `data_make_test.py`, `model_channel_stats.py` |
-| `step4-photographer-train/` | the photographer net (DESIGN.md 5.3.21): probe frame -> per-block white-balance and exposure profile, facing, LED power; the made scenes relit per block (`lib/photo_light.py`) | `model_train_photographer.py` |
-| `step4-change-short-train/` (planned, to be renumbered) | the short-gap change net (the follow-ups 15 s - 5 min apart: the same light), `output/change-short-pgl-rgb.keras` | `model_train_short.py` |
-| `step5-change-series-train/` | the series net over seven change maps (DESIGN.md 5.3.26); `input-long`, `input-short` link the two nets | `model_train_series.py` |
-| `step6-change-kmodel/` | RETIRED 2026-11-17 (DESIGN.md 5.3.30: the nets run on the server): the int8 kmodels and the check that every layer runs on the KPU; `input-*` link the three nets | `model_export_kmodel.py`, `model_kpu_check.py` (`infra_x86.sh`), `model_backbones.py` |
+| `step4-change-long-train/` | the long-gap change net (a check slot against the one before: other light), `output/failures/` (the only pairs kept of the old sets, 2026-11-20) | `model_train_long.py`, `data_make_test.py`, `model_channel_stats.py` |
+| `step5-change-short-train/` (planned) | the short-gap change net (the follow-ups 15 s - 5 min apart: the same light), `output/change-short-pgl-rgb.keras` | `model_train_short.py` |
+| `step6-change-series-train/` | the series net over seven change maps (DESIGN.md 5.3.26); `input-long`, `input-short` link the two nets | `model_train_series.py` |
+| `step7-change-kmodel/` | RETIRED 2026-11-17 (DESIGN.md 5.3.30: the nets run on the server): the int8 kmodels and the check that every layer runs on the KPU; `input-*` link the three nets | `model_export_kmodel.py`, `model_kpu_check.py` (`infra_x86.sh`), `model_backbones.py` |
 
 The floor pairs (wet, dry, camera failures, the held-out real poured-water sequence) stay in the ML project and are
 read in place through `LEAKCAM_ML` (default `~/leakcam`): the two projects share conventions, not files.
@@ -83,12 +84,12 @@ has `-area000` in its name (permille), its mask holds the exact size.
 
 ## Real small leaks under the device: the session (planned, needs a hand)
 
-`ml/step0-change-real/data_capture_session.py` (its head has the steps and the names). One round is about ten minutes: a
+`ml/step1-change-real/data_capture_session.py` (its head has the steps and the names). One round is about ten minutes: a
 dry baseline, light-only changes (a lamp, a shadow), then one drop, a cluster, a 5 cm damp spot, a 15 cm trail, a
 10 cm patch, and the same while it dries; every step is shot with the LEDs and in the room's light, both cameras,
 at 2592x1936. A round per light of the room (daylight, evening lamp, dark): `--round a --light daylight`.
-The pictures land in `ml/step0-change-real/board-<date>-small-leaks/` with `-base.jpg` links to the round's dry picture; the
-masks are measured and reviewed afterwards in `ml/step2-change-label/`. This set is HELD OUT: it judges the nets,
+The pictures land in `ml/step1-change-real/board-<date>-small-leaks/` with `-base.jpg` links to the round's dry picture; the
+masks are measured and reviewed afterwards in `ml/step3-change-label/`. This set is HELD OUT: it judges the nets,
 it is not trained on, until there are several sessions.
 
 Checked on the bench 2026-11-14 (`--check`: one shot, 4 s, two pictures of 2592x1936). Obstacle: a photo is two

@@ -28,8 +28,8 @@ sys.argv, ARGV = sys.argv[:1], sys.argv[1:]
 from lib import change_net as t  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-MADE = os.path.join(HERE, "..", "step1-change-synthetic", "output", "images")
-BOARD = os.path.join(HERE, "..", "step0-change-real", "board-2026-11-14")
+MADE = os.path.join(HERE, "..", "step2-change-synthetic", "output", "images")
+BOARD = os.path.join(HERE, "..", "step1-change-real", "board-2026-11-14")
 SMALL = ("single-hanging-drop", "small-damp-spot", "hairline-drip-trail", "small-drop-cluster", "small-fresh-ring",
          "seam-seep", "pinhole-wet-halo")
 # kind -> (an encoding that holds it, its channel there, the channel's "no change" level)

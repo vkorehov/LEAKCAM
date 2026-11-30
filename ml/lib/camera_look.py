@@ -2,7 +2,7 @@
 current shoots and make similar looking light", "match in resolution and lighting to real camera", "only take most
 sharp pictures out of our camera for reference").
 
-Reference: the sharpest real shots, step0-change-real/board-2026-11-20 cam1 (room light: edge score 0.22 at full
+Reference: the sharpest real shots, step1-change-real/board-2026-11-20 cam1 (room light: edge score 0.22 at full
 size; cam0 was out of focus, 0.05, and is not a reference). Measured there (ML.txt 3c "CAMERA LOOK"):
   size        2592 x 1936 (the sensor's full picture, DESIGN.md: full resolution)
   sharpness   edges spread over ~5 px at full size (soft M12 lens), little grain (the ISP denoises)

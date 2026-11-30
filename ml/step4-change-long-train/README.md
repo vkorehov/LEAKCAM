@@ -1,4 +1,4 @@
-# step3-change-long-train: the long-gap change net
+# step4-change-long-train: the long-gap change net
 
 The net for a check slot against the one before (DESIGN.md 5.3.28, 5.3.29): `model_train_long.py` (shared code in
 `../lib/`), the fixed test set `data_make_test.py` -> `output/test-2560`, the kept net

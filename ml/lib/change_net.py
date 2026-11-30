@@ -1,5 +1,5 @@
 """The change net's data (library, ml/lib): what it answers, the pair encoding, the made light and degradations. The
-net is DINOv2-small with its last 4 blocks trained (step3-change-long-train/model_train_long_dinov2.py; the one
+net is DINOv2-small with its last 4 blocks trained (step4-change-long-train/model_train_long_dinov2.py; the one
 architecture since 2026-11-18, DESIGN.md 5.3.30); the server's change service (server/change/change.py) uses
 encode_pair() from here.
 
@@ -12,7 +12,7 @@ The pair encoding (DIFFS_PAIR, decided: pgl-rgb): the picture now and two differ
 DINOv2 net reads the two RGB pictures and these channels pooled to its patch grid.
 
 load(): the ML project's floor pairs (LEAKCAM_ML, its step5 model_dataset.build_pairs), read by
-step3-change-long-train/model_channel_stats.py.
+step4-change-long-train/model_channel_stats.py.
 """
 import os
 import sys

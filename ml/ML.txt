@@ -1,18 +1,22 @@
 LEAKCAM machine learning: the change net. Design, decisions, results, status.
 SINCE 2026-11-17 (DESIGN.md 5.3.30, DECIDED): every net here runs on the SERVER, not the board. The board only
 takes and uploads pictures. The KPU rules (int8, every layer on the KPU, ~210 KB, no upsampling, no two-pass
-head: 4.3, 5.3.25/5.3.28) no longer bind; the net is chosen anew by measurement (4.11). step6-change-kmodel/ is
+head: 4.3, 5.3.25/5.3.28) no longer bind; the net is chosen anew by measurement (4.11). step7-change-kmodel/ is
 retired. Board-era results stay as the baseline a server net must beat.
 State of 2026-11-14 (UTC). The one place for the ML side; DESIGN.md 5.3.24 / 5.3.25 point here.
-Details per stage: ml/README.md (data and the stages), ml/step3-change-long-train/README.md (every
+Details per stage: ml/README.md (data and the stages), ml/step4-change-long-train/README.md (every
 variant's table), firmware/NN.txt (the board side, the first nets). The architecture drawn:
 ml/change-nets-architecture.pdf (source: the .html beside it, printed with headless Chromium).
 Folders since 2026-11-16 (user: "separate by folders two nets", "and naming conventions"): ml/lib/ (shared:
-change_net.py, tiles.py), step3-change-long-train/ (the long-gap net, the test set), step4-change-short-train/
-(the short-gap net), step5-change-series-train/ (the series net), step6-change-kmodel/ (compile + KPU check).
+change_net.py, tiles.py), step4-change-long-train/ (the long-gap net, the test set), step5-change-short-train/
+(the short-gap net), step6-change-series-train/ (the series net), step7-change-kmodel/ (compile + KPU check).
 Entries before that date name the old places: step3/ = step3-change-train/, model_train_change.py = lib/
 change_net.py, model_train_tiles.py = lib/tiles.py + model_train_long.py, change-tiles-pgl-rgb-2560.keras =
-step3-change-long-train/output/change-long-pgl-rgb.keras.
+step4-change-long-train/output/change-long-pgl-rgb.keras.
+Renumbered 2026-11-30 (user: "step4-photographer-train make it first step and shift other steps"): step0 =
+photographer-train, the change stages one up (step1-change-real ... step7-change-kmodel); the whole file uses the
+new numbers, also in older entries (before: step0-change-real, step1-change-synthetic, step2-change-label,
+step3-change-long-train, step4-photographer-train).
 
 1. What the net is for
    The board compares the picture now with an earlier one of the same camera. A change may be
@@ -224,7 +228,7 @@ step3-change-long-train/output/change-long-pgl-rgb.keras.
      1. The target first: a few dozen pictures of real places of each base (basement, closet with pipes, cabinet,
         attic ...) by our camera, every profile; pictures.py's measures and the lens's distortion and fall-off
         measured from them (the field of view once with a tape measure; one picture per direction kept as the
-        reference sent with the requests: step1-change-synthetic/camera-ref/<down|up>.jpg).
+        reference sent with the requests: step2-change-synthetic/camera-ref/<down|up>.jpg).
      2. The base: Nano Banana asked for a plain rectilinear 4:3 photo (image_config aspect_ratio 4:3), evenly lit,
         no light source in view, the place as it really is (cramped, used, cables, dust); never "fisheye" or "120
         degree" in the prompt: the model draws a fisheye's look, not a lens.
@@ -581,7 +585,7 @@ step3-change-long-train/output/change-long-pgl-rgb.keras.
           taken in colour. Its gain is on the 26-65 cm patches and is not proven on the
           centimetre marks (inside the spread): to check again on real-lens pictures.
           The training and model_export_kmodel.py default to it; the kept model is
-          step3-change-long-train/output/change-long-pgl-rgb.keras.
+          step4-change-long-train/output/change-long-pgl-rgb.keras.
 
    4.9 A series of checks: is it spreading? (user, 2026-11-15; DESIGN.md 5.3.26; planned)
        After a first candidate the board checks again at 15 s, 1 min, 5 min and on with
@@ -682,15 +686,15 @@ step3-change-long-train/output/change-long-pgl-rgb.keras.
        User: "different change net which detects changes from long times 1h, 6h etc and
        different net to detect changes on short time intervals".
        long gap   check slot against the slot before: the light may differ completely.
-                  The net of 4.8b (step3-change-long-train, made light changes).
-       short gap  the follow-ups (15 s, 1 min, 5 min): the same light. step4-change-short-
+                  The net of 4.8b (step4-change-long-train, made light changes).
+       short gap  the follow-ups (15 s, 1 min, 5 min): the same light. step5-change-short-
                   train/model_train_short.py: both pictures in one made light (or none),
                   the second shot jittered (gain 0.97-1.03, a faint gradient, noise sd
                   0.5-3); "same" pairs are that jitter only; half of the changes a mark
                   already there grown 1.15-1.6x in radius, labelled at the new rim only;
                   half of those from radius 20 px (26 cm) up run backwards (shrinking).
                   Same net, encoding (pgl-rgb), sizes, epochs (12) as the long net.
-       Judged on the 1000 test series of 4.9 (step5-change-series-train/model_train_series.py):
+       Judged on the 1000 test series of 4.9 (step6-change-series-train/model_train_series.py):
          a. the pause pairs alone (the hottest cell of C1-C2, C2-C3, C3-C4), by the long
             and by the short net: negatives static/light/shadow/lamp set the threshold
          b. the series net with --pause short against --pause long (4.9: 33-40 % strict,
@@ -800,7 +804,7 @@ step3-change-long-train/output/change-long-pgl-rgb.keras.
         have poc on server net immediately and see how it compares with results we got
         onprem"; DESIGN.md 5.3.30)
        The board-era net (MobileNetV2-0.35, five channels, trained) on the full-frame test set
-       (step3-change-long-train/output/test-2560: 160 floor-water marks r 4-140 px, 75 light-only,
+       (step4-change-long-train/output/test-2560: 160 floor-water marks r 4-140 px, 75 light-only,
        30 made ceiling leaks, 12 other changes), found strict / 99 % of the light-only level:
          TINY (5-16 cm) 22 / 28, SMALL (26-65 cm) 67 / 68 (train-long.log)
        PoC 1 (2026-11-17/18): a frozen DINOv2-small, NO training: both pictures through it
@@ -946,7 +950,7 @@ step3-change-long-train/output/change-long-pgl-rgb.keras.
           light-only frame at 1.000). Expected: on made light the clock only scales the change's strength; its
           worth needs real pictures over days. Only the short-gap training learns shrinking rims (46 strict against
           14-24); it was also best on the long test (one seed). Round 2 (seeds 1, and both without sun) follows.
-          Logs of the kept nets: step3-change-long-train/train-long-timed-seed1.log, train-short-timed.log.
+          Logs of the kept nets: step4-change-long-train/train-long-timed-seed1.log, train-short-timed.log.
        Round 2 (13:40-14:40 UTC, the same set-up):
                            long-gap test               short-gap test
                            TINY      SMALL     TINY      SMALL     growing   shrinking
@@ -1041,7 +1045,7 @@ step3-change-long-train/output/change-long-pgl-rgb.keras.
 
    4.16 The photographer net, first experiment (DONE 2026-11-20; DESIGN.md 5.3.21 "The photographer net"; user:
         "start training", "use same generated test data for now", "maybe add some pre-trained net as experiment")
-       step4-photographer-train/model_train_photographer.py: the made scenes (3c, 124 so far) relit per block on the
+       step0-photographer-train/model_train_photographer.py: the made scenes (3c, 124 so far) relit per block on the
        fly (lib/photo_light.py, provisional level bands and LED rule), 224x168; outputs per 3x3 block wb profile (5),
        exposure profile (5), facing (3), per frame LED power (5); held out by surface (gloss-dark, brick-red, osb,
        putty-raw). Three bases, 6 epochs x 120 steps x 16 on this CPU: MobileNetV2 ImageNet, the same from random
@@ -1058,7 +1062,7 @@ step3-change-long-train/output/change-long-pgl-rgb.keras.
        Cleaned 2026-11-20: the random-weight MobileNetV2 and the ResNet-18 models (their rows above); kept
        output/photographer-mnv2-seed0.pt.
 
-   LEAKS ON THE SCENES (2026-11-20, step1-change-synthetic/data_generate_leaks.py, output/leaks): the way of
+   LEAKS ON THE SCENES (2026-11-20, step2-change-synthetic/data_generate_leaks.py, output/leaks): the way of
      data_generate_board.py on the new scenes, Nano Banana 2.1: a floor leak on a down view, a ceiling leak on an
      up view, small kinds only, asked per 3x3 block; only the model's difference kept (the mask), the rest the
      scene's own pixels. First 10 (~0.80 USD with 13 rejected tries: puddles and wall trails changed too much of
@@ -1067,7 +1071,7 @@ step3-change-long-train/output/change-long-pgl-rgb.keras.
      Not used for leaks: FLUX.1 Fill or any open-weights inpainting (user 2026-11-20: "dont use FLUX.1 it was
      disaster before"; local SD1.5 inpainting hallucinated drains and discs in small masks in the leakcam project).
 
-   RELIGHTING (2026-11-20, step1-change-synthetic/data_relight_scenes.py, output/relit; user: "work on lighting
+   RELIGHTING (2026-11-20, step2-change-synthetic/data_relight_scenes.py, output/relit; user: "work on lighting
      change in gpu please", "we need to have permutation of different lighting next", "go with 5GB"): per scene once
      on the GPU Marigold-IID lighting (albedo) + Depth Anything V2 small (3D points, normals with the 108 degree field
      of view), ~1 s a scene on an L4 (250 scenes, cache output/relight-cache); then every permutation (5 profiles x
@@ -1086,7 +1090,7 @@ step3-change-long-train/output/change-long-pgl-rgb.keras.
      at 29,643 of 33,750 pictures; only the 250 caches (2.46 GB) came down (the cloud's SSH tunnel gave 1.4 MB/s: the
      16 GB of pictures would have outlasted the machine's stop); every cloud machine, disk and bucket deleted. The
      whole render runs again on the PC from the caches (C:\hw\LEAKCAM\ml, venv C:\hw\tools\mlvenv, 7 workers,
-     ~370 pictures a minute; log step1-change-synthetic/render-pc.log). Obstacle: the first PC run (started over
+     ~370 pictures a minute; log step2-change-synthetic/render-pc.log). Obstacle: the first PC run (started over
      ssh, 17:05 UTC) died with that ssh session at 17:48 UTC after 574 pictures (Windows OpenSSH ends a session's
      processes when it closes); restarted 19:05 UTC as its own process (start-render.ps1: Win32_Process Create via
      CIM), which outlives the ssh session; all 33,750 done 20:40 UTC. Review (2026-11-20): the floor views look
@@ -1103,7 +1107,7 @@ step3-change-long-train/output/change-long-pgl-rgb.keras.
      nearest frame edge.
    CAMERA LOOK (user 2026-11-21: "get how typical our camera current shoots and make similar looking light", "match
      in resolution and lighting to real camera", "only take most sharp pictures out of our camera for reference").
-     Reference: step0-change-real/board-2026-11-20 cam1 (edge score at full size: room 0.22, LEDs ~0.115; cam0 out
+     Reference: step1-change-real/board-2026-11-20 cam1 (edge score at full size: room 0.22, LEDs ~0.115; cam0 out
      of focus, 0.05, not used). Real cam1 vs the clean renders: 1st..99th percentile 0.21-0.27..0.52-0.65 (renders
      0.06..0.57-1.0), saturation 0.04-0.06, corners 0.72 of the centre (renders ~1.0), edges spread over ~5 px,
      little grain, a white-balance cast of +-5-10 %. lib/camera_look.py models it: upscale to 2592 x 1936, lens
@@ -1142,7 +1146,7 @@ step3-change-long-train/output/change-long-pgl-rgb.keras.
      2026-11-23 (rerun start-render.ps1 if stopped: it skips finished pictures).
    SHADER LEAK SERIES (2026-11-23, user: "use leak drawing, and made some 4 samples of leak, so we can train also our
      temporal axis. simulate typical leak area grow, and take our timing intervals defined"; FLUX.2 not used: no
-     CUDA GPU on the PC, ~10-15 min a picture on its CPU): step1-change-synthetic/data_shader_leak_series.py. A
+     CUDA GPU on the PC, ~10-15 min a picture on its CPU): step2-change-synthetic/data_shader_leak_series.py. A
      series = the dry relit shot + the same leak at the candidate and the follow-ups 15 s, 1 min, 5 min (DESIGN.md
      5.3.26), radius x sqrt(1 + t/tau), tau fast 30 s / medium 3 min / slow 20 min x 0.6-1.6 (4.10), 2-10 cm at the
      candidate (small leaks first). Kinds: floor damp / puddle / drops (more drops with time), ceiling damp / drip.
@@ -1186,7 +1190,7 @@ step3-change-long-train/output/change-long-pgl-rgb.keras.
        Pixel-identical pairs: no diffusion model keeps the pixels outside a mask (its VAE re-encodes everything);
        as with Nano Banana, only the masked area is pasted onto the original and the label is the difference mask
        (|grey diff| > 18), so outside the paste mask the pair is the original byte for byte.
-       Test: step1-change-synthetic/kaggle-flux2/ (data_flux2_test_set.py, data_flux2_leaks_kaggle.py,
+       Test: step2-change-synthetic/kaggle-flux2/ (data_flux2_test_set.py, data_flux2_leaks_kaggle.py,
        kernel-metadata.json): 2 approved Nano Banana leaks per kind (smallest + median area, 20 scenes), FLUX.2
        paints into the SAME masks (grown 15 px) with the Nano Banana prompts; a square crop around the mask at
        1024x1024, fp16, model CPU offload. Two models: klein 4B (step-distilled, 4 steps) and klein base 4B (28
@@ -1280,12 +1284,12 @@ step3-change-long-train/output/change-long-pgl-rgb.keras.
 
 5. Data
    deleted         2026-11-20 (user: "delete yes, we will make improved test data now"): the old camera's board
-                   pictures (ml/step0-change-real/board-2026-11-14, 74) and the made ceiling leaks
-                   (step1-change-synthetic/output/images, ~600 Nano Banana 2 pictures). The code that read them
+                   pictures (ml/step1-change-real/board-2026-11-14, 74) and the made ceiling leaks
+                   (step2-change-synthetic/output/images, ~600 Nano Banana 2 pictures). The code that read them
                    (lib/tiles.py BOARD, lib/rooms.py, data_generate_board.py, data_review_board.py,
                    data_make_test.py, model_channel_stats.py) has no input until it is moved onto the new scenes
                    (3c); training is paused until then anyway.
-   real            ml/step0-change-real/<session>/: the board's real pictures, recovered by the user later (user, 2026-11-20:
+   real            ml/step1-change-real/<session>/: the board's real pictures, recovered by the user later (user, 2026-11-20:
                    "take board real captured pictures but only select best focus and place in real cohort", "we will
                    need to delete only badly focused one and keep best contrast only"). Kept: the sharpest of each
                    place and setting, judged by tools/test-runner/pictures.py's edge and contrast; the badly focused
@@ -1293,19 +1297,19 @@ step3-change-long-train/output/change-long-pgl-rgb.keras.
                    Restored 2026-11-20 (user: "restore existing images from windows pc", "add only most contrast
                    images"): the PC server's kept pictures (media/check, media/base, media, change/probe: 63, all
                    from 2026-11-19/20; the 2026-11-14 set is not on the PC) -> the 2592x1936 ones of this board,
-                   duplicates dropped, kept where contrast >= 60 and edge >= 4: step0-change-real/real-pc-2026-11-20 (9);
+                   duplicates dropped, kept where contrast >= 60 and edge >= 4: step1-change-real/real-pc-2026-11-20 (9);
                    deleted by the user the same day ("they are of no use"). Kept: today's LED sweep,
-                   step0-change-real/board-2026-11-20 (10).
+                   step1-change-real/board-2026-11-20 (10).
    real, floor     the ML project's pairs (640x480, another camera), read in place: used
                    only as water texture (400 training patches; 100 held-out real water
                    frames for the test)
-   failures        ml/step3-change-long-train/output/failures: the only pairs kept of the old sets (user,
+   failures        ml/step4-change-long-train/output/failures: the only pairs kept of the old sets (user,
                    2026-11-20: "remove old training data please lets start fresh with designed data permutation",
                    "only keep failures"): 18 procedural (fog, smudge, person: 3 each, pair + -base) and 18 real
                    (covered, broken, dark, person) files. Deleted the same day: test-2560, test-2560-days, the
                    tune4 seed1 model, the round-4 package, the old logs and review sheets (their numbers are in 4).
-   bases           ml/step1-change-synthetic/output/scenes: the permutation grid's scenes (3c), made per base.
-   planned, real   small leaks under the device itself: ml/step0-change-real/data_capture_session.py
+   bases           ml/step2-change-synthetic/output/scenes: the permutation grid's scenes (3c), made per base.
+   planned, real   small leaks under the device itself: ml/step1-change-real/data_capture_session.py
                    (a drop, a cluster, a 5 cm spot, a 15 cm trail, a 10 cm patch, drying;
                    LEDs and room light; both cameras). Held out to judge. Needs a hand.
                    To add (2026-11-16, DESIGN.md 5.3.29): after each step shots at +15 s,
