@@ -1251,7 +1251,14 @@ step3-change-long-train, step4-photographer-train).
        LoRA v2 (user 2026-11-30: "fix the faint kinds first ... and then launch batch"; running since 09:37 UTC): the
           same set with ceiling damp spots, fresh rings and seam seeps 3 times each (280 crops), 600 steps; tested on
           all 20 and with guidance 7 on the six v1 left empty (notebook vkorehov/leakcam-flux2-lora-v2: the push to
-          the old name sat queued 18 min). Result: open.
+          the old name sat queued 18 min).
+          Result (2026-11-30 12:15 UTC; sheets kaggle-flux2/review-sheets/lora-v2-vs-v1-*.jpg, darkening only):
+          training 1 h 56 min (11 s a step), 92 s a picture, all identical outside the mask. 12 good (02 damp on the
+          beam, 04 a real ring now, 06, 07 less sooty, 08, 11, 12, 14, 15 drop with its wet ring, 17 + 18 puddles, 20),
+          3 plausible (05, 13 rings, 19), 5 nothing (01, 03, 09 + 10 seam seeps, 16), 0 wrong (v1: 7/8/5/0).
+          Guidance 7 (six only): draws the faint ceiling damp 01; 03, the seeps and 16 stay empty (thin line masks for
+          the seeps: the model does not draw into them).
+          Batch with v2; guidance 7 for the faint ceiling kinds (damp spot, fresh ring, seam seep), 4 for the rest.
        The batch (scripts ready 2026-11-30, nothing run): kaggle-flux2/data_flux2_batch_masks.py makes the places on
           the PC (needs output/relight-cache): on the floor / ceiling plane found like the shader series, every kind
           as often, sizes in cm from the prompts, 2 a scene (~500); dataset vkorehov/leakcam-flux2-batch; notebook
