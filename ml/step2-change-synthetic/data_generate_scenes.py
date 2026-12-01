@@ -268,7 +268,8 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--pilot", type=int, default=0)
-    ap.add_argument("--size", default="1K", help="1K / 2K / 4K (4K: 4096 wide, above the camera's 2592: crops)")
+    ap.add_argument("--size", default="1K", help="1K / 2K / 4K: ignored by gemini-nano-banana-2.1, which returns 1200x896 "
+                    "at every size (pilot 2026-11-20, ML.txt 3c STATUS); kept for a model that honours it")
     ap.add_argument("--only", default="", help="pilot: only the names containing this (e.g. basement-concrete-raw)")
     ap.add_argument("--submit", action="store_true")
     ap.add_argument("--fetch", action="store_true")

@@ -441,19 +441,29 @@ def small_wet(ref, cur, cel, rng, radius=None):
     return out, (cov > CELL_FRAC).astype(np.float32)
 
 
+SCALE = (0.6, 1.7)      # the camera's throw: nearer / farther than the picture was taken (log-uniform)
+TILT = 0.15             # perspective: each tile corner moved up to this share of the tile (a tilted camera)
+
+
 def geom(ref, cur, cel, wt, rng):
-    """the same random turn, mirror and scale for both frames and the labels of one pair, made anew at every draw
-    (nothing is stored or multiplied: user, 2026-11-14). Where a leak comes from, which way a trail runs and how big
-    it is in the frame must not matter: only that the surface changed there. Any angle, both mirrors, scale
-    0.8-1.25; outside the frame the picture is mirrored (the same in both frames, so no difference is made). The
-    labels turn as pixel masks and are pooled into cells again."""
+    """the same random turn, mirror, scale and perspective for both frames and the labels of one pair, made anew at
+    every draw (nothing is stored or multiplied: user, 2026-11-14). Where a leak comes from, which way a trail runs,
+    how big it is in the frame and from which side the camera looks must not matter: only that the surface changed
+    there. Any angle, both mirrors, scale SCALE (log-uniform; was 0.8-1.25 until the user's 2026-12-01 "we need to
+    have some variation of perspective and camera throw"), a keystone of up to TILT per corner; outside the frame
+    the picture is mirrored (the same in both frames, so no difference is made). The labels warp as pixel masks and
+    are pooled into cells again."""
     import cv2
-    m = cv2.getRotationMatrix2D((W / 2, H / 2), rng.uniform(-180, 180), rng.uniform(0.8, 1.25))
+    s = float(np.exp(rng.uniform(*np.log(SCALE))))
+    m = np.vstack([cv2.getRotationMatrix2D((W / 2, H / 2), rng.uniform(-180, 180), s), [0, 0, 1]])
     if rng.random() < 0.5:                      # mirror: x -> W - 1 - x before the turn
         m = m @ np.array([[-1, 0, W - 1], [0, 1, 0], [0, 0, 1]], np.float64)
+    src = np.float32([[0, 0], [W, 0], [W, H], [0, H]])
+    dst = src + np.float32([[rng.uniform(-TILT, TILT) * W, rng.uniform(-TILT, TILT) * H] for _ in range(4)])
+    m = cv2.getPerspectiveTransform(src, dst).astype(np.float64) @ m
 
     def turn(x, inter):
-        return cv2.warpAffine(x, m, (W, H), flags=inter, borderMode=cv2.BORDER_REFLECT_101)
+        return cv2.warpPerspective(x, m, (W, H), flags=inter, borderMode=cv2.BORDER_REFLECT_101)
 
     def cells_of(c, hard):
         big = turn(cv2.resize(c, (W, H), interpolation=cv2.INTER_NEAREST), cv2.INTER_LINEAR)

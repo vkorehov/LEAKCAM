@@ -39,8 +39,9 @@ OUT = os.path.join(ML, "step4-change-long-train", "output")   # the long-gap net
 TEST = os.path.join(OUT, "test")                # the long-gap test set (data_make_test.py), set_frame names it
 MADE = os.path.join(ML, "step2-change-synthetic", "output", "images")
 BOARD = os.path.join(ML, "step1-change-real", "board-2026-11-14")
-FW, FH = 1280, 960              # the frame the board's net works on (DESIGN.md 5.3.25); --frame 2560: the camera's
-K = 1                           # full frame, 2560x1920 in 64 tiles (K = 2: every size below in 1280-frame pixels x K)
+FW, FH = 1280, 960              # the default frame (16 tiles; DESIGN.md 5.3.25); set_frame(2560): the camera's full
+K = 1                           # frame, 2560x1920 in 64 tiles, K = 2 (every size below in 1280-frame pixels x K).
+#                                 The DINOv2 trainer uses 2560 (model_train_long_dinov2.py: set_frame(2560)).
 TW, TH = 320, 240               # one tile: the net's input
 LIGHT, UNREL = 0.33, 0.12       # of the pairs: light only, not to be judged; the rest a small change
 OTHER = 0.25                    # of the changes: not water

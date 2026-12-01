@@ -6,8 +6,9 @@ stays pixel-identical outside it, and the label is the difference mask. The loca
 results with the Nano Banana leaks on the same scenes.
 
 Env: FLUX_RUN (models, comma-separated), FLUX_SIDE (crop size), FLUX_LORA (the LoRA folder), FLUX_LORA_SCALE,
-FLUX_GUIDANCE, FLUX_SEED, FLUX_ONLY (test numbers), FLUX_TAG (added to the model name in the output names),
-FLUX_PART ("i/n": one part of a batch), FLUX_KIND_GUIDANCE ("kind,kind:g"). The batch (data_flux2_batch_masks.py) is painted by this same script.
+FLUX_GUIDANCE, FLUX_SEED, FLUX_ONLY (item numbers), FLUX_TAG (added to the model name in the output names),
+FLUX_PART ("i/n": one part of a batch), FLUX_KIND_GUIDANCE ("kind,kind:g"), FLUX_MIN_CROP (smallest crop, px of
+the frame), FLUX_RETRY (new seeds when a picture came out empty). The batch (data_flux2_batch_masks.py) is painted by this same script.
 Out: /kaggle/working/out/NN-<kind>-areaAAA-<model>.jpg (full frame, pasted) + -<model>-mask.jpg (difference).
 """
 import glob, os, shutil, subprocess, sys, time
@@ -30,9 +31,14 @@ GUIDANCE = os.environ.get("FLUX_GUIDANCE")       # overrides the model's own
 # "kind,kind:g": guidance g for those kinds only (LoRA v2, 2026-11-30: 7 drew the faint ceiling damp 4 left empty)
 KIND_GUIDANCE = os.environ.get("FLUX_KIND_GUIDANCE")
 SEED = int(os.environ.get("FLUX_SEED", 0))
-ONLY = os.environ.get("FLUX_ONLY")               # comma-separated test numbers ("01,09"), else all 20
+ONLY = os.environ.get("FLUX_ONLY")               # comma-separated item numbers ("01,09"; batch "0001,0047"), else all
 TAG = os.environ.get("FLUX_TAG", "")             # appended to the model name in the output names
 PART = os.environ.get("FLUX_PART")               # "i/n": every n-th item from the i-th (a batch split over runs)
+# The smallest leaks came out empty (LoRA v2, 2026-11-30: 03/09/10/13, area <= 46): in a 384 px crop at 512 their
+# mask is ~1 latent token (16 px) wide. A smaller crop zooms them in; FLUX_RETRY tries new seeds when the picture
+# still has almost no darkening inside the mask (guidance 7 alone turned 01 from 4 px into 1213).
+MIN_CROP = int(os.environ.get("FLUX_MIN_CROP", 384))
+RETRY = int(os.environ.get("FLUX_RETRY", 0))
 
 WHAT = {   # the Nano Banana prompts (data_generate_leaks.py FLOOR / CEILING), same words for both models
     "floor-single-drop": "one single small clear water drop on the floor, about 1 cm wide, with a slightly darker wet ring about 3 cm wide around it",
@@ -88,13 +94,29 @@ def load(name, repo, dtype):
 def crop_box(m, w, h):
     ys, xs = np.nonzero(m)
     cx, cy = (xs.min() + xs.max()) // 2, (ys.min() + ys.max()) // 2
-    s = max(384, int(1.6 * max(xs.max() - xs.min(), ys.max() - ys.min())))
+    s = max(MIN_CROP, int(1.6 * max(xs.max() - xs.min(), ys.max() - ys.min())))
     s = min(s, w, h)
     x0, y0 = min(max(cx - s // 2, 0), w - s), min(max(cy - s // 2, 0), h - s)
     return x0, y0, s
 
 
-def one(pipe, name, steps, guidance, stem, seed=SEED):
+def one(pipe, name, steps, guidance, stem):
+    best = None
+    for k in range(RETRY + 1):
+        r = paint(pipe, steps, guidance, stem, SEED + k)
+        if best is None or r[0] > best[0]:
+            best = r
+        if r[0] >= max(20, 0.1 * r[1]):   # darkening on at least a tenth of the mask: not empty
+            break
+    dark, area, out, lab, d, dt, grow, base = best
+    out.save(f"{OUT}/{stem}-{name}.jpg", quality=95)
+    lab.save(f"{OUT}/{stem}-{name}-mask.jpg", quality=100)
+    same = (np.asarray(out) == np.asarray(base))[~(np.asarray(grow) > 0)].all()
+    print(f"{stem} {name}: {dt:.1f} s, tries {k + 1}, dark {dark}/{area} px, label {int(d.sum())} px, "
+          f"outside identical {same}", flush=True)
+
+
+def paint(pipe, steps, guidance, stem, seed):
     base = Image.open(f"{DATA}/{stem}-base.jpg").convert("RGB")
     mask = np.asarray(Image.open(f"{DATA}/{stem}-mask.jpg").convert("L")) > 96
     kind = stem.split("-area")[0].split("-", 1)[1]   # NN-<kind>-area... (test) / NNNN-<kind>-area...-<scene> (batch)
@@ -121,15 +143,14 @@ def one(pipe, name, steps, guidance, stem, seed=SEED):
     out.paste(Image.composite(gen, base.crop(box), soft), box)   # outside the grown mask: the original, exactly
     d = np.abs(np.asarray(out.convert("L"), np.int16) - np.asarray(base.convert("L"), np.int16)) > 18
     lab = Image.fromarray(d.astype(np.uint8) * 255).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.MaxFilter(5))
-    out.save(f"{OUT}/{stem}-{name}.jpg", quality=95)
-    lab.save(f"{OUT}/{stem}-{name}-mask.jpg", quality=100)
-    same = (np.asarray(out) == np.asarray(base))[~(np.asarray(grow) > 0)].all()
-    print(f"{stem} {name}: {dt:.1f} s, label {int(d.sum())} px, outside identical {same}", flush=True)
+    bl = np.asarray(base.convert("L"), np.int16)
+    dark = int(((bl - np.asarray(out.convert("L"), np.int16) > 18) & mask).sum())   # what lightness-only keeps
+    return dark, int(mask.sum()), out, lab, d, dt, grow, base
 
 
 stems = sorted(f[:-9] for f in map(os.path.basename, glob.glob(f"{DATA}/*-base.jpg")))
 if ONLY:
-    stems = [s for s in stems if s[:2] in ONLY.split(",")]
+    stems = [s for s in stems if s.split("-")[0] in ONLY.split(",")]
 if PART:
     i, n = map(int, PART.split("/"))
     stems = stems[i - 1::n]

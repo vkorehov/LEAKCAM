@@ -4,6 +4,7 @@ The 20 held-out test leaks (2 a kind), painted into the masks of the approved Na
 
 | Sheet | Columns |
 |---|---|
+| `zoom-vs-v2.jpg` | rows 03 09 10 13 16 01 05 15: the mask, the dry scene, LoRA v2, v2 with the 192 px crop and up to 2 new seeds (the fix test before the batch, 2026-11-30) |
 | `lora-v2-vs-v1-{ceiling,floor}.jpg` | original, Nano Banana, LoRA v1 darkening only, LoRA v2 darkening only, v2 with guidance 7 darkening only (only on the six v1 left empty) |
 | `lora-v1-darkening-only-{ceiling,floor}.jpg` | original, Nano Banana, klein base 4B + LoRA v1 (512 px), the same with only its darkening kept |
 | `lora-v1-vs-no-lora-{ceiling,floor}.jpg` | original, Nano Banana, klein base 4B without LoRA (512), with LoRA v1 (512), the LoRA's label in red |

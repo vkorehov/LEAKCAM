@@ -208,6 +208,8 @@ step3-change-long-train, step4-photographer-train).
      for gemini-nano-banana-2.1). image_size "4K" is ignored by 2.1 (1200x896 back at 1K and at "4K", pilot of 5
      pipe-closet views); the camera's 2592x1944 is not reached: the bases are upscaled, the made marks drawn at
      the camera's resolution on top. Training stays paused until the cameras arrive.
+     Decided 2026-12-01 (user: "missing details is ok"): no 4K model and no upscaler; the 1200x896 bases go
+     through the relight + camera look (lib/camera_look: the real camera is soft, lens blur 1.5-2.8 px) as they are.
    BATCH 1, basement (2026-11-20, 114 of 115, ~2 USD): orientation and field of view right, believable surfaces;
      the user: rooms "too empty and alike" (same wooden joists overhead), "add more variation in that direction".
      From batch 2 on (data_generate_scenes.py FIXED, CEILINGS, GLOSSY): each picture gets two fixed things of its
@@ -1259,12 +1261,44 @@ step3-change-long-train, step4-photographer-train).
           Guidance 7 (six only): draws the faint ceiling damp 01; 03, the seeps and 16 stay empty (thin line masks for
           the seeps: the model does not draw into them).
           Batch with v2; guidance 7 for the faint ceiling kinds (damp spot, fresh ring, seam seep), 4 for the rest.
-       The batch (scripts ready 2026-11-30, nothing run): kaggle-flux2/data_flux2_batch_masks.py makes the places on
-          the PC (needs output/relight-cache): on the floor / ceiling plane found like the shader series, every kind
-          as often, sizes in cm from the prompts, 2 a scene (~500); dataset vkorehov/leakcam-flux2-batch; notebook
-          kaggle-flux2/batch/ (vkorehov/leakcam-flux2-batch) paints them with the test script in 2 parts (~6 h each,
-          Kaggle's limit 12 h a run); kaggle-flux2/data_flux2_import.py at home: lightness only, the label (> 18),
-          our names in output/leaks-flux2/ (until reviewed). Tried on the v1 test outputs: 17 kept, 3 nothing.
+       Empty small leaks (v2: 03, 09, 10, 13 had a mask ~1 latent token wide in the 384 px crop at 512): the crop
+          now starts at 192 px (FLUX_MIN_CROP) and an empty picture gets a new seed (FLUX_RETRY; empty = darkening
+          > 18 on less than max(20 px, a tenth of the mask)). Fix test 2026-11-30 (8 items, 2 retries, sheet
+          review-sheets/zoom-vs-v2.jpg): 03, 13, 01, 05 clearly better, 10 a spot, 09 + 16 still weak, 15 the same.
+       The batch (2026-11-30/12-01): kaggle-flux2/data_flux2_batch_masks.py made 458 places on 250 scenes on the PC
+          (needs output/relight-cache): on the floor / ceiling plane found like the shader series, every kind as
+          often, sizes in cm from the prompts, MIN_PX 150 (many seam seeps found no place on up views); dataset
+          vkorehov/leakcam-flux2-batch (places/ zipped: 916 single files timed out); notebook kaggle-flux2/batch/
+          (vkorehov/leakcam-flux2-batch-run: the dataset's slug as a notebook gave 409) paints them with the test
+          script in 2 parts, crop from 192, one retry. Each part 229 places, ~7.5 h on the T4 (89 s a try), 76 + 78
+          retried, 44 + 44 still under a tenth darkened. The retry rule counts darkening only, so a big glossy puddle
+          or a highlight-only drop also costs a second try (a third of the pictures, ~2 GPU h a part).
+          kaggle-flux2/data_flux2_import.py at home (lightness only, label > 18, MIN_PX 20): 409 kept, 49 nothing,
+          into output/leaks-flux2/ (until reviewed): 72 floor single drops, 57 floor damp, 48 clusters, 47 puddles,
+          44 fresh rings, 42 wall trails, 39 ceiling damp, 36 pinhole halos, 13 hanging drops, 11 seam seeps.
+          First look (4 of 20 sheets): mostly convincing; weak ones (a highlight streak only, invisible on OSB, metal-
+          stud dots on a seep, a smear) to drop in the review; seam seeps the weakest kind.
+          Drops rejected (user 2026-12-01: "water drops are not realistic, out of scale with the rest of the residue",
+          hanging drops and clusters too): at ~9 px/cm a 5 mm drop is 4-5 px, FLUX drew ~16 px glossy, outlined,
+          often amber teardrops. Cause: the 192 px zoom shows the model a few cm magnified, so it draws a drop at
+          photo size (without the zoom these masks came out empty); darkening only keeps the oversized dark rim.
+          The 133 drop pictures (72 single, 48 clusters, 13 hanging) deleted; 276 left. FLUX is not used for drops.
+          Other methods tried on 15 of the drop places (scratch drops_shader.py, sheet drops-methods: dry | FLUX |
+          shader): the shader's drop (data_shader_leak_series.drop_ratio) at true size from the place's mask (the
+          kind's ring in cm: 2-40 px/cm in these scenes) - 0.3-0.9 cm drops with rim 0.5 / shine 1.5-3 still "too
+          big and bright" (user); 1-4 mm with rim 0.25 / shine 0.3-0.7 nearly invisible, and still "unrealistic"
+          (user). Decided 2026-12-01: no drawn bead in any method; a drop leak = its wet patch only (the shader's
+          damp ratio, full strength: dark 0.6-0.78 ** 2.2 mottled ** 0.6). FLUX at true scale (crop from 384, no
+          retry; notebook in scratch kaggle/droptest) waits for the Kaggle week (30 h used); Nano Banana not run
+          (paid, not approved).
+          Small puddles (47) the best kind (user 2026-12-01: "small-puddle like training deserve more percentage among
+          leaks"): a larger share of the leaks in training; more of them from the next FLUX batch.
+          Review of the other 276 (user: "remove non-realistic results from training"), one rule: out are bright
+          highlight beads / worms (the drop-scale fault: most wall trails and seam seeps carried a bead chain), flat
+          cut-out or rectangular shapes, glossy blobs, amber glows, rims lighter than the surface, near-invisible
+          ones. 61 deleted: wall trails 27 of 42, puddles 16 of 47, seam seeps 7 of 11, fresh rings 5, ceiling damp
+          3, floor damp 2, pinhole halos 1. Left 215: floor damp 55, fresh rings 39, ceiling damp 36, pinhole halos
+          35, puddles 31, wall trails 15, seam seeps 4.
        Obstacles:
        - klein base 4B was "Killed" (RAM) while loading, after klein 4B in the same process: the first pipeline's
          CPU-offloaded weights were still held -> the script now runs each model in its own child process.
