@@ -475,6 +475,25 @@ open(p, 'w').write(s2)
 PY
 grep -q "LEAKCAM: kernel opt" "$RTCPY" || { echo "kernel optimisation patch not applied"; exit 1; }
 
+# Kernel wraps (rtsmart/kwrap/leakcam_kwrap.c, 2026-11-19, tests/test160): Canaan's audio driver starts the
+# microphone's two threads with 320 KB stacks and never checks the create; after a camera reopen the kernel crashed.
+# The wrap gives those two threads 32 KB (their measured peak < 3.3 KB) and refuses rt_thread_startup(NULL).
+cp "$HERE/rtsmart/kwrap/leakcam_kwrap.c" "$RTT/app_canmv/leakcam_kwrap.c"
+SCONK=$RTT/app_canmv/SConscript
+grep -q "leakcam_kwrap.c" "$SCONK" || sed -i "s|^src\t+= Glob('config.c')|src\t+= Glob('config.c')\nsrc\t+= Glob('leakcam_kwrap.c')   # LEAKCAM: kernel wraps|" "$SCONK"
+grep -q "leakcam_kwrap.c" "$SCONK" || { echo "app_canmv SConscript: leakcam_kwrap.c not added"; exit 1; }
+python3 - "$RTCPY" <<'PY'
+import re, sys
+p = sys.argv[1]; s = open(p).read()
+w = ",--wrap=rt_thread_create,--wrap=rt_thread_startup"
+a = "-Wl,--gc-sections,-Map=rtthread.map,-cref,-u,_start"
+# exactly this list, whatever an earlier run or an experiment left (a stale --wrap=rt_malloc broke the link, 2026-11-19)
+s2, n = re.subn(re.escape(a) + r"(,--wrap=[A-Za-z_0-9]+)*", lambda m: a + w, s)
+assert n == 1, 'rtconfig.py changed, cannot add the kernel wraps'
+open(p, 'w').write(s2)
+PY
+grep -q -- "--wrap=rt_thread_startup" "$RTCPY" || { echo "kernel wraps not in rtconfig.py"; exit 1; }
+
 # Time zone: RT-Thread's musl sys/time.h turns its lightweight time zone on unconditionally with a +8 h default
 # (China), so localtime()/ctime() and msh `date` read 8 h ahead of the UTC RTC. LEAKCAM runs on UTC only.
 TZC=$RTT/../../rt-thread/components/libc/compilers/musl/time.c
@@ -590,6 +609,11 @@ if m.group(1) == 'true':
     open(p, 'w').write(s[:m.start(1)] + 'false' + s[m.end(1):])
 PY
 grep -A6 '"classname": "Awbv2"' "$AWBJSON" | grep -q '"useDamping": false' || { echo "AWB damping patch not applied"; exit 1; }
+# The long exposure in the dark (2026-11-18, DESIGN.md 5.3.21): the 2592x1944 mode's frame follows the exposure up to
+# ~1.04 s (rtsmart/patches/ov5647_long_exposure.py says what and why)
+OVC=$SDK/src/rtsmart/mpp/kernel/sensor/src/ov5647/ov5647.c
+python3 "$HERE/rtsmart/patches/ov5647_long_exposure.py" "$OVC" || exit 1
+grep -q 'LEAKCAM: long exposure' "$OVC" || { echo "ov5647 long exposure patch not applied"; exit 1; }
 # a test image's extra 1280x960 set (tests/firmware/test_install.sh adds it after this script): out for the product
 sed -i '/LEAKCAM test image: ov5647 1280x960/,+1d' "$ISPMK"
 rm -f "$SDK"/output/*/images/bin/ov5647-*                  # earlier builds' sets: the rule only adds files

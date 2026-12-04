@@ -1,6 +1,6 @@
 # test104: battery energy audit
 
-Status: **planned** (2026-11-07): when the full firmware runs its battery day for days (HBN sleep between events, the
+Status: **planned** (2026-11-07; steps 3 and 5 updated for DESIGN.md 5.3.30, 2026-11-17): when the full firmware runs its battery day for days (HBN sleep between events, the
 check-ins, the leak checks: DESIGN.md 5.3.12; the HBN sleep step is not built yet).
 
 Adds up the per-part figures that every low-level test records (section "Battery energy" in each) in
@@ -22,11 +22,15 @@ tests is what the minimal image keeps).
 2. Energy per check-in, the BL616 alone (HBN wake -> Wi-Fi -> `POST /v1/poll` -> HBN): test100's BL616-only check
    (~0.036 mAh, 1.71 s awake), x the server's `checkin` (default 3600 s: 24 a day) (no battery measurements (user,
    2026-10-30)).
-3. Energy per leak check: a K230 session READY -> job -> `DONE` -> rails off (test101 timing, test102 current), boot
-   part separate (test022); once a day by the RTC (the server's `leakcheck`, default 86400 s) plus one per wet probe.
+3. Energy per leak check: a K230 session READY -> capture -> upload of both pictures -> the server's answer -> `DONE`
+   -> rails off (test101 timing, test102 current, DESIGN.md 5.3.30: the upload ~0.1-0.15 mAh more), boot part
+   separate (test022); at each slot start (4 a day at 6 h, DESIGN.md 5.3.23) plus one per wet probe, plus the
+   follow-ups the server asks for a candidate (15 s, 1 min, 5 min, 25 min, 2 h).
 4. Energy per leak event with a clip upload (Wi-Fi).
-5. Budget: sleep + 24 check-ins + 1 leak check a day (+ leaks), self-discharge (~0.8 mAh/day); estimate ~2.85 mAh/day
-   (DESIGN.md 5.3.12: ~0.9 years on one cell, ~1.8 on two); battery life for 1 and 2 cells from the measured sum.
+5. Budget: sleep + 24 check-ins + 4 leak checks with their uploads a day (+ candidates, + leaks), self-discharge
+   (~0.8 mAh/day); estimate ~2.85 mAh/day with one check (DESIGN.md 5.3.12), ~3.75 with four (5.3.23), plus the
+   uploads (5.3.30); battery life for 1 and 2 cells from the measured sum. A leak open: 15 s check-ins the first day
+   (~240 mAh a day, scaled, 5.3.30): the days a cell lasts through an unanswered leak.
 
 ## Pass
 

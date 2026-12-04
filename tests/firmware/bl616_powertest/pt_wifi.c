@@ -102,7 +102,7 @@ int pt_ef_once(void)
 #define DHCP_MS  20000
 #define LEAVE_MS 3000
 #define TCP_MS   10000
-#define NET_HOST "connectivitycheck.gstatic.com"   /* wifi_check.h WCHK_PROBE_HOST */
+#define NET_HOST "connectivitycheck.gstatic.com"   /* wifi_check.h WIFI_CHK_PROBE_HOST */
 
 static EventGroupHandle_t evg;
 static bool up;

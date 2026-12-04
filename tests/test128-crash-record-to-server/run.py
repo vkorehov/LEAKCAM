@@ -24,16 +24,12 @@ spec = importlib.util.spec_from_file_location("t126", os.path.join(REPO, "tests/
 t126 = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(t126)
 from board import BL_PORT   # noqa: E402
-from phone import SERVER, board_id   # noqa: E402
+from phone import SERVER, board_id, server_start, server_stop   # noqa: E402
 
 ask, log, which, switch = t126.ask, t126.log, t126.which, t126.switch
 SEND_WAIT_S = 60          # the full firmware checks in 5 s after its start; the check itself a few seconds
 fails = []
 DEV = board_id()          # from the USB serial number: read once, the port is gone during every reset
-
-
-def pi(c):
-    return subprocess.run(["ssh", "pi@192.168.1.159", c], capture_output=True, text=True, timeout=30)
 
 
 def crashes():
@@ -110,7 +106,7 @@ def main():
         crash_and_send("crash hang", "watchdog hang", 2)
     if "3" in steps:
         n0 = len(crashes())
-        pi("sudo systemctl stop leakcam-server")
+        server_stop()
         log("step 3: server stopped")
         try:
             reset_by("crash test")
@@ -120,7 +116,7 @@ def main():
             kept = rec()
             check("step 3: kept on the board while the server is down", kept is not None, kept or "")
         finally:
-            pi("sudo systemctl start leakcam-server")
+            server_start()
             log("step 3: server started")
         ask("presence now", 1)                  # a check-in now, not at the next interval (it waited 57 s)
         t0 = time.time()
@@ -135,7 +131,7 @@ def main():
         # the server back the setup firmware's next start reaches the API first: its check sends the full firmware's
         # record, then it hands over to the full firmware
         n0 = len(crashes())
-        pi("sudo systemctl stop leakcam-server")
+        server_stop()
         try:
             reset_by("crash test")
             t0 = time.time()
@@ -156,7 +152,7 @@ def main():
             kept = rec() if which() == "setup" else None
             log("step 5: the setup firmware holds", kept)
         finally:
-            pi("sudo systemctl start leakcam-server")
+            server_start()
         reset_by("reboot")                       # the setup firmware starts again: its check reaches the API now
         secs = wait_sent(n0, 90)
         c = crashes()[-1] if len(crashes()) > n0 else None
@@ -171,13 +167,13 @@ def main():
         if which() == "setup":
             switch("full")
         n0 = len(crashes())
-        pi("sudo systemctl stop leakcam-server")
+        server_stop()
         try:
             reset_by("crash test")
             reset_by("crash test")
             log("step 7: two crashes, board:", rec())
         finally:
-            pi("sudo systemctl start leakcam-server")
+            server_start()
         ask("presence now", 1)
         t0 = time.time()
         while time.time() - t0 < 90 and rec() is not None:

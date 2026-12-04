@@ -54,7 +54,7 @@ These apply to every part of the project.
  |  - power manager: owns K230    |<-------->|  UART1 IO40/41                                 |
  |    power and reset             |  SDIO    |  MMC0 (4-bit)                                  |
  |  - leak probes (ACOMP wake)    |<-------->|  W25N02KV 256 MiB SPI NAND (OSPI, 3.3 V)       |
- |  - AHT20 humidity every 10 min |  GPIO2   |  2x OV5647 222 deg fisheye (CSI0, CSI2)        |
+ |  - AHT20 humidity every 10 min |  GPIO2   |  2x OV5647 120 deg motorised focus (CSI0, CSI2)|
  |  - wall clock (HBN RTC, Y3)    |<---------|  2x TPS61161 LED drivers (PWM0 IR, PWM1 white) |
  |  - Wi-Fi radio (NetHub bridge) |  hb      |  MEMS mic (codec left input)                   |
  |  - BLE (setup firmware only)   |          |  USB0 on USB-C 1 (flashing), console via BL616 |
@@ -80,7 +80,7 @@ These apply to every part of the project.
 
 | Area | Decision | Why |
 |---|---|---|
-| View | Two OV5647 Pi-v1.3-format boards with 222° M12 fisheye lenses, back to back (CAM1 J5 top, CAM2 J4 bottom), folded over the board | Spherical coverage is a hard requirement: a leak can be anywhere in the room. Sensors are judged by pixels across the image circle. |
+| View | Two OV5647 Pi-v1.3-format boards, back to back (CAM1 J5 top, CAM2 J4 bottom), folded over the board. **Since 2026-11-19 (5.3.31): motorised-focus (VCM) 120° lenses**; before: 222° M12 fisheyes | Was: spherical coverage a hard requirement. Now (user 2026-11-19): sharp focus at every distance first; two 120° cones see about half the sphere, so the unit is aimed. Sensors are judged by pixels on the leak. |
 | Camera orientation | The enclosure takes each camera in **both** orientations (rotated 180° about the lens axis): pilots for both hole patterns, a pocket and a flex channel for the connector at either short edge | Rev 1 J4/J5 (bottom contact) need the cameras rotated with the standard 15-to-22 cable, rev 2 reverses the pinout (bugs/bug-005, bugs/v2.txt 10); one enclosure serves both boards and either cable |
 | Camera names | In the product (app, notifications, help): the **top camera** and the **bottom camera**, never camera 1 / camera 2 (user 2026-11-13) | Camera 0 = J4 = bottom, camera 1 = J5 = top; the numbers stay in the protocol (`cam` 0 / 1), file names and logs. App: `Cams.kt`; skill leakcam-app-ux 2f |
 | Camera placement | Camera boards (and LED strips) stay at y ≤ 43 mm | 12 mm from the antenna element, about λ/10 at 2.45 GHz |
@@ -536,9 +536,10 @@ alone, both ways: tests/test126.
   before the cell's protection.
 
 **Built (2026-11-02):** the full firmware has no BLE: no network stored, a failed check-in or "ble":1 switch it to the
-setup firmware, with the reason in easyflash (`setup_why`: "lost", "wake"). The setup firmware reads and deletes it at
-its start: after a wake it goes back in 2 minutes, otherwise every 6 h while a network is stored (firmware/bl616_setup/
-switch_to_full.c); never while a phone is connected. Coming from the full firmware with USB power in is not a plug: no
+setup firmware, with the reason in easyflash (`setup_why`: "lost", "unused", "ota", "wake" = the app's SETUP line over
+the cable). The setup firmware reads and deletes it at its start and goes back every 6 h while a network is stored
+(firmware/bl616_setup/switch_to_full.c); never while a phone is connected over BLE or has given its PIN on the cable
+(the old network is still stored: the switch would end the phone's setup in a reset). Coming from the full firmware with USB power in is not a plug: no
 hand-over check then. To prove on the board: tests/test117, test119, test125.
 
 **The BLE core wedge is detected and recorded (user, 2026-11-09):** the BL616's BLE core can be left asleep so that
@@ -604,6 +605,26 @@ Not over BLE or USB: the console still prints it at boot and with `crash`, as to
 - **Fail fast:** a fatal error on either chip ends the program or resets the chip at once, with one log line naming
   it and the record written; no silent retries (product application standard). A K230 failure ends in power off: its
   heartbeat stops and the BL616 cuts the rails 2 s later and logs it (user, 2026-11-05: battery).
+- **Every failed allocation is fatal (DECIDED, user, 2026-11-19: "always fail fast on any failed allocation",
+  "allocation should exit, we cannot do much and staying will be worse", "fatal errors leave crash recorder
+  record"):** on the K230 every allocation of the program goes through link wraps (firmware/k230_app/alloc.c):
+  malloc / calloc / realloc / memalign / aligned_alloc / posix_memalign, MPP's kd_mpi_sys_mmap(_cached),
+  kd_mpi_sys_mmz_alloc(_cached), kd_mpi_vb_create_pool; ours, Canaan's libraries' and libc's
+  own. A failure prints `leakcam: FATAL: out of memory: <call>(<size>) from <caller>` and the program ends; the BL616
+  keeps that line in its crash record (k230_session.c crash_rec_k230; 72 characters, the FATAL texts are kept
+  under that), sent to the server with the next check-in.
+  No caller ever sees NULL: a shortage used to come out elsewhere (the JPEG encoder out of pages, then a camera with
+  "no frame", tests/test147; checks without pictures, tests/test160). Not an allocation: kd_mpi_vb_get_block from a
+  pool already made is the ISP's per-frame flow control (all blocks busy: the frame skipped); wrapped, it ended every
+  check (test161, 2026-11-19).
+- **No camera reopen inside one program run (DECIDED, user, 2026-11-19: "lets just exit program", "record as
+  decided"):** a failed grab (no frame in time, a focus session's camera failing) ends the program with a FATAL line
+  (job.c), never closes and opens the cameras again: each reopen lost ~4.3 KB of the kernel heap inside RT-Smart's
+  objects for Canaan's locks (futexes and mutexes, freed only when the program exits) and broke it up; after 7-12
+  reopens no JPEG memory, no threads (tests/test160). The program's end frees them all.
+- **A leak check under way is asked again once** after the K230 ended with a FATAL (bl616_full/leak_check.c): at
+  once, on a fresh K230 (a fresh kernel heap); a second failure fails the check (its time cap). Tested by the K230
+  test tokens `grabfail` and `nomem` (job.c), tests/test161.
 
 ### 5.3.4 The setup channel and the app's link icons (user, 2026-11-04)
 
@@ -651,7 +672,8 @@ Not over BLE or USB: the console still prints it at boot and with `crash`, as to
   15 s fails. The board's own periods (check-in, leak check) are not user-facing and keep their values (tests shorten
   them). **Exception: the setup of a board on battery** (user, 2026-11-08): the setup firmware sleeps between its 2 s
   adverts and the phone's first connects may time out (GATT 133, 5 s each), so it may take longer (17-26 s measured,
-  test116); the spinner and the step line stay. On USB power the 15 s rule holds.
+  test116); the spinner and the step line stay. The app tries 5 connects to a board on battery before it shows a
+  failure, 3 on USB power (three timed out in a row, tests/test117 --battery 2026-11-20). On USB power the 15 s rule holds.
 - **A set-up board's Wi-Fi changes only through the server (user, 2026-11-07):** no wake and no Bluetooth change for
   the person ("too complex for user"); the server's wake route and the board's switch on request are gone (test119
   retired). For Bluetooth the person deletes the board in the app: with no user left its next check-in switches it to
@@ -686,25 +708,26 @@ Not over BLE or USB: the console still prints it at boot and with `crash`, as to
   through the server's API and keeps nothing of its own. The registered user is the client device (today the phone by
   its Android ID); a web client registers through the same API.
 - **The server holds the list, the app none (user, 2026-11-04):** the app keeps no list of its own; it always asks the
-  server for the boards registered to its phone (`GET /v1/phones/<phone id>/devices`) and shows them with their
-  presence. A setup registers the phone (below); nothing about the boards is stored on the phone.
-- **Deleting a board puts it into the setup firmware (user, 2026-11-07)**, waiting for BLE, when this phone was its
-  last user (below): its next check-in is answered `410 Gone`. A board out of Wi-Fi never hears it; it is in the setup
+  server for its boards (`GET /v1/devices`: since 2026-12-04 every board on the server, the same on every allowed
+  phone - one server and name per home, user) and shows them with their presence. A setup registers the phone (below); nothing about the boards is stored on the phone.
+- **Deleting a board puts it into the setup firmware (user, 2026-11-07)**, waiting for BLE (below): its next check-in
+  is answered `410 Gone`. A board out of Wi-Fi never hears it; it is in the setup
   firmware already (presence lost, test117), and after the delete the setup screen lists it.
-- **Deleting a board removes this phone only:** someone else may still use it. The delete goes to the server; the app
-  shows the server's list again, without the board. It does not come back by itself; only a new setup brings it back.
-- **No user left:** when no phone has the board any more (nobody else set it up, nobody receives its leak reports),
-  the server answers the board's check-in `410 Gone`. The full firmware then switches to the setup firmware (reason
-  "unused"): ready to be set up again, and checks for leaks only rarely, every 24 h. With a single user (the bench,
-  tests/test111) the delete alone sends the board back to setup.
+- **Deleting a board removes it for everyone (user 2026-12-04; until then this phone only):** the delete goes to the
+  server (`DELETE /v1/devices/<id>`); every app shows the server's list again, without the board. It does not come back by itself; only a new setup brings it back.
+- **Deleted (no user left):** when the board is deleted (or no phone has it any more), the server answers the board's
+  check-in `410 Gone`. The full firmware then switches to the setup firmware (reason
+  "unused"): ready to be set up again, and checks for leaks only rarely, every 24 h. The delete alone sends the board
+  back to setup (since 2026-12-04 for any number of users; tests/test111).
 - The parts, in build order:
-  1. App: no stored list (devices.xml goes): the list is the server's `GET /v1/phones/<phone id>/devices`; a delete is
-     `DELETE /v1/devices/<id>/phones/<phone id>`, then the list read again (no server: nothing changes, the app says
+  1. App: no stored list (devices.xml goes): the list is the server's `GET /v1/devices` (until 2026-12-04 `GET
+     /v1/phones/<phone id>/devices`); a delete is `DELETE /v1/devices/<id>`, then the list read again (no server: nothing changes, the app says
      why). The phone id is the phone's Android ID (`Settings.Secure.ANDROID_ID`: one per phone and signing key, the
      same after a reinstall). The app's "rediscover" (a deleted board put back by itself) goes.
   2. Server: the registered phones (the users) of each board. A phone is registered when the server issues it the
-     board's pairing PIN (`GET /v1/devices/<id>/pin?phone=<phone id>`: every setup asks for it), removed by its
-     delete; none left -> `410 Gone` to the check-in. `GET /v1/devices/<id>` tells the number of phones ("phones").
+     board's pairing PIN (`GET /v1/devices/<id>/pin?phone=<phone id>`: every setup asks for it),
+     removed by its delete; none left -> `410 Gone` to the check-in. `GET /v1/devices/<id>` tells the number of phones
+     ("phones"). No time zone is kept (user 2026-11-20; it was from 2026-11-16 to 2026-11-20).
   3. Full firmware: `410` -> switch_to_setup("unused").
   4. tests/test111 step 7: delete -> the board in the setup firmware within one check-in interval.
   5. Later (needs the K230 in the setup firmware): the 24 h leak check, and what a leak found then does with no one to
@@ -777,6 +800,8 @@ Not over BLE or USB: the console still prints it at boot and with `crash`, as to
   K230 (its own Wi-Fi through the BL616's NetHub needs the K230's normal session first) and the model swap on the K230.
 
 ### 5.3.8 One K230 product program, the same on every power-up (user, 2026-11-05, revised 2026-11-06; tests/test113)
+
+**Since 5.3.30 (decided 2026-11-17): the leak job takes and uploads the pictures and waits for the server's answer; it compares nothing.**
 
 - **One image, one behaviour.** The K230 boots the same product image every time; its product program starts at boot
   (`RTT_AUTO_EXEC_CMD`) and **knows nothing of the BL616's firmwares or why it was powered** (user, 2026-11-06). It says
@@ -885,6 +910,8 @@ ready at once.
   (the app's level right after the unplug).
 ### 5.3.12 The full firmware on battery: HBN between events (user, 2026-11-07)
 
+**Since 5.3.30 (decided 2026-11-17): a leak check uploads its pictures and gets its next wake in the answer, handed to the BL616 in `DONE` over the UART; `DONE`'s fields are upload results, not verdicts.**
+
 - **Asleep in HBN between events** (36 uA, tests/test031), not in the setup firmware (BLE advertising 428-540 uA,
   ~6x the drain). The setup firmware stays for a board with no network, no presence or no user (5.3.1, 5.3.5).
 - **Four events wake it:** the **leak check** once a day (RTC), a **presence check-in** every 60 min (RTC; the server
@@ -967,6 +994,8 @@ ready at once.
 
 ### 5.3.13 Change Wi-Fi through the server, the 5-min wake mode, the leak alert (user, 2026-11-07)
 
+**Since 5.3.30 (decided 2026-11-17): while a leak is open the board checks in every 15 s, not 30 s (the first step of the backoff below).**
+
 Replaces the wake of a set-up board through the server for a Wi-Fi change (it waited for the next check-in while the
 person watched: 5.3.4's 15 s rule).
 
@@ -977,20 +1006,20 @@ person watched: 5.3.4's 15 s rule).
   before real use.
 - **A failed change:** the board tells the server (on the old network) and the phone is notified. The board leaves the
   HBN cycle for the **5-min wake mode**.
-- **A leak** (a wet probe, 85 %RH or more (5.3.15), or a camera change confirmed by the leak job): the phone gets the **leak alert** at once
-  and the board goes into the wake mode **checking in every 30 s** (user 2026-11-13: "board sleeps only 30 seconds, I
+- **A leak** (a wet probe, 85 %RH or more (5.3.15), or a camera change that the server's judge takes for water (5.3.22)): the phone gets the **leak alert** at once
+  and the board goes into the wake mode **checking in every 15 s** (5.3.30; 30 s until 2026-11-17) (user 2026-11-13: "board sleeps only 30 seconds, I
   think it is best user experience"; was every minute since 2026-11-07), waiting for the person's requests (live
-  video, photo, video, Wi-Fi): any of them starts within half a minute. Without a response it slows down (user: "if no
+  video, photo, video, Wi-Fi): any of them starts within 15 s (half a minute until 2026-11-17). Without a response it slows down (user: "if no
   response in 1 day then start sleeping one minute then 5 minutes in one more day, i.e. exponential"):
 
   | Since the leak opened, or the person last asked the board for something | Check-in | Battery, about |
   |---|---|---|
-  | the first day | every 30 s | 120 mAh a day |
+  | the first day | every 15 s | 240 mAh a day |
   | the second day | every minute | 60 mAh a day |
   | the third day | every 5 min | 13 mAh a day |
   | after it | the board's normal check-in | - |
 
-  A request from the app (live video, photo, video, focus) counts as a response: 30 s again from then. At once back to
+  A request from the app (live video, photo, video, focus) counts as a response: 15 s again from then. At once back to
   the normal pace on Not a leak / all clear. All server driven (the check-in answer's `checkin` and `mode`;
   server/alert.go `LeakSteps`, TestLeakCheckinBackoff). The battery figures scale the 60 mAh a day measured for one
   check-in a minute; not measured at 30 s.
@@ -1025,7 +1054,7 @@ person watched: 5.3.4's 15 s rule).
   **one preview** (the first file there, a spinner until then) with **"+N more"**; a tap opens the phone's gallery on
   its newest pictures and videos, this leak's record at the top (no gallery opens one album by a standard intent).
   Built: IDs, push, panel, gallery download, the server's media route; the board's capture and upload with the cameras.
-- **The wake mode** (every 30 s during a leak, slower by the day as above; every 5 min after a failed Wi-Fi change): BLE sleep (the setup firmware's low-power advertising, ~0.5 mA) instead of HBN, a check-in
+- **The wake mode** (every 15 s during a leak (5.3.30; 30 s before), slower by the day as above; every 5 min after a failed Wi-Fi change): BLE sleep (the setup firmware's low-power advertising, ~0.5 mA) instead of HBN, a check-in
   at the mode's interval (a request from the server arrives within it). It ends on success / the
   person's all-clear, or after a time limit, whichever comes first (~13 mAh a day: the limit protects the battery).
 - **To the phone: Firebase push** (FCM, high priority) from our server, at once, with the app closed too; one path for
@@ -1171,6 +1200,11 @@ and the humidity alarm.
 
 ### 5.3.17 Camera focus: detected when bad, tuned by hand with the app's guide (user, 2026-11-12; tests/test146)
 
+**Since 5.3.31 (decided 2026-11-19): the primary camera focuses itself (a motorised lens); the hand tuning below stays
+for the fixed-focus fisheye on the bench.**
+
+**Since 5.3.30 (decided 2026-11-17): the focus score, its reference and `unfocused` / `untuned` are computed on the server, from the leak checks' uploaded pictures and from the session stream's key frames; the K230 only streams.**
+
 A camera out of focus makes the leak comparison meaningless: a puddle is a few soft pixels, the change rules
 (imgdiff's per-block pixel count, 5.3.12) and the change net see nothing. The M12 lenses are focused by turning them
 in their holders; a knock, a loose lock ring or a lens swapped for another (the IR question, 5.3.14) moves the focus.
@@ -1191,6 +1225,11 @@ in their holders; a knock, a loose lock ring or a lens swapped for another (the 
   fog, smudges, a hand over the lens) on the same pairs as the change verdict. `unreliable` from the net = the same
   `unfocused` verdict; that camera's `changed` / `same` is not trusted (the server does not raise or clear a camera
   leak on it). The score above works without the net and catches focus alone; the net also catches fog and smudges.
+- **A person walking through, a cloth over the lens, a black or broken frame (user, 2026-11-19: "this is part of
+  life, there will be someone walking or something covering camera. should flag as unreliable, is someone walking
+  temporarily we should ignore succh shot"):** `unreliable` too: that shot is ignored (not a change, not a "same"
+  that renews the slot's "before"); the next check judges again. The nets learn it from the board's own unusable
+  pictures (ml/ML.txt 3b D7: 34 of them, out of the dry pool) beside the made blur, fog and covers.
 - **What the person is told:** the server, on `unfocused` (once, not every check-in): a normal notification (not the
   leak alarm) "Camera <N> of LEAKCAM on <SSID> is out of focus: leaks may be missed. Tap to tune it." -> opens the
   focus screen for that board and camera. The board's row shows a small "focus" warning icon until tuned.
@@ -1217,6 +1256,9 @@ in their holders; a knock, a loose lock ring or a lens swapped for another (the 
     asked for. Done -> the reference saved on the board (/sdcard/leakcam/focus), the server's flag cleared at the next
     check-in's `foc` above 90 %.
   - **End:** Stop, no viewer for 20 s, or 10 min: the K230 ends the upload, SENT to the BL616, the bridge off.
+    A command reaches only a board that streams: a Stop for a session that never began or is over (the person left
+    the screen before the board joined) is not kept, and a new ask starts with an empty queue (2026-11-14: such a
+    Stop ended the next session at its first poll, test150).
 - **The score, once a second over the whole picture** (user 2026-11-13: "feedback speed of 1 second to user is
   adequate", "score on average whole frame"): the K230 scores a grid of 70 tiles of 256x256 (the whole image circle
   but the frame's very corners; Sobel gradient energy / mean brightness^2), 5 tiles per frame of the shown camera, so
@@ -1273,8 +1315,24 @@ in their holders; a knock, a loose lock ring or a lens swapped for another (the 
 - **Open:** the lens must be reachable in the enclosure (today the cover has to come off: the fit, memory
   leakcam-fit-rework-pending); the score's 60 % and the guide's 8 % / 3 % are first values, to be measured
   (tests/test146).
+- **Near and far both sharp: the hyperfocal point, not the average's peak (user, 2026-11-19: "camera obviously will
+  focus better in certain range, however we need ceiling to be also focused and sharp"; "maybe not yet with net").
+  Planned, not built.** The guide above climbs the whole frame's mean score, which the textured near parts dominate:
+  it stops where they are sharpest, and a bare, far ceiling hardly moves the mean. A fixed lens holds everything from
+  half its focus distance to infinity when focused at the hyperfocal distance (f^2 / (N c): the 222 degree lens,
+  f ~1 mm: ~20 cm, then ~10 cm to infinity sharp; the current M12 lens, f not recorded: ~2.3 m if f is 3.6 mm). So:
+  1. measure first: per tile, the score through a slow turn over the whole range (the session's 70 tiles), near
+     and far tiles apart - is the ceiling soft, or only without texture (a bare ceiling scores low when sharp too);
+  2. the guide's target: each tile's score against its own best seen in the session, and the position where the
+     worst textured tile is best (max of the min), not the mean's peak; tiles without texture (their best stays low)
+     left out;
+  3. a sharpening net (KPU or server) only if 1-2 leave the far part soft: not now (user). Its risk: invented texture
+     differs between two shots and reads as a change to the change net (judge it by the change net's scores; the
+     judge may then get the unsharpened picture).
 
 ### 5.3.18 A camera that sees nothing: an unreliable capture, ignored or tuned (user, 2026-11-13)
+
+**Since 5.3.30 (decided 2026-11-17): `dark` is judged on the server from the uploaded picture; the ignore mask stays on the server (the board sends every camera, no `ignore` capture kind, no mask in flash).**
 
 User: "dark frame should also be triggering unreliable capture and give user option either to ignore camera completely
 or tune its focus in focus screen."
@@ -1282,7 +1340,7 @@ or tune its focus in focus screen."
 - **Why:** 2026-11-13 the bench's camera 1 looked into a dark room past the LEDs' reach: its kept frame's mean
   brightness was 7 of 255 with the exposure at its end. Sensor noise against the stored history read "changed" in
   17929 of 19602 blocks at every check: a leak alarm, 4 pictures and a video per check.
-- **The K230 (job.c):** a kept frame below `JOB_DARK_MEAN` (16; the exposure aims at 90, black is below 4) reads
+- **The K230 (job.c):** a kept frame below `JOB_DARK_MEAN` (16; the exposure aims at 105, black is below 4) reads
   `dark`: no comparison, the history kept, the focus not judged. `dark` in the job field
   (`<cam0>,<cam1>,<foc0>,<foc1>`) is not `changed`, so the BL616 and the server open no leak.
 - **The server (alert.go focusAlerts):** `dark` is told once per camera like `unfocused` / `untuned` (a `focus` push,
@@ -1363,12 +1421,26 @@ next time?"
   instead of searching again: a search costs frames, and every frame of a lit shot costs LED time.
   - **Exposure: kept** (per camera, the LED shots' and the sensor's last: `/sdcard/leakcam/exposure`, since
     2026-11-12).
-  - **White balance: kept** (k230_app/wb.c, verified on the board 2026-11-14). The SDK has no call for it, so the
-    closed library's three setters the AWB uses are wrapped at link time (found by disassembly:
-    `CamerIcIspWbSetGains` 4 gains, `CamerIcIspSetCrossTalkCoefficients` the 9 matrix values,
-    `CamerIcIspSetCrossTalkOffset` 3 offsets, each per camera handle). With the LEDs on, the settled set is learnt per
-    camera and kept in `/sdcard/leakcam/wb`; when the LEDs go on for a shot it is set at once (the AWB runs only every
-    3rd-4th frame: a short shot is over before its first round), and the room's set is put back after.
+  - **White balance: two kept presets, the same for both cameras** (k230_app/wb.c; user 2026-11-14: "maybe we should
+    not recalibrate white balance all the time? only exposure", "keep two presets one with led lighting and another
+    with native lighting", "make it very slowly adjusting or fixed"). The SDK has no call for it, so the closed
+    library's three setters the AWB uses are wrapped at link time (found by disassembly: `CamerIcIspWbSetGains` 4
+    gains, `CamerIcIspSetCrossTalkCoefficients` the 9 matrix values, `CamerIcIspSetCrossTalkOffset` 3 offsets, each
+    per camera handle).
+
+    | | The LEDs' preset | The room's preset |
+    |---|---|---|
+    | Learnt | once: with no preset the AWB runs; when both cameras' gains are steady for 4 rounds (~14 frames) their mean (matrix and offsets: the first camera's) is the preset | the same, in the room's light |
+    | Used | every frame while the LEDs are on, set at once when they go on | every frame without the LEDs, set at once when they go off |
+    | Changes | never (the LEDs' light does not change) | follows the AWB very slowly: 1/512 of the difference per steady round, both cameras pulling on the one preset: 62 % of a new light after ~1 min of live video; a shot's few rounds move it by 0.25 % |
+    | Kept in | `/sdcard/leakcam/wb.kinds`, the dark and dim lines (since 2026-11-19 one preset per light kind, below) | the daylight, warm and cold lines; written again when one moved by 3 % |
+
+    Why one preset for both cameras: left to itself the AWB judges each camera's own scene, and the two came out one
+    warmer, one colder in the same room (2026-11-13/14: a bright screen in one camera's view). Why not the AWB at
+    all times: the colours changed from shot to shot, and it needs frames to follow the LEDs going on (blue at the
+    2nd-3rd frame; it runs only every 3rd-4th frame, a short shot is over before its first round). A preset is learnt
+    anew only when the file is removed (K230 console). Until 2026-11-14 only the LEDs' set was kept, per camera, and
+    held for a shot's first rounds only (`/sdcard/leakcam/wb`, no longer read).
     - **The kept frame must be lit:** `LIT_FRAMES` 2 frames pass after the LEDs go on. A camera on a long exposure
       kept its 2nd frame, exposed mostly before the light: with the LED white balance its white wall came out yellow
       (J4, red 1.92 x blue over the picture), with the room's it had been right.
@@ -1376,8 +1448,8 @@ next time?"
       1.08-1.11 x blue from the stored set at the first frame, LEDs on 270 ms (136 ms before, with frames that were
       not lit; 336 ms when waiting for the AWB instead). J5 0.77-0.82 on its brightest pixels, but its picture was
       hazy with a blue flare that day: no clean white to judge.
-    - **First time:** a camera without a kept set waits 14 frames once; it is learnt then. A NAND flash erases the
-      file (an OTA does not).
+    - **First time:** a lit shot without the LEDs' preset waits 14 frames once; it is learnt then. A NAND flash
+      erases the file (an OTA does not).
 - **A frame kept too early (found 2026-11-13, two faults of the same kind):**
   - **Dark:** with the stored exposure already at its limit, the grab kept the first frame at once, one exposed
     before the LEDs' light: mean 15 where the scene gives 105 (and green: blue clipped at that level). Now it measures
@@ -1388,11 +1460,1050 @@ next time?"
     0.99-1.01 x blue, brightness 88 / 94; LEDs
     on 336 ms per lit shot (135 before). The AWB's damping is off too (install.sh patches the SDK's
     ov5647-2592x1944_auto.json); that alone changed nothing.
-- **In a session (focus, live video) the exposure follows the light**: every 5 frames one gentle step (the ratio, at
-  most x2 / 1/2) when the shown camera's picture left the brightness band (`cap_follow`). Built 2026-11-13, not
-  measured yet (a lamp switched during a session).
-- **The two cameras are set separately** (each its own exposure and white balance, on its own view): small differences
-  remain (brightness within the band 67-117 around 90).
+- **In every stream the exposure follows the light** (user 2026-11-14: "exposure should be still dynamic and adapting
+  even during video streaming"): a focus / live session and a 15 s video, both cameras (in a session the hidden one
+  too: it is right when the person switches to it). Every 5th frame of a camera is measured (`cap_stream`); outside
+  the brightness band the exposure takes a step (the ratio to the target to the power 1.5, at most x2.8), which
+  shows 2 frames on. Until 2026-11-14 only a session's shown camera followed, and a video not at all. The white
+  balance does not follow (the presets above).
+- **The brightness band is 95-115** around the target 105 (of 255), for a kept frame and in a stream (user
+  2026-11-14: "we want perfect exposure", "better to keep pictures on lighter side"). It was 67-117 around 90: after a
+  disturbance the same scene rested at 73 where it had been 102 before
+  (test150), a visible difference between two pictures of one scene. A shot whose first frame is outside the band
+  takes one more measurement (3 frames, ~200 ms of LED time); the kept exposure makes that rare on an unchanged scene.
+- **The two cameras' exposures are set separately** (each on its own view), both to that band.
+- **The dark room: our LEDs the only light, the hard case** (user 2026-11-18: "there is no lamp now, i think we
+  should optimize better to shot without additional light, only our led", "damn white balance needs to be tuned big
+  time", "room is dark now, based on that decision we should select dark profile and dominance of led lights in white
+  balance", "light room is much easier case"). Daylight gives the sensor plenty and the AWB a scene to judge; at night
+  the LEDs are all there is, the sensor is at its limit and the AWB has no grey to go by.
+  - **Two profiles, picked by the probe (built)** (job.c `grab_lit`): before every shot one small frame per camera with
+    the LEDs off. The room's light enough (exposure x gain <= 0.132 s for the target): the **room profile** (LEDs off,
+    the room's preset, the sensor's last exposure). Not enough on either camera: the **dark profile** for both: LEDs
+    on, the LEDs' white-balance preset from the first frame, the last lit exposure (`/sdcard/leakcam/exposure`, values
+    1-2) as the starting point.
+  - **Light profiles per block, more than four (DECIDED 2026-11-18; built 2026-11-19, host-tested, not yet on the
+    board; user: "we need more profiles", "we should have more than four profiles and again it should be split by
+    blocks of image"):** the two profiles above
+    lump very different lights together, and one room is often lit two ways at once (a window on one side, a lamp on
+    the other). So a profile is not one choice per picture but a map: each block of the picture (e.g. 4x3 per camera)
+    has its own light kind(s) and level, from an open list (dark; our LEDs; dim mixtures; daylight; halogen /
+    incandescent; LED lamps by colour temperature; gas discharge; more as real rooms show them, see the kinds below).
+    - Per picture only what must be one setting: the LEDs on or off and the exposure (the probe: the room's light
+      enough on either camera or not).
+    - Per block: the white balance (gains and colour matrix of that block's kinds, blended by their shares) and what
+      the server is told (the map in the shot line), so it compares a block with the same block's earlier pictures in
+      the same light and tells a change of light from a change of the scene.
+    - Measured on the bench: the "70 % dark" room and the 100 % dark one both gave the LEDs nearly all the light
+      (camera 0 338 ms x 1 against 351 ms x 1, the probe 3-4 of 255 against ~0); a dim room's warm tint would still
+      pull one shared LED preset away from the LEDs' own colour, which per-block kinds avoid.
+    - Each kind keeps its preset (gains, matrix) and the LEDs' exposure is kept per camera as today; the thresholds and
+      the kinds' sets come from measurements (the light signs below, the server's kept pictures), not guessed. Tests:
+      tests/test156-light-signs (the signs per block: level, colour, flicker), tests/test157-light-profiles (the map
+      and the white balance per block; the dark and dim rooms automatic, the lights switched by hand).
+    - **As built (lightmap.c, wb.c, job.c; user 2026-11-19: "finally make 4..5 profiles and apply per block", "if
+      warm_lamp maybe cold_lamp? gas lamp are worth special category? flicker can be orthogonal parameter and present
+      in all except daylight?"):** five kinds by colour, flicker apart:
+
+      | Kind | A block is it when (the probe, LEDs off; in this order) | Preset |
+      |---|---|---|
+      | dark | light (brightness / exposure) < 5 (100 % dark reads 0, "70 % dark" ~9) | LEDs, calibrated to grey |
+      | dim | not dark, the shot lit by the LEDs | LEDs, calibrated to grey (its own: the "70 % dark" colour differs) |
+      | warm lamp | red / blue >= 1.6 as the sensor sees it (the probe's white-balance gains divided out: the probe runs under the last shot's preset, judged as seen the kind flapped, 2026-11-19) | learnt from the AWB, followed slowly |
+      | cold lamp | not warm, flicker >= 1 % in that block | learnt, followed |
+      | daylight | otherwise (a cool LED lamp on steady current too, until the KPU net) | learnt, followed |
+
+      Gas discharge is no kind of its own: a fluorescent tube is a cold (or warm) lamp, and each board learns its
+      kinds' presets (gains and matrix) where it hangs, so its tubes' green is in that board's cold-lamp preset.
+      Flicker (Hz, strength, per block) is sent as it is. Per shot: the kind with the most blocks over both cameras
+      (ties to the brighter) is the **main kind**, its preset goes to the ISP; every other block's colour is moved to
+      its own kind's preset on the NV12 UV plane before the JPEG (BT.601 dU/dV from the gains' ratios times the
+      block's brightness, bilinear between block centres: no seams). In the room's light a dark block takes the main
+      kind. A new LED preset is calibrated to grey **before** the picture: small lit frames, each 2 frames after the
+      last one measured, at most 8 rounds (7 at a 1:1 colour answer from R/G 0.78), every step pushed to both cameras
+      at once. Presets in `/sdcard/leakcam/wb.kinds` (5 lines: gains 4, matrix 9, offsets 3, grey flag). The shot line
+      says `profile=<main kind>` and `kinds=` (a letter per block, rows top to bottom: d dark, m dim, s daylight, w warm, c cold).
+  - **The light estimator on the KPU (planned; user 2026-11-18: "actually KPU might help you to get type of light is
+    currently present in the room?", "it is perfectly capable of saying how much daylight, how much lamps, etc"):** a
+    small net on the probe frame (the 320x240 picture with the LEDs off, both cameras) answers the room's light as
+    shares of its kinds, plus the level and the colour temperature.
+    - **The kinds matter, not only warm or cool** (user 2026-11-18: "daylight color balance vs halogen lamps can be
+      tricky, also leds of various temperatures, also gas lamp"): a sensor with only red, green and blue sees each
+      spectrum differently, so the white balance needs gains and a colour matrix per kind:
+
+      | Kind | Spectrum | White balance | Flicker (a sign) |
+      |---|---|---|---|
+      | daylight | smooth, 5000-6500 K | gains | none |
+      | halogen / incandescent | smooth, 2700-3000 K | a strong blue gain | slight 100 Hz |
+      | LED lamps | a blue peak and a phosphor hump, 2700-6500 K | gains by temperature; a matrix other than daylight's at the same temperature | none, or PWM at other rates |
+      | gas discharge (fluorescent, sodium, mercury) | narrow lines (green, orange) | its own matrix: gains alone leave a green or orange cast | strong 100 Hz |
+      | our LEDs' spill | known (wb.kinds: dark, dim) | the LEDs' presets | none |
+      | none | - | - | - |
+ The KPU is free on the board since
+    change detection moved to the server (5.3.30); a net of this size runs in ~0.5 ms there (int8, test013).
+    - **Per block, not one answer per picture** (user 2026-11-18: "part of picture can be lit by daylight more, other
+      can be lit by lamp, so proportion can change by block"): the net answers a map, e.g. 4x3 blocks per camera, each
+      with its shares and level (a window lights one side, a lamp the other).
+    - What it gives: the profile (the picture's shares and level pick dark / dim / lamp / daylight); the white balance
+      per block: the ISP applies one global set, so the board corrects the colour planes per block (a smooth gain map
+      on the NV12 UV plane before the JPEG) towards the blend of the kinds' gains and matrices that block's shares
+      say (each kind's set learnt like the presets: the AWB's result in a room of that light, then held), so lamp light with
+      a window gets each part right instead of a jump between two presets; the map goes to the server in the shot line
+      (about a dozen numbers per camera) as a record. It is for taking the picture only: the server's change net
+      tells a light change (the sun moved, a lamp went on) from a scene change by the pictures alone (user
+      2026-11-20: "once picture taken backend net should concentrate on finding differences from pictures taken, it
+      will recognize sun by itself"; 5.3.30).
+    - Simple signs first, also as the net's labels and inputs: the level (`light=`), the probe's colour (R/G/B) and the
+      flicker (user 2026-11-18: "flickering is another aspect how can we separate lights, good idea").
+    - **The KPU is the photographer (DECIDED as the direction, 2026-11-19; user: "KPU should replace human
+      photographer", "to always achieve best settings", after a lamp facing camera 0 blew out its picture: "on that
+      fact setting will need dramatic changes"):** the net does not only name the light, it decides every setting a
+      person with the camera would, from the probe frame of both cameras, each picture:
+      - where light faces the camera (a lamp, a window in view: a mask per block; the metering, the white balance and
+        the change judge leave those blocks out, the server gets the mask);
+      - what to meter on (a weight per block), the exposure (time, gain) and whether the LEDs go on, and how bright;
+      - the white balance per block (the kinds' shares, as above);
+      - later what the rules cannot: two exposures when one cannot hold the lamp and the room (bracketing), a flare or
+        reflection told from a real lamp.
+      Its target is the best picture, measured, not a rule: as sharp, as grey, as clean and as bright as the reference
+      pictures (tests/test154-dark-room-led-picture/reference; pictures.py `edge`, colour, noise, brightness), and the
+      user's own judgement of pictures as new references. The way there:
+      1. the rules first (the probe's clipped pixels per block = a lamp in view; metering and white balance skip those
+         blocks), on the board at once; they are the net's first labels and stay as its sanity bound;
+      2. a bench sweep per scene (lamps on and off, facing the camera or not, daylight, dark): settings tried one after
+         another, each picture scored against the reference measures, the best one the scene's label (user
+         2026-11-19: "KPU decision is to adjust picture taking settings", "if we can take picture better with lights
+         into camera we should do best job on KPU side"). tests/test158 does it: every capture setting is a test
+         token in /sdcard/leakcam/sim (`tmax=` the longest exposure, `target=` the metering's brightness target,
+         `ledpct=` the LEDs' power, `lit=` LEDs or room light); each picture is scored on the room's blocks (the lamp
+         blocks left out): edge sharpness, contrast, noise, grey, brightness, and the lamp's halo (the clipped area
+         around it); the winner's settings and its probe frame are the scene's label. A light into the camera is the
+         case that gains most. What a photographer does there (user 2026-11-19: "very good points"):
+         - meters on the room, not the lamp (step 1's lamp mask);
+         - uses fill light: our LEDs raise the room, so the exposure can be shorter and the lamp's halo and flare
+           shrink;
+         - keeps the gain low enough that the room is not grainy;
+         - with a very strong lamp, takes two exposures (bracketing).
+         **Several short frames (user 2026-11-19: "very good points add to design and implement test cases"):** what
+         exposure and averaging give, focus aside (they cannot undo defocus; the motorised lens of
+         5.3.31 sets the focus, the primary camera since 2026-11-19):
+         - less grain, so fine detail shows: the mean of N frames has 1 / sqrt(N) of the noise (4 frames: half);
+           room light at 66 ms needed gain 8 and noise 0.45-0.51 in the window sweep (test158), the detail drowned;
+         - no shake blur: N short frames instead of one long one (the 528 ms frames of 2026-11-18 were blurred);
+           the board is still, so the frames need no alignment;
+         - less smearing by the ISP: its denoise wipes texture at high gain; with the frames doing the denoise it
+           can be turned down (an ISP setting: to be measured);
+         - classical sharpening with the lens's measured blur (deconvolution) only after the focus plan, if needed.
+         Built (2026-11-19): the test token `stack=<n>` (1-8, job.c) averages the shot's held frame with the n - 1
+         frames after it, at the same exposure, the LEDs still on (vicap_cap.c cap_stack_all). The mean is kept in
+         place in the held frame (stack.c: a running mean, rounded without bias): sum buffers for a 5 MP frame
+         would be ~15 MB a camera and the program's heap has ~7 MB free. A median would also drop a passing
+         flicker, but needs every frame kept: not with this memory. The shot line says `stack=<n>`. A multi-frame
+         super-resolution needs shifts between frames, which a still board does not have: not done. tests/test159
+         (host 8/8: exact rounding, the grain at 1 / sqrt(N), no bias in luma, U and V); test158's grid sweeps it.
+         **On the board it gets no second frame (2026-11-19):** each channel has 2 output buffers; one held for the
+         shot leaves the other to the ISP, and the driver gives out no more. A third buffer (7.5 MB a camera) does
+         not fit the media memory (73 MB of the 128, 0.5 MB free with two videos): tried, no picture at all. So
+         the code stops after one frame and keeps the shot. Next: the ISP's own temporal noise reduction (3DNR, the
+         same averaging in hardware, no frame held by the program), turned up for stills.
+         Which of these wins, by how much, is the sweep's answer per scene, not a rule.
+         **Every situation gets its sweep, matched to a reference** (user 2026-11-19: "always have a sweep of settings
+         in each situation and collect best results matching in sharpness and noise level to our references", "if no
+         reference make some long found reference the best so far, show to me please so i can approve"): a situation
+         (dark room, dim, daylight, a warm or cold lamp, a lamp facing a camera, mixed light) is swept; its best
+         result is the one closest to the situation's reference in sharpness (`edge`) and noise; a situation without
+         a reference gets the sweep's best as a **proposed** reference, shown to the user, and becomes the reference
+         only when the user approves (tests/<test>/reference/<situation>-cam<N>.jpg, git LFS; the first one, approved
+         2026-11-19: the dark room, test154);
+      3. the net trained on probe frame -> best settings (int8 on the KPU, ~0.5 ms, test013), checked on held-out
+         scenes against the rules: it replaces them only where it scores better.
+      Prior work (web research 2026-11-19): no ready small model covers the whole job, and no public colour-constancy
+      set has the OV5647. Usable: FC4 on SqueezeNet (MIT, weights, plain CNN; its per-patch estimates before pooling
+      are a per-region white-balance map) as the white-balance base, pre-trained on Cube++ (CC BY 4.0) / Intel-TAU
+      mapped into the OV5647's colours (a 3x3 matrix from ColorChecker shots); FFCC (Apache-2.0, a log-chroma
+      histogram, tiny, CPU) as a baseline. Learned auto-exposure (Onzon et al. 2021) and flare nets (Flare7K: a
+      transformer: not for the KPU, possible on the server; Google's: no weights) give nothing for the board. LEAKCAM is
+      a non-commercial hobby open-source project, so non-commercial and research-only licences are usable (user
+      2026-11-19: "non-commercial is ok"): LSMI's per-pixel illuminant-mixture U-Net (CC BY-NC 4.0; Galaxy / Nikon /
+      Sony raw, 512x512 crops) is the strongest start for the per-region white balance (plain convolutions; size on
+      the KPU to be measured), Afifi's mixed-illuminant WB and SIIE (sensor-independent) as alternatives, Flare7K's
+      light-source annotations as training data for the lamp mask. The light-source mask, exposure, LED and bracketing
+      heads are still ours, on the MobileNetV2-0.35 the KPU already runs, labelled from bench brackets (step 2; a lamp = still
+      clipped at about -4 EV); Google's flare-only images (CC BY 4.0) for augmentation. Phones do the same in kind:
+      Pixel's learned AWB is trained per phone; Qualcomm's "AI 3A" meters on saliency and tunes per segmented region;
+      Canaan's K230 ISP has only the classical Planckian-locus AWB.
+    - **The photographer net (DESIGN, 2026-11-20; user: "take as a basis some proven net"):** one net per camera, on
+      the KPU, from the probe frame to every setting of the shot.
+      - **Base: MobileNetV2 (width 1.0, ImageNet weights, torchvision BSD-3)**: proven on this KPU (the change net's
+        MobileNetV2-0.35 ran whole on the KPU in int8 at 0.5 ms, test013; Canaan's own K230 examples ship
+        MobileNetV2), the most used backbone for on-device colour constancy and exposure work, quantises to int8 well
+        (ReLU6). Width 1.0 at 224x168: ~0.25 GMAC, a few ms on the KPU (to be measured, test013's way); 0.5 or 0.35
+        if that is too slow. The input: the probe frame (both cameras' probes run at once, one net each), resized,
+        before the ISP's white balance (its channel gains known, so the net sees the light's real colour).
+      - **Outputs: our profiles, per block** (user 2026-11-20: "we need to have as output our white balance profile
+        and exposure profile", "per block", "final refinement can be on CPU"). Small 1x1 convolutions on the
+        backbone's last feature grid (7x5 cells at 224x168), pooled into the 3x3 blocks, each a softmax:
+        - **white-balance profile** per block: one of the five kinds as built (dark, dim, daylight, warm lamp, cold
+          lamp; lightmap.c / wb.c, the `kinds=` letters): the net replaces lightmap.c's thresholds, the presets in
+          wb.kinds stay what they are;
+        - **exposure profile** per block: one of a fixed set (proposed, to be fixed by the bench sweeps: lamp in view
+          (left out of metering, white balance and the change judge), bright (-2 EV from the probe), normal, dim
+          (+2 EV), dark (LEDs, power by the dark preset)), and the facing (none, partial, full: a lamp or window into
+          the camera) with it;
+        - **LED power** per camera's shot (user 2026-11-20: "KPU should say how much led light is needed"): one of
+          off, 10, 25, 50, 100 % of the white chain (IR as the profile says; the chains are one driver each, not per
+          block, so this is per shot, not per block), from the blocks' exposure profiles and how much the LEDs can
+          add where they light (the bench sweep's label: the lowest power whose picture scores as well as full).
+          First bench sweep (2026-11-20, daylight from the window, no lamp on, old cameras, ml/step1-change-real/
+          board-2026-11-20): LEDs at 10, 25, 50 and 100 % gave the same exposure (66 ms, gain 3.00: the LED preset's
+          stored exposure is used whatever the power, job.c) and nearly the same brightness (mean 107-109): against
+          daylight the LEDs add almost nothing; and with them on every block took "dim" (the LED preset) and the
+          picture turned blue (B/G 1.08-1.16), worse than the room light alone (B/G 0.91-0.93). So: the net must see
+          that daylight dominates and say "off"; and the kinds with LEDs on must weigh the LEDs' share of the light,
+          not take "dim" for every block (to fix in lightmap.c / the rules).
+        - the shot's settings follow from the blocks (rules on the CPU): metering weights = the blocks not "lamp in
+          view", LEDs on when the main exposure profile is dark or dim, bracketing when lamp and dark blocks meet,
+          the focus block = the floor block with the most room in it (the VCM sweep, 5.3.31, finds the position).
+      - **Final refinement on the CPU, per block** (user: "final refinement can be on CPU"): the net only picks the
+        profile; the CPU then fine-tunes inside it from the probe's own numbers, as job.c / wb.c already do: the
+        block's gains moved from its kind's preset towards grey on that block (bounded around the preset, so a
+        wrong small change cannot pull a colour far), the exposure time and gain from the metered blocks to the
+        target, the UV correction per block (wb.c's bilinear map). No continuous value comes from the net.
+      - **Pre-training for colour:** FC4's colour-constancy data (Hu et al. 2017; Cube++ CC BY 4.0, LSMI's
+        mixed-light per-pixel set CC BY-NC 4.0, allowed: non-commercial project) mapped into the OV5647's colours
+        (a 3x3 matrix from ColorChecker shots), each block's illuminant turned into its kind; FC4's confidence-
+        weighted pooling as the block pooling (MIT).
+      - **Labels, three sources:** (1) the rules of step 1 (clipped pixels per block = a lamp; at once, also the
+        sanity bound); (2) the permutation grid's made pictures (ML.txt 3c): every picture's per-block profile and
+        facing is known by construction, 29,160 permutations; (3) the bench sweeps (step 2, tests/test158): the
+        winning settings per scene, the only label for exposure, LEDs and bracketing.
+      - **Judged** on held-out bench scenes by the picture it gets (pictures.py: edge, contrast, noise, grey,
+        brightness) against the rules and the reference pictures; it replaces a rule only where it scores better.
+        Trained after the cameras arrive (the probe frames must come from the OV5647 behind the 120 degree lens).
+    - **Flicker, measured by the sensor itself:** the OV5647 reads its rows one after another (32.5 us a row), so a
+      light whose intensity flickers shows as horizontal bands in a short exposure. A flicker probe: one frame at ~1 ms
+      with the LEDs off (an exposure of a whole multiple of 10 ms averages 100 Hz away), each row's mean, the strength
+      at the band frequencies (one frame, ~70 ms):
+
+      | Light | Flicker | Bands in the 1944 rows |
+      |---|---|---|
+      | mains lamps, 50 Hz (halogen weakly, gas discharge strongly) | 100 Hz | a cycle every ~307 rows, ~6 a frame |
+      | mains lamps, 60 Hz | 120 Hz | every ~256 rows |
+      | LED lamps dimmed by PWM | ~1-20 kHz | fine stripes, every 2-30 rows |
+      | daylight, our LEDs, LED lamps on steady current | none | none |
+
+      The depth of the 100 Hz bands says how much of the light is mains lamps (the lamp share's label for the
+      estimator); per block it says where. It also gives anti-flicker: with 100 Hz found, the exposure goes to a whole
+      multiple of 10 ms, so pictures and videos under lamps carry no bands.
+    - Data: bench sessions with known light (curtains, a halogen, LED lamps of 2700 / 4000 / 6500 K, a fluorescent
+      tube, full dark, switched by hand, every probe frame labelled by what was on), then real rooms from the server's kept pictures and shot lines. The net is trained only
+      if the simple signs leave the rooms' lights overlapping; either way the thresholds or the net come from the
+      measured data (ml/, the change net's conventions).
+  - **The LEDs' white balance is judged by the pictures, not by the ISP** (wb.c `wb_measure`): the AWB's guess, learnt
+    once, was red 1056 / blue 2331 (of 1024) and every lit picture came out cyan (the white ceiling R 37 G 127 B 169,
+    2026-11-18 21:04 UTC). Now every lit frame kept is measured on its way out (a sparse sample, luma 24-245, its mean
+    colour from the NV12 picture): the ceiling seen by the LEDs is white, so grey on average, and the preset's red and
+    blue gains move by (G/R)^0.2 and (G/B)^0.2, at most 0.87-1.15 a step (each camera once a shot: both pull on the
+    one preset; the gains kept within 0.25-3.9), until both are within 2 % of grey. Gently, because the picture's
+    colour answers about 3x the gain's change (the colour matrix after the gains): the full ratio swung R/G 0.82 ->
+    1.23 -> 0.61 -> 2.31 -> 0.29 in five checks (test154's first run). Written to wb.kinds with the move. The LEDs' light never changes, so once grey it stays
+    (a scene that is not mostly white, e.g. a coloured floor, pulls it: open, tests/test154).
+  - **Exposure in the dark: long and low gain, the frame rate sacrificed (DECIDED, user 2026-11-18:** "of course do
+    it", "we need to start shooting video only in case user asks us to do, but leak decision we decide by pictures, so
+    rise exposure to optimum", "in dark environments it is acceptable to sacrifice framerate in favour of recognizable
+    picture", "probably recording video always is cheap? then do it just with reduced framerate for dark mode").
+    - Why: the 2592x1944 mode runs at 15 fps, a frame is 66 ms, so a dark picture was 66 ms x 8 (camera 0, the
+      sensor's top analog gain) or 66 ms x 4.9: amplified noise (0.45 against 0.06-0.09 lamp-lit), amplified again by
+      the colour gains. The scene is still: a long exposure at gain 1 gives the same brightness with a fraction of the
+      noise.
+    - How: the OV5647's frame (VTS) follows the exposure (install.sh, rtsmart/patches/ov5647_long_exposure.py: from
+      2051 lines = 15 fps up to 32000 lines = ~1.04 s; the SDK never changed it in this mode and capped the exposure
+      at 66 ms). Our exposure takes time first, then gain (vicap_cap.c), up to `cap_t_max` (cap.h CAP_T_LONG: 66 ms
+      since 2026-11-19, the reference pictures' setting; 528 ms, camera 0's dark-room need at gain 1, made the
+      pictures blurred next to the reference, test154; longer times only by the `tmax=` token until a dark-room
+      comparison shows them at least as sharp). Up to 66 ms nothing changes (15 fps, so daylight and lamps are
+      as before); longer, the stream runs at 1 / the exposure: the probe, the check's frames and a video or live
+      session in the dark alike (no separate still mode: the stream that already runs simply slows). Frame waits grow
+      with it (CAP_FRAME_TIMEOUT_MS).
+    - The price: LED time. The LEDs stay on through the kept frame and the frames before it (`LIT_FRAMES`, the
+      exposure's settling): ~270 ms a dark check at 66 ms; with 528 ms frames 3-4 frames are ~1.6-2.1 s. The optimum
+      (`cap_t_max`) is chosen by tests/test155 from noise, sharpness and LED time on one view (the `tmax=` token), not
+      guessed, and never softer than the reference pictures (tests/test154-dark-room-led-picture/reference, user
+      2026-11-19: "always tune cameras to match"); CAP_T_LONG is set to it.
+  - **Tests: tests/test154-dark-room-led-picture** (automatic, the room dark: every check lit, the white ceiling grey
+    within 0.90-1.10 and steady, brightness, noise <= 0.50 between neighbour pixels (cam0 0.45 judged "very good for
+    dark env" by the user at 66 ms x 8; 0.06 / 0.09 lamp-lit), the exposure x gain and LED time recorded);
+    **tests/test155-dark-long-exposure** (the long exposure: the frame really stretches, time before gain, noise
+    against `tmax`, LED time, a video in the dark at the reduced rate); daylight and lamps in test151 and test150.
+- **What the board tells the server: how each picture was taken** (user 2026-11-18: "we need to pass this
+  metainformation to backend", "to ensure smooth operation", "pass also exposure settings and compensations for white
+  balance, it would make decision easier on server", "also send lighting level we measured and amount of led lights
+  power"). The check's upload (5.3.30) carries one header per camera next to `X-Cam0-Length` (job.c), kept by the
+  server beside the picture (`media/check/<dev>-<t>-cam<N>.shot`) and in its log:
+
+  `X-Cam<N>-Shot: profile=dark time=351.0 gain=1.00 led=1332 white=100 ir=0 frames=4 mean=113 room=0 roomexp=351.0
+  light=0 wbr=1745 wbb=1650 seen=113/117/116 flk=dark fhz=0 fstr=0.0 blk=0,0,.. lvl=1,1,.. uv=0/0,..`
+
+  | Key | Meaning |
+  |---|---|
+  | `profile` | `dark` (the LEDs) or `room` (the room's light), the probe's choice |
+  | `time`, `gain` | the exposure the picture was taken at: time (ms: up to 66 at 15 fps, longer in the dark with the frame stretched, `cap_t_max`) and analog gain (1-8), split as the sensor is set (time first) |
+  | `led`, `white`, `ir` | the LEDs on for (ms), at that power (% of full, white and IR chains) |
+  | `frames`, `mean` | frames until the kept one; its brightness (0-255, the target 95-115) |
+  | `room`, `roomexp`, `light` | the probe with the LEDs off: its brightness, the exposure it was taken at (ms x gain), the room's light level = brightness per second of exposure (one scale for every exposure) |
+  | `wbr`, `wbb` | the white-balance gains applied (1024 = 1.0): the profile's preset, the compensation for the LEDs' or the room's colour |
+  | `seen` | the colour the board measured on that lit picture (R/G/B, `wb_measure`); 0/0/0 in room light |
+  | `flk`, `fhz`, `fstr`, `blk` | the room's flicker (LEDs off, 2 ms x 8, flicker.c): `dark` / `steady` / `flicker`, its frequency (Hz) and strength (% of the brightness, the two frames' ratio), each block's strength (12 values, 4x3, left to right, top to bottom) |
+  | `lvl`, `uv` | the probe's brightness and colour per block (12 values each; `u/v` the NV12 offsets from grey: +u bluer, +v redder, seen through the white balance on during the probe: the last shot's, not this shot's `wbr`/`wbb`): the light map's level and colour |
+
+  The server judges with them: two pictures of a slot are compared knowing whether the light (profile, light level,
+  LED power) or the camera's settings changed between them; a picture at the gain's limit is expected to be noisy; a
+  lens check (below) compares a camera only with its own pictures of the same profile.
+- **A dirty or wet lens is recognised by the server and the person told to clean it** (user 2026-11-18: "we should
+  recognise this as well, dirty lens", "probably starts on the edge", "we need to suggest dirty lens"). Found on the
+  bench: camera 1's milky haze and low contrast was dirt (sharpness 3.4 against 7.6 cleaned, contrast 42 against 68);
+  a wipe with water left droplets (camera 0 9.8 -> 3.4) and a dried film that splits the LEDs' light into rainbow
+  streaks; isopropyl alcohol and a dry cloth cleaned both (test154 HISTORY).
+  - **Not the change net's `unreliable`:** run on these real pictures it does not separate anything (clean against
+    clean 0.74, wet 0.89, dirty 0.87, streaks 0.65; the tiles 0 or 1 at random): it was trained with made blur and fog
+    on another camera's daylight pictures. **Open, a bug to fix first:** check.go tests `unreliable` before
+    `changed`, so with this output every night picture is `unreliable` and a real leak in the dark would never reach
+    the follow-ups.
+  - **The plan (not built):** per camera and profile, a clean reference: the camera's own picture judged clean (after
+    setup, after a cleaning). Every check's picture is compared with it region by region (a 4x4 grid: dirt starts at
+    the lens's edge, a whole-frame mean hides it): sharpness, contrast (haze lifts the darks) and colour in a grey
+    scene (a film's rainbows), with the shot's details (above) to tell a lens from a change of light or exposure. A
+    region that lost them in 2 checks in a row (a drop may dry) is a dirty lens: the check's answer says so, the app
+    shows "Camera N may be dirty or wet: clean it with alcohol and a dry cloth" once (not a leak alarm), and that
+    camera's changes in that region are not trusted until it is clean again (the next clean check renews the
+    reference). The sharpness and contrast numbers depend on the view (camera 0 9.8 -> 7.9 when the board was turned),
+    so only the camera's own reference counts, never a fixed limit.
+  - **Data:** the clean / dirty / wet / streaked pictures of 2026-11-18 (server media/check, test154 HISTORY) are the
+    first cases; every dirty-lens answer the person confirms by cleaning is another.
+- **Tests (tests/test150-exposure-follow-wb-presets):** on the bench PC, wb.c's logic with stand-ins for the ISP
+  library (learning, a preset per lighting, the LEDs' fixed over 3000 rounds, the room's slow follow, the file at a
+  new start: what the bench cannot make without a hand is a room whose light changes colour). On the board: presets
+  learnt from nothing and read at a new start, colours the same from shot to shot in each lighting, and the exposure
+  set to a quarter in mid-stream (the test token `kick=<n>`, as if the light fell to a quarter) followed back in a
+  video and in a live session, on both cameras.
+
+### 5.3.22 A camera change is not a leak: the server's judge decides (user, 2026-11-14)
+
+**Since 5.3.30 (decided 2026-11-17): the server now runs the whole chain (usable, long-gap change, follow-ups, series, then this judge) on every check's pictures, not only after a board-side `changed`.**
+
+User: "change detection should not trigger leak immediately on phone, instead it should send to server and server
+should decide if this is leak or not. change detected doesn't mean leak"; "by default gate all those notifications,
+they are annoying". On the bench every person, lamp and moved phone in the cameras' 222 degree view rang the alarm.
+
+- **The board only reports.** Its leak job's `changed` goes to the server with the check-in, at once, as before
+  (5.3.12). Nothing else happens on the board.
+- **The server asks, quietly.** A `changed` from a camera the person did not ignore (5.3.18), outside a focus / live
+  session's quiet time (5.3.17) and from a leak check after the last all-clear: the check-in's answer asks for one
+  picture per camera (to the board an ordinary `photo`). No leak, no wake mode, nothing sent to the phones. Once per
+  leak check: the job result rides on the check-ins for 60 s.
+- **The judge.** Each picture is judged at its upload, before the server answers the board: the camera's picture from
+  before and the new one go to the leak judge (`server/judge/judge.py`, on 127.0.0.1:8091 beside the server,
+  `LEAKCAM_JUDGE`), which runs the water model (~/leakcam step5, converted to ONNX) and answers
+  `{"severity": 0..1, "inop": 0..1}`.
+
+| The judge's answer | The server |
+|---|---|
+| inop >= 0.7 (the camera moved, covered, blurred) | no leak; this picture is the camera's "before" from now on |
+| severity >= 0.15 (water) | **the leak** (`camera change`): the alert with these pictures, the leak's record, the wake mode (5.3.13) |
+| else (no water) | no leak; this picture is the camera's "before" from now on |
+| a camera's first picture (no "before" yet) | kept as the "before", not judged |
+| no judge set, no answer, an error | no leak (logged) |
+
+- **The "before" picture** is kept per device and camera at the server (`media/base/<device>-cam<N>.jpg`): the last
+  picture judged without water. After the person's "Not a leak" on a camera's leak, the picture judged as water
+  becomes it (the board takes a new history too: `rearm`, 5.3.13).
+- **Still a leak at once, without the judge:** a wet probe, 85 %RH or more (5.3.15).
+- **Limits (2026-11-14).** The model was trained on another camera (fixed, 640x480, a cement floor, the wall in the
+  top quarter); on LEAKCAM's pictures it answers sensibly on the bench (an unchanged scene 0.005, the board moved:
+  inop 1.0) but real water in front of a LEAKCAM has not been judged yet. Until a camera's first change the server
+  has no "before" picture of it, so the first change of a camera only stores one. Tests: the server's
+  TestCameraChangeAsked and TestCameraChangeJudged (a stand-in judge); test135 (the real judge, a real dry and wet
+  floor pair from the model's own set, `server/judge/sample-*.jpg`).
+
+### 5.3.23 Leak checks at fixed times of the day; what a check keeps is kept per time slot (user, 2026-11-14)
+
+**Since 5.3.30 (decided 2026-11-17): the per-slot history pictures live on the server (`media/base/<device>-cam<N>-<HHMM>.jpg`); exposure and white balance per slot stay on the board.**
+
+User: "we should quantize time we are running leak detection, so we get same lighting condition on each slot, so
+00:00 06:00 12:00... and store white balance presets for each slot separately and initially use current adjusted
+settings as starting point"; "also exposure per slot please". **Designed, not built yet.**
+
+Why: a room's light repeats with the time of the day (the sun, the lamps in the evening, darkness at night). A check
+at 12:00 compared with yesterday's 12:00 sees the same light; compared with a picture from 03:00 it sees a different
+room and reads `changed` for the light alone.
+
+- **The slots.** The day (UTC, the board's clock from the server, 5.4) is cut into slots as long as the leak check
+  interval, from 00:00: with 6 h they start at 00:00, 06:00, 12:00, 18:00. A slot is named by its start, `HHMM`.
+  The leak check interval the server hands out becomes **6 h (21600 s)**, was once a day.
+- **When the check runs.** The BL616's RTC wake for the leak check is set to the next slot start (not "interval after
+  the last one"): `next = (now / interval + 1) * interval`. A board without a clock yet (no check-in so far) counts
+  from its start as before and falls into the slots at its first check-in.
+- **Kept per slot** (each camera, in the K230's flash, the slot's name in the file name):
+
+  | What | Now | Per slot |
+  |---|---|---|
+  | The history picture the check compares with (5.3.8) | `cam<N>.hist` (LEDs), `cam<N>.amb.hist` (room) | since 5.3.30 on the server: `media/base/<device>-cam<N>-<HHMM>.jpg`; no history on the board |
+  | The exposure (5.3.21) | one per camera and lighting, `exposure` | the same per slot, `exposure.<HHMM>` |
+  | The room's white balance preset (5.3.21) | one per room kind, `wb.kinds` | one per slot, `wb.<HHMM>` line 1 |
+  | The LEDs' white balance preset | two (dark, dim), `wb.kinds` | stays one for all slots, fixed (user: "keep one preset, but decision to turn on led is based on lighting around"): the LEDs go on only when the room is too dark for the shot (below), so a lit shot's light is nearly the LEDs' alone at any hour |
+  | The focus reference (5.3.17) | one per camera | stays one: judged under the LEDs only |
+
+- **The start.** A slot without its own files takes the current ones as its starting point (today's exposure and
+  room preset, copied at the slot's first check), then goes its own way: its room preset follows the automatic white
+  balance slowly, as now, but only from this slot's checks.
+- **LEDs on or off is decided at every shot from the room's light** (as built, job.c): the first frames are taken
+  without the LEDs and measured; if the room alone would need more than 132 ms of exposure x gain (66 ms at gain 2)
+  to reach the target brightness, the LEDs go on, at the slot's kept LED exposure. The LEDs are dimmed by PWM (25 kHz
+  duty on the drivers) but run at one level, white 100 %, IR off: the brightness is set by the exposure, not the duty.
+- **A check outside the slots** (a wet probe, the humidity, one asked on the console or by the server): it uses the
+  slot whose start is nearest in time, to compare and to start from, and **writes nothing back**: only a check at its
+  slot's start updates that slot's history, exposure and preset. Photos, videos and live sessions the same: the
+  nearest slot's exposure and preset as the start, the exposure following the light in the stream (5.3.21), nothing
+  kept.
+- **The server's judge (5.3.22)** keeps its "before" picture per device, camera and slot too
+  (`media/base/<device>-cam<N>-<HHMM>.jpg`); the slot from the leak check's time.
+- **The change net** (NN.txt), when it is on the board, compares with the same per-slot history.
+- **UTC, no daylight saving:** the slots do not jump with the clock change; the seasons move the light inside a slot
+  slowly, which the history's own renewal and the preset's slow follow take up.
+- **Flash:** 4 slots x 2 cameras x 2 lightings x 5 MB of history = 80 MB at most on the K230's SD card partition
+  (to check against its size before building); the small files are a few hundred bytes.
+- **Battery:** a leak check costs ~0.3 mAh (5.3.12): four a day are 1.2 instead of 0.3 mAh, the day's budget 3.75
+  instead of 2.85 mAh: about 0.7 years per cell where once a day gave 0.9. The interval stays the server's setting
+  per device: 24 h gives one slot at 00:00, 12 h two.
+- **To build:** BL616 hbn_sleep.c (the wake at the slot start), leak_check.c (on-slot or not, told to the K230 with
+  the CHECK / WAKE reason); K230 job.c, wb.c, the exposure file (per-slot names, copy at the first use, no write
+  outside a slot); server (default interval, the judge's base per slot); tests: test108 (the checks land on the slot
+  starts with the clock set close before one), test137 / test150 (per-slot files, an off-slot check writes nothing),
+  test141 (battery: the wake at the slot start).
+
+### 5.3.24 The change net's dataset: in this repository, by the ML project's conventions (user, 2026-11-14)
+
+State and results: [ml/ML.txt](ml/ML.txt).
+
+User: "train better change net, produce more training data if needed, use nanobanana in my gcp", "produce
+artificial leaks on ceiling", "generate different ceilings, inspired by our current ceiling and camera specifics",
+"we should place change-net dataset in this project git", "we should use conventions developed already in
+leakcam-ml project", "always be data driven, test multiple encoding variants, judge by results of net".
+
+- **Where:** `ml/` (README.md there: the stages, the cohorts, the obstacles). The board's own pictures
+  (`ml/step1-change-real/`), what is made on them (`ml/step2-change-synthetic/`), the reviewed set
+  (`ml/step3-change-label/`), the nets (`ml/step4-change-long-train/`, `ml/step5-change-short-train/`, `ml/step6-change-series-train/`, compiled in `ml/step7-change-kmodel/`; shared code in `ml/lib/`). The pictures are in git (LFS).
+- **Conventions:** the ML project's (leakcam-ml), copied as this repository's skills `ml-naming`,
+  `ml-dataset-layout`, `ml-coding`, `ml-cleanup`, `ml-genai-image-edit`: stages link forward and never copy; the
+  name is the label (generator, the cohort with its kind, the number, the measurements) and there is no CSV; the
+  baseline and the mask are siblings with the picture's whole name as their prefix, and a sample that has a mask
+  always ships it; scripts named by role (`data_`, `model_`).
+- **Made data:** leaks on ceilings and walls (six kinds), light-only changes of the same scene (three kinds), other
+  rooms' ceilings as this camera would take them (twelve kinds), with Nano Banana 2 in the user's own cloud project.
+  Only the leak's pixels come from the model; the mask is the measured difference; each picture passes gates
+  (ml/README.md). A person in a picture: never sent, never a base.
+- **Decisions by measurement:** the input's encoding (colour, CLAHE, a difference channel, the native resolution
+  in tiles), the net and the loss are compared as variants, each trained on the same data and judged by the same
+  report (the held-out real water found at a threshold no light-only pair crosses; small wet areas; the same under
+  another light). The table of variants stays in `ml/step4-change-long-train/README.md`.
+- **The floor pairs** (wet, dry, camera failures, the held-out real poured water) stay in the ML project and are
+  read in place (`LEAKCAM_ML`): the projects share conventions, not files.
+- **State 2026-11-14:** firmware/NN.txt 2.3 and `ml/step4-change-long-train/README.md`: the third net finds every
+  held-out real puddle at a threshold no light-only pair crosses, small wet areas not yet; not on the board.
+
+### 5.3.25 Small leaks first (user, 2026-11-14)
+
+**Since 5.3.30 (decided 2026-11-17): the nets run on the server; the KPU rules here (no CPU layer, int8) no longer bind.**
+
+**The ML side as a whole (decisions with their numbers, every result table, the data, what runs next, the gaps):
+[ml/ML.txt](ml/ML.txt).** This section and 5.3.24 hold the rules; ML.txt holds the state.
+
+User: "we should concentrate trainings on small leak detections, it is super important for user, big leaks means
+our device is useless already".
+
+- **The goal:** the device earns its place by reporting a leak in its first hour: one hanging drop, a damp spot of a
+  few centimetres, a hairline drip trail, a seep along a crack. A stain of half a metre has already done the damage.
+- **The measure every change-net variant is judged by first:** the share of small wet areas (under 5 % of the
+  frame, down to 0.3 %) found at a threshold that no dry or light-only pair crosses. The whole wet area found is
+  only the second measure. A variant that finds more big leaks and fewer small ones is worse.
+- **Data:** most of the made wet pictures are small kinds (`SMALL` in `ml/step2-change-synthetic/
+  data_generate_board.py`: single-hanging-drop, small-damp-spot, hairline-drip-trail, small-drop-cluster,
+  pinhole-wet-halo, seam-seep, small-fresh-ring), made before the others, each with its mask; a small kind whose
+  mask is over 0.4 % of the frame is rejected (not what was asked). The real poured water is also cut down to small
+  areas in training and in the report (`small_wet`).
+- **Where a leak comes from does not matter** (user, 2026-11-14: "we should judge by texture change, where leak
+  comes from should be irrelevant"; "use augmentation, it is already clear we need it"): every training pair is
+  turned by any angle, mirrored and scaled anew each time it is drawn, reference, current picture and labels
+  together; nothing is multiplied on disk (`geom()` in `ml/lib/change_net.py`).
+- **The whole wet area is not a case** (user, 2026-11-14: "we dont care about whole wet area at all, it is
+  unrealistic case, we have wide camera"): a leak is a small part of what a 222 degree lens sees. 90 % of the wet
+  training pairs are cut to a disc of 0.1-6.5 % of the frame; the report's whole-area line is for the record only.
+- **The input: reference, current and their difference in one pass** (measured, ML.txt 4.1): the only encoding of
+  five that found a small area at the strict threshold (a 1.6 % disc: 11 %, the others 0 %).
+- **No net layer on the K230's CPU** (user, 2026-11-14): a candidate is compiled and its layers counted before it
+  is trained; 14 of the 16 compiled so far pass, nearest upsampling and the two-pass comparison head do not
+  (ML.txt 4.3). Among the passing ones the most modern architecture is tried too.
+- **The change net is not a leak detector** (user, 2026-11-14: "change net should pass non-light changes, shadows
+  etc [filtered], and only server side big model should decide leak or not"). On the board it answers one
+  question: did only the light change (the room's light, the LEDs, a shadow, a sun patch, the exposure), or the
+  scene itself? Light only: nothing is sent. Anything else, water or not (a mark, a moved object, a cobweb, a
+  repainted spot), is passed to the server, and only the server's big model says leak or no leak (5.3.22). So the
+  net is never taught "what water looks like": its positives are any change of the surface, small first, and a
+  non-water change it passes is correct, not a false alarm. Its errors are counted as: a real small change held
+  back (the costly one), and a light-only change passed (costs one upload and the server's work, never an alarm).
+- **The change net works on the camera's full frame, 2560x1920** (user, 2026-11-14: "go with fullframe then";
+  1280x960 was decided the same day and replaced). A leak always starts small, and through this lens a small mark
+  on a ceiling 2.5 m away is a few pixels: a 5 cm mark is about radius 4 px at 1280x960 and 8 px in the full
+  frame. Measured (ml/ML.txt 4.8, one run each): centimetre marks (5, 9, 16 cm) found with no light-only frame
+  passed in 8 % at 1280x960 and 27 % in the full frame; the 16 cm mark 22 % against 60 %. The ceiling is the hard
+  case: what is found there is found on every nearer surface. The net keeps its 320x240 input and its weights:
+  the frame is 64 tiles (8x8), a 120x160 map in all. What this changes on the board, each to be built and
+  measured: a check keeps the sensor's frame whole (cropped from 2592x1944 to 2560x1920, no binning); 64
+  inferences per camera and check (0.5 ms each measured for the first net); the stored earlier picture of each
+  camera (and of each time slot, 5.3.23) grows from 77 KB to 4.9 MB of grey (it stays grey with the colour input
+  below: only the current picture is used in colour); the difference channels are computed
+  on 64 times the pixels before the net (CPU arithmetic, to be timed against the battery budget); the first-stage
+  picture comparison (imgdiff) must be as fine, or small marks never reach the net.
+- **The net's input: five channels** (user, 2026-11-15: "switch to color picture we have plenty of space"): the
+  current picture in colour (R, G, B) and two difference channels made before the net from the two grey pictures
+  (the change of the gradient's direction; the difference of the locally normalised pictures), ML.txt 4.5 and
+  4.8b. Measured on the trial data against the same with a grey picture (found at the strict threshold, means of
+  4 and 3 trainings): marks of 5-16 cm 28 % against 25 % (inside the spread between trainings), patches of
+  26-65 cm 57 % against 44 %, made ceiling leaks 7 against 8 of 30. CLAHE, colour inside the difference channels
+  and other window sizes were measured too and are not used (level or worse). On the board: the current frame is
+  needed in colour for the net (the stored earlier picture stays grey), the net's first layer takes 5 channels.
+- **Consequences to measure, not assume** (5.3.24): at 320x240 a 0.03 % mark is a third of one cell of the net's
+  15x20 map, so the native 2592x1944 frame in tiles and a finer map are the first variants to try; the board's
+  first-stage picture comparison (imgdiff) must also be checked on small marks, since the net only runs on what it
+  passes.
+- **State 2026-11-14:** small areas are the weak point: the current net finds 0 % of areas under 5 % of the frame
+  at the strict threshold (ml/step4-change-long-train/README.md).
+
+### 5.3.26 A leak spreads: follow-up checks with a growing pause (user, 2026-11-15; net trained on made series, not on the board)
+
+**Since 5.3.30 (decided 2026-11-17): the follow-ups are asked by the server in its answer (`next`); the series is judged on the server.**
+
+User: "good design could be to have series of measurements, to see water spreading over time. once first
+candidate is detected, next check in 15 seconds, then next check in 1 minute, then 5 minutes. some exponential
+backoff, and all these could be fed into network as well, to see vector of differences ... various pauses could
+measure various speeds of leaks, some might be fast, another can be slow. fast are attempt to detect early, then
+backoff can detect slower leaks."
+
+- **The idea:** one picture against an earlier one says "something changed here". Water keeps changing: it
+  spreads, in place, in one direction of time. A shadow moves or goes, a lamp stays as it is, an object put
+  somewhere does not grow. So the first change is only a CANDIDATE, and the board looks again.
+- **The schedule:** after a candidate, checks at 15 s, 1 min, 5 min, then on with a growing pause (25 min, 2 h)
+  until the regular slot (5.3.23) takes over. The short pauses catch a fast leak while it is still small; the long
+  ones catch a slow one, whose growth in 15 s is nothing. A follow-up that shows no further change at two pauses in
+  a row ends the series.
+- **What each follow-up is compared with:** the picture before the candidate (how far it has gone in all) and the
+  picture of the follow-up before it (what the last pause added). The series is a vector of differences at one
+  place, with the pauses known.
+- **Why it also helps against light:** two pictures 15 s or a minute apart are taken in almost the same light, and
+  with the LEDs in exactly the same light. The hardest part of the single comparison, a light change between
+  slots hours apart (ml/ML.txt 4.5), is nearly absent between follow-ups.
+- **The net (decided 2026-11-15: "ok use maps"; measured in ml/ML.txt 4.9):** two stages.
+  1. *The change net* (5.3.25, 5.3.28), run on seven pairs of pictures of the same tile (the three pause pairs
+     by the short-gap change net: 5.3.29, decided 2026-11-19). With P0 the
+     picture before the candidate and C1..C4 the four checks (candidate, +15 s, +1 min, +5 min):
+     P0-C1, P0-C2, P0-C3, P0-C4 ("how much is different from before, at each check") and C1-C2, C2-C3, C3-C4
+     ("what each pause added"). Each run gives its 15x20 change map.
+  2. *The series net:* the seven maps stacked as seven channels of one 15x20 picture, through two 3x3
+     convolutions (32 filters each) and a 1x1 output: a 15x20 map "growing here". A few thousand weights; it sees a
+     cell and its neighbours over the whole series, never the pictures themselves.
+  The construction (layer shapes printed from the built nets; drawn also in the page "LEAKCAM change and series
+  nets", https://claude.ai/artifact/QREJt1W9EcjCbbrjHY5qZA):
+
+  ```
+  pictures of one tile:  P0 (before)   C1 (candidate)   C2 (+15 s)   C3 (+1 min)   C4 (+5 min)
+                           |              |                |            |             |
+  stage 1, the change net (5.3.28), the same weights, seven runs:
+     against before:   P0-C1   P0-C2   P0-C3   P0-C4      (a spot that widens from map to map)
+     against the last: C1-C2   C2-C3   C3-C4              (only the new wet rim lights up)
+                           |  each run: one 15x20 change map, 0..1
+                           v
+     seven maps stacked as channels           15 x 20 x 7
+     3x3 conv, 32 filters, ReLU               15 x 20 x 32      2 048 weights
+     3x3 conv, 32 filters, ReLU               15 x 20 x 32      9 248 weights
+     1x1 conv, 1 filter, sigmoid "growing"    15 x 20 x 1          33 weights
+  ```
+  11 329 weights in all; each output cell sees 5 x 5 cells (80 x 80 pixels of the tile) across all seven maps.
+  The candidate's own run is P0-C1, so a series costs six more change-net runs per candidate tile and one run of
+  the small net.
+  A static mark gives four equal "before" maps and three empty "pause" maps; light alone gives nothing in either;
+  a growing mark gives "before" maps whose changed area widens and "pause" maps that light up at its rim, at the
+  pauses its speed shows in. The board still does not decide "leak" (5.3.25): a growing change is passed to the
+  server with the whole series, and the server's model decides. A change that appears and stays as it is (an
+  object) is still passed once, as now.
+- **Why this form** (trial data, 1000 test series of one tile, found at the strict threshold / with 1 % of the
+  not-growing series let through): one comparison with no series 1 % / 6 %; the last check against the candidate
+  only 0 % / 9 %; the pauses' differences stacked into one net 23-47 % / 55-60 %; the maps form 33-40 % / 60-62 %,
+  the steadiest between trainings, the lowest on moving shadows, and it needs no second big net. By speed (maps,
+  1 % let through): fast 60-62 %, medium 69-71 %, slow 51-54 %.
+- **A mark that shrinks is wanted too, for moderate leaks** (user, 2026-11-16: "we need to detect not only growing
+  but also shrinking because some leaks tend to shrunk over time but this is relevant to moderate leaks only"). The
+  series net's answer is "changing size in place" (its output keeps the name `growing`). Moderate is taken as a mark
+  from about 26 cm across (radius 20 px of the 1280 frame at 2.5 m; our reading, to be confirmed): the shrinking
+  series are made only from that size up, a small mark only grows. Counted as wanted, the earlier figures were
+  33-40 % strict / 60-62 % at 1 % let through; counted as not growing it was the hardest negative (fast leaks found
+  0 % strict).
+- **Telling a shadow from a leak** (user, 2026-11-16: "shadow and leaks grow differently ... some clever way of
+  encoding data", "leaks shrink very differently from shadows", "we can judge by sun movement speed"). A sun shadow
+  moves at the sun's speed (0.25 degrees a minute: its edge moves the object's distance from the surface x 0.0044 a
+  minute, x 1-3 at a slant; on the board's picture, 3.5 mm a pixel at 2 m, 0.1-11 px a minute), steadily, in one
+  direction, its shape kept: between two checks it leaves a thin pair of strips, darker in front and lighter behind,
+  as wide as the pause is long (the 4 min pause about 5 times the 45 s one), and the floor behind it comes back. A
+  cloud fades the whole shadow in place. A leak grows at its rim all round and darkens there only; a shrinking
+  (drying) mark lightens evenly at its rim, keeps its centre and goes far slower; a wet cell stays wet. The change
+  maps say only "changed", so the series net also gets, per 16x16 cell (a few sums on the CPU):
+  *sign*, the log ratio of mean brightness for each pause pair (one-signed for a leak, a dark/light pair for a
+  moving shadow, the same everywhere for a lamp), and *revert*, how much a cell that changed against P0 earlier
+  no longer does; and *sign2*, per pause pair the share of the cell's pixels clearly darker and clearly lighter
+  (a cell mean averages a moving shadow's thin strips away, the shares keep them). Measured as variants
+  (ml/ML.txt 4.10): *sign2* is kept (decided 2026-11-17, three seeds), *sign*, *revert* and *time* gave nothing
+  on made data. The made shadows of the training were random jumps of up
+  to 40 px; they are now sun shadows at that speed (a third with a cloud), and a few jumping ones (a person or a
+  thing moving outside the view).
+- **Time is part of the input** (user, 2026-11-16: "so we need to know also period what we are differing for, so
+  each image should include timestamp", "which should be encoded to input", "and difference of timestamps should be
+  encoded"). How much a mark or a shadow may change depends on the time between the two pictures (a sun shadow 5 px
+  in 4 minutes is normal, in 15 s impossible; a leak's speed is size against time). So:
+  - every picture carries its UTC capture time: the board's names already do (`<serial>-<unix>-p<N>.jpg`), the
+    capture session keeps it as `-t<unix>` (ml-naming's one exception to "no clock times");
+  - the series net gets, for each of its seven pairs, the difference of the two timestamps (log2 of the seconds,
+    a plane beside the pair's change map); the made series have real-looking times (the checks at 15 s, 1 min,
+    5 min each x 0.6-1.6, P0 1-24 h before), and the made leaks grow and dry with time (radius x sqrt(1 +- t/tau)),
+    the sun shadows move with it;
+  - no time of day, sun or time zone for the nets, and no time zone kept for the board (user 2026-11-20: "lets
+    abandon sun input by time. always better judge by picture", "no need to store timezone no need to store time in
+    user timezone"; 5.3.30): the pictures and every time stay UTC; the phone shows times in its own zone by itself.
+  - **The most daylight there can be** (user, 2026-11-16: "then we can use time as well as good measure of how much
+    maximum daylight can be present"). From UTC and the location, the sun's height h: below the horizon there is
+    no daylight (a light change is a lamp, a moving sun shadow impossible); above it the most daylight is about
+    sin(h) (clear sky; clouds and windows only lower it). Per board and camera, its own history gives the room's
+    daylight envelope: the scene's brightness (from the camera's exposure and gain, fixed at the first frame:
+    5.3.21) with the LEDs off, its highest seen at each sun height. Inputs then: sin(h), the sun's direction, the
+    envelope at h and where the picture's own brightness stands against it. A change brighter than daylight could
+    give at that hour is a lamp; daylight that changes faster than the sun can is a cloud or a curtain. Dropped
+    2026-11-20 with the sun inputs (5.3.30): the light is judged from the picture.
+  - **Both strategies, trained together** (user, 2026-11-16: "however if this is basement that could be pretty
+    invariant, so we should train for both strategies"). A basement, a cellar or a utility room has no daylight:
+    only lamps and the LEDs, its envelope flat. The made series and pairs come from both kinds of room (with windows:
+    daylight with the sun's height, sun shadows; without: lamps only, steady), and the time, sun and envelope inputs
+    are left out at random in training (and are "unknown" for a new board without history or without a location),
+    so the nets work without them and use them where they say something. The board knows which kind it is in from
+    its own envelope, not from the user.
+  - **The camera's settings too** (user, 2026-11-16: "yes, same applies for exposure, white balance slots etc").
+    Every picture carries what the board set for it: exposure time and analog gain (5.3.21: kept, still adapting),
+    the white balance preset used (LEDs or room) and its four gains, LEDs on or off, the check slot (5.3.23). A
+    brightness or colour change the settings alone explain is not a change of the surface. Stored IN the picture
+    (EXIF, written by the board or by the server on receipt: DateTimeOriginal in UTC, ExposureTime, the gain, the
+    white balance gains, LEDs and slot in a short JSON UserComment), so it travels with the file and needs no
+    manifest; the name keeps only `-t<unix>`. Inputs per pair, like the timestamps: the log ratio of exposure x gain
+    (the brightness change the settings make), the ratios of the white balance gains (R/G, B/G), same LEDs or not,
+    same slot or not. Both strategies again: made pairs with and without a settings change (the made light already
+    changes the gain; its settings planes are made to match), and the planes dropped at random in training and
+    "unknown" where a picture has none (all the trial data), so the nets work with and without them.
+- **Not solved:** a lamp switched during the checks and a hard-edged shadow that moves set the threshold. The
+  LEDs' own light at the checks should make both smaller than in the made series; to be measured on the board.
+- **Cost:** follow-ups happen only after a candidate. The 15 s and 1 min ones keep the K230 on (a boot costs more
+  than the wait); from 5 min on the board sleeps between them. Each is a check of both cameras at the full frame.
+  The budget per candidate and per day is to be set from ENERGY.txt once a check at the full frame is measured.
+- **To decide when it is built:** how many follow-ups before the first report (report at the candidate and add
+  the series, or wait for growth: the first loses no time, the second saves uploads); the pauses' exact values and
+  the growth factor; what "no further change" is in cells.
+- **ML side:** ml/ML.txt 4.9 (the made sequences, the test by leak speed, what goes into the net).
+
+### 5.3.27 The sensor stays 5 MP (OV5647) with the 222° lens (user, 2026-11-15)
+
+**Since 5.3.31 (decided 2026-11-19): the lens is the motorised 120° one; the sensor (OV5647, 5 MP) stays.**
+
+Asked because the change net finds a mark reliably only from about 48 pixels across in the full frame (ML.txt 4.8),
+and a finer sensor or a narrower lens would put more pixels on a leak. Decided: neither, for now.
+
+- **12 MP does not fit the K230.** The SDK's capture stage takes pictures at most 3840 wide
+  (`VICAP_IMG_MAX_WIDTH`, mpp/include/comm/k_vicap_comm.h); IMX708 is 4608 wide, IMX477 4056, and there is no driver
+  for either. The 13 MP OV13850 driver stops at 3840x2160 for the same reason.
+- **The most the K230 takes is 8 MP** (3840x2160: IMX415, OV13850): 1.5 times finer than 2592 across. In the SDK
+  both exist only as four-lane modes; the camera connectors J4/J5 are the Pi two-lane type. So: a new board
+  revision (connectors, routing for two cameras; whether the K230D has the lanes for two four-lane cameras is NOT
+  checked), a new driver setup, and 2.2 times the stored picture and the tiles to check.
+- **A larger sensor needs a larger lens.** The 12 and 8 MP sensors have pixels of the same size as the OV5647 or
+  larger (1.4-1.55 um); they are larger chips. The 222° M12 lens draws its circle for the 1/4" sensor: behind it a
+  larger chip sees the room on the same number of pixels. A 220° lens for the larger format is bigger (the exterior
+  is frozen) and about 15-40 EUR more a camera; with the sensor about 45-100 EUR a camera against about 9 EUR now
+  (prices from memory, not looked up).
+- **A narrower lens buys little and loses the all-round view** (the reason for 222°, section 2). The smallest
+  mark found scales with the angle; at 2 m on the lens's axis, calculated from the trial results (ML.txt 4.8, not
+  measured): 222° 14 cm (19 cm if the whole circle is on the sensor), 180° 12 cm, 160° 10 cm, 120° 8 cm with a
+  third of the room unseen.
+- **Cheaper ways first:** most surfaces under a sink or in a cabinet are within 1 m (every size above halves);
+  the net on real small-leak pictures, a finer output map, the follow-up series (5.3.26).
+- **To re-open** when real pictures through the mounted 222° lens show what size is found in the room: then
+  8 MP on a next board revision is the one step up there is.
+
+### 5.3.28 The change net's network: MobileNetV2-0.35 (decided 2026-11-15; numbers in ml/ML.txt 4.3, 4.7, 4.8)
+
+**Since 5.3.30 (decided 2026-11-17): the net is chosen anew without the board's limits; this MobileNetV2-0.35 is the baseline a server net must beat.**
+
+The network stays what the board already runs: MobileNetV2, width 0.35, cut at block 13 (a 15x20 map of a 320x240
+tile), ImageNet weights, the input channels of 5.3.25 (five since 2026-11-15; the comparisons below were run with the three of the grey-picture form). Every other network that fits was measured and none
+is clearly better. The rule was set before the runs: a challenger must be above it on the centimetre marks by more
+than the spread between two trainings of one net; otherwise the cheapest stays.
+
+The construction for one 320x240 tile (a 2560x1920 picture is 8 x 8 = 64 tiles, the same weights on each;
+shapes printed from the built net):
+
+```
+earlier picture P (stored, grey)    current picture C (colour)
+          \                                  |
+           +-- CPU: C to grey; from P and C:   |
+           |     gradient-direction change     |
+           |     locally normalised difference |
+           v                                   v
+input tile 240 x 320 x 5, uint8: R G B of C + the two differences (the net scales it itself)
+Conv1 3x3 stride 2              120 x 160 x 16   TRAINED (ImageNet filters; the 2 extra channels start as their mean)
+blocks 0-2                       60 x  80 x 8    ImageNet, kept
+blocks 3-5                       30 x  40 x 16   ImageNet, kept
+blocks 6-9                       15 x  20 x 24   ImageNet, kept
+blocks 10-11                     15 x  20 x 32   ImageNet, kept
+block 12 + block 13 expand       15 x  20 x 192  TRAINED          (backbone: 98 800 weights)
+   |                                     |
+   1x1 conv 64, 1x1 conv 64, 1x1 sigmoid 1x1 conv 32, average + max pool, dense sigmoid
+   v                                     v
+"change" map 15 x 20, 0..1               "unreliable" 0..1 (focus, fog, lens covered)
++ since 5.3.32 (2026-11-23): a box head on the same features: one rectangle x, y, w, h (0..1) + its score
+(one cell = 16 x 16 pixels)              (about 23 000 weights in the two heads; int8 kmodel ~210 KB)
+```
+
+1. **Must run on the KPU alone** (5.3.25: a layer left on the CPU costs seconds a check). Compiled as int8 kmodels
+   and the CPU operations counted: 19 of 20 candidates pass (MobileNet V1, V2, V3, V4, EfficientNet B0 and V2-B0, a
+   plain conv net). Out: MobileNetV2 with an upsampling head (2 operations on the CPU), the two-pass comparison
+   head (8), ConvNeXt-tiny (the compiler refuses it).
+2. **At 1280x960 tiles, one run each** (26-65 cm patches found, strict): MobileNetV2-0.35 45 % (mean of 8 runs,
+   39-54), V2-0.5 59 %, V3-small 42 %, V1-0.5 38 %, V3-small minimalistic 32 %; the cuts with a finer 30x40 map
+   8-17 %. Only V2-0.5 was above the spread, so it went on to three seeds.
+3. **At the full frame (2560x1920, 64 tiles), found at the strict threshold** (no light-only test frame above):
+
+   | Net | Runs | 5 cm | 9 cm | 16 cm | The three | 26-65 cm | Made ceiling leaks of 30 | kmodel |
+   |---|---|---|---|---|---|---|---|---|
+   | **MobileNetV2-0.35** | 3 | 0, 0, 0 | 20, 15, 10 | 60, 60, 55 | 27, 25, 22 (mean 25) | 53, 53, 27 | 9, 8, 6 | 210 KB |
+   | MobileNetV2-0.5 | 3 | 5, 10, 10 | 5, 15, 40 | 40, 50, 75 | 17, 25, 42 (mean 28) | 47, 37, 43 | 5, 10, 11 | 309 KB |
+   | EfficientNet-B0 | 1 | 0 | 15 | 65 | 27 | 55 | 6 | 1390 KB |
+   | EfficientNetV2-B0 | 1 | 5 | 5 | 65 | 25 | 40 | 6 | 1935 KB |
+   | MobileNetV4-conv-small | 3 | 0, 0, 0 | 0, 0, 0 | 10, 5, 0 | 3, 2, 0 | 3, 15, 5 | 2, 3, 2 | 408 KB |
+
+   Sizes are a mark's width at 2.5 m through the present lens (taken as 190° on the frame's width, not measured);
+   percentages of 20 test frames a size, so one frame is 5 points.
+4. **Why not the others.** V2-0.5: 28 % against 25 % on the centimetre marks while one net's own trainings spread
+   over 17-42 %, for about twice the compute (an estimate from its width) on 64 tiles a check. The EfficientNets:
+   level on the centimetre marks at 7 and 9 times the size, 2-3 times the training time. MobileNetV4: its training
+   loss ends where V2-0.35's does (0.24 against 0.25) but on unseen light-only pictures it answers near 1 (strict
+   threshold 0.995-0.999 against 0.84), so almost nothing gets above it.
+5. **What the board gets:** the trained net compiled whole runs on the KPU alone (checked at the 1280x960
+   training: 242 KB); the full-frame training is NOT yet compiled or timed on the board.
+6. **Limits of this decision.** All of it is on the trial data (pasted floor water, pictures not through the
+   222° lens; ML.txt 7): to re-check on real-lens pictures. The network is not what holds the centimetre marks at
+   about a quarter: no candidate moved them. What could: real small leaks from the device, a finer output map, a
+   loss that counts a mark, the follow-up series (5.3.26).
+
+### 5.3.29 Two change nets: a long gap and a short gap (DECIDED, user, 2026-11-16 / 2026-11-19)
+
+**Since 5.3.30 (decided 2026-11-17): both change nets and the series net run on the server; no kmodels.**
+
+**DECIDED 2026-11-19 (user: "ok decided Best so far: two separate nets, not one joint net"; ml/ML.txt 4.12):** two
+change nets, both DINOv2-small with the last 4 blocks trained (5.3.30), trained apart: the **long-gap net** on pairs
+1-24 h apart (any light change), the **short-gap net** on pairs 15 s - 5 min apart (the same light; half of its
+light-only pairs carry a lamp, a cloud or a sun edge moving at the sun's speed; half of its changes a grown rim,
+shrinking from 26 cm up). Measured on two test sets with times (long and short gaps), two seeds: one joint net
+trained on both gaps lost the strict line in both seeds (one light-only frame at 1.0) and on each net's own
+strength; only the short-gap training learns shrinking (46 % strict against 14-24 %); the long-gap net finds the
+most new 5-16 cm marks. The sun's place (the time zone's reference point, the pair's UTC)
+as input gave nothing on made light per picture; in made rooms over days it first looked better, but on the use
+cases it lost to the pair alone and swung between seeds: dropped (user 2026-11-20, 5.3.30, ML.txt 4.13).
+
+User: "to have different change net which detects changes from long times 1h, 6h etc and different net to detect
+changes on short time intervals, probably use cases are a bit different?"
+
+The two comparisons the board makes are different problems:
+
+| | Long gap: a check slot against the one before (1 h, 6 h, a day; 5.3.23) | Short gap: the follow-ups after a candidate (15 s, 1 min, 5 min; 5.3.26) |
+|---|---|---|
+| Light between the two pictures | may be completely different: day and night, sun, lamps | nearly the same: the board's LEDs, seconds apart |
+| What the net must ignore | light, shadows, white balance | the second shot's jitter only: noise, JPEG, a little exposure |
+| What it must find | any new mark | the thin new rim of a mark that grew |
+| Pairs in the series | P0-C1 .. P0-C4 | C1-C2, C2-C3, C3-C4 |
+
+- **The plan (2026-11-16, board era; the construction since 2026-11-19: DINOv2-small, above):** two change nets of
+  the same construction (5.3.28: MobileNetV2-0.35, five input channels, a 15x20 map), trained apart. The long-gap net is the one there is (trained with made light changes). The short-gap net
+  is trained without light changes (both pictures in one light, the second jittered) and with growth: half of its
+  changes are a mark already in the first picture that grew 1.15-1.6 times in radius, labelled only at the new rim;
+  half of those from 26 cm up run backwards (the mark shrinks, the dried rim is the change).
+  Paying nothing for light, it should be far more sensitive to small changes.
+- **In the series (5.3.26):** the long net reads the four pairs against the picture before; the short net reads
+  the three pauses. Decided 2026-11-17 (ml/ML.txt 4.10, three seeds): the series net reads the long net's seven
+  maps, the short net's three pause maps and *sign2* (10 maps + 6 planes); against sign2 with the long net alone +2
+  strict / +5 at 99 % on growing marks and shrinking +4 in every seed. On the board: three more short-net runs
+  per candidate tile (0.5 ms each).
+- **1 h against 6 h is not split:** the same problem with a larger light change; to be checked on real slot
+  pictures, not guessed.
+- **Judged** (ml/ML.txt 4.10) on the 1000 test series of 4.9: the pause pairs alone, by the long net and by the
+  short net (does anything show between checks, by size and speed); then the series net with the short net on the
+  pauses, two seeds, against 33-40 % strict / 60-62 % at 1 % let through. The risk: a lamp switched or a hard
+  shadow moving between checks is a light change the short net never saw; if it fires on them, lamp switches go
+  into its training as "same".
+- **The server holds both nets** (board era: two kmodels on the KPU, retired by 5.3.30).
+- **Folders (ml-naming):** `ml/lib/` the shared code (`daylight.py`: the sun and the timed light), both nets
+  from `ml/step4-change-long-train/model_train_long_dinov2.py --gap long | short --timed 1` (test sets
+  `output/test-2560-long-timed`, `-short-timed`). The board-era step4-step6 folders are gone; the series net is to
+  be rebuilt on the DINOv2 nets.
+
+**Training data for small changes.** Every small mark trained or tested so far is made: real floor water from
+another camera (640x480) or a made ceiling leak, scaled down to a few centimetres and put into a dry picture. A
+real drop of a few millimetres to a 5 cm spot does not look like a big puddle made small: a bright point of light on
+it, a dark ring, a thin trail. And no real short-gap pair exists at all. The data that fits both nets is one capture
+session under the device (`ml/step1-change-real/data_capture_session.py`, extended):
+
+- the steps it has: dry, light only, one drop, a cluster, a 5 cm spot, a 15 cm trail, a 10 cm patch, drying; each
+  with the LEDs and in the room's light, both cameras, at full resolution;
+- added: after each step, shots at +15 s, +1 min and +5 min with nothing touched (real short-gap pairs: real
+  noise, real exposure jitter, a drop still spreading), and the steps one after another as a real growth series;
+- on several surfaces (painted ceiling, tiles, wood, a pipe) and in two or three room lights.
+
+It is the held-out test of both nets first (real small marks are what decides), and training data once there is
+enough of it. It needs the 222° lens and camera mounted (picture generation is stopped until then, ml/ML.txt 7),
+the board on the bench, and a person with a syringe for about an hour per surface.
+
+### 5.3.30 Change detection on the server; the board takes and sends pictures (DECIDED, user, 2026-11-17)
+
+User: "ok decided go serverside, and transfer all our design there for change detection and choose better net, dont
+be constrained. update all usecases please focus test should also be done on server side now"; "update design and
+mark as decided"; "board will wait for server answer having next wake period, if leak present then server should
+make wakes every 15 seconds in case user might want to have live video etc".
+
+**Decided. This section overrides the board-side parts of 5.3.8, 5.3.12, 5.3.17, 5.3.18, 5.3.22, 5.3.23 and
+5.3.25-5.3.29** (each carries a pointer here). Why (estimates, ENERGY.txt): an upload of both cameras' full
+pictures (~1-2 MB each, a guess; TCP up 17.1 Mbit/s measured, SPEEDS.txt) adds ~1-2 s of K230 time at ~215 mA,
+~0.1-0.15 mAh a check, beside 0.86 mAh a day of sleep; the follow-up pictures must be taken either way; the per-slot "before" pictures and the water judge are on the server already; every check's real
+pictures become training data (all numbers so far are on made data); the nets are free of the KPU's limits (int8,
+every layer on the KPU, ~210 KB, no upsampling, no two-pass head) and change without a board update.
+
+**The board: takes, sends, waits for the answer.**
+- **A leak check** (the slot's RTC wake, 5.3.23; the probe; humidity; `CHECK`; asked by the server; a follow-up;
+  never a K230 start for USB or setup alone, and never in the setup firmware): the K230 takes both
+  cameras at the full frame (2592x1944) with the slot's exposure and white balance (5.3.21, 5.3.23), writes each
+  picture's settings into it (EXIF: DateTimeOriginal UTC, ExposureTime, gain, white balance preset and gains, LEDs,
+  slot; 5.3.26) and uploads both (`POST /v1/devices/<id>/check`, through the BL616's bridge). Nothing is compared,
+  scored or kept on the board: no history files, no imgdiff, no change net, no kmodel, no focus score, no `dark`
+  test, no ignore mask.
+- **It waits for the server's answer** before it powers off (user: "board will wait for server answer having next
+  wake period"). The server judges the pictures before it answers (below) and the answer carries what comes next:
+  `{"next": <s>}`: when to take the next pictures, counted from the answer's arrival at the K230 (a follow-up at
+  15 s, 1 min, 5 min ...; absent = no follow-up, the next slot), and the check-in interval as every check-in's answer
+  does (`checkin`, 5.3.12). A follow-up of 60 s or less keeps the K230 on (a boot costs more than the wait); a later
+  one is an RTC wake of the BL616. A slot start that comes before `next` runs its own check as usual; its answer
+  sets the following wake (a follow-up never moves the slots).
+- **How long it waits (ours):** at most 20 s after the upload's end (the server aims at 5 s); then the check is
+  `noserver`. The job's time cap (`JOB_MAX_MS`, 60 s) is per check (capture + upload + answer), not per series:
+  each follow-up kept on starts it anew.
+- **A leak found:** the answer that raises it also carries the leak record's capture (`capture` kind `leak`: 4
+  pictures + the 15 s video, 5.3.13), done by the K230 while it is still on, before `DONE`. **Built for now
+  (2026-11-18): the record waits at the server for the board's next check-in, which the answer's `checkin` 15 s
+  brings within 15 s (the BL616 moves its check-in sooner at once); taking it before `DONE` is a later step.**
+- **The answer goes to the BL616 at once, over the UART link** (user, 2026-11-17: "after image upload we should
+  send new wake time immediately to bl616 try uart link perhaps"): the K230 sends
+  `DONE,<cam0>,<cam1>,n=<next s>,c=<checkin s>` (5.4; the two fields tagged, so a K230 and a BL616 of different
+  releases never read the old `DONE`'s focus % as seconds: an untagged field is ignored) the moment the answer
+  arrives; the BL616 ACKs, sets its RTC wake for the next pictures and
+  its check-in interval from it, and (on battery, no follow-up within a minute) cuts the K230's power and sleeps.
+  No extra check-in of the BL616 to learn them: the K230's upload already went through the server, and the UART
+  answers in milliseconds. `n=-1` = no follow-up, the next slot; a follow-up within a minute keeps the K230 on,
+  `DONE` is sent after each check, a kept-on follow-up's too (built
+  2026-11-18: the BL616 then knows the K230 stays on, and its 60 s job cap starts again from the follow-up's time). The BL616 keeps `next` in HBN RAM like the other dues (5.3.12), so a reset
+  between the answer and the wake loses nothing. A K230 that gets no answer (the server away) sends
+  `DONE,noserver,noserver,n=-1,c=-1`: the BL616 keeps its own intervals.
+- **The job field** of the check-in (5.3.10) becomes the upload's result per camera: `sent`, `failed` (no picture),
+  `noserver`; the verdicts `same/light/changed/new/dark/ignored/unfocused` and the focus percentages leave the board.
+- **No server, no camera judgement:** a check that cannot reach the server is logged (`noserver`), the pictures are
+  dropped (no store-and-forward). The probe and the 85 %RH alarm still raise a leak on the board without the
+  server (5.3.6, 5.3.15). Accepted by the decision.
+- **A leak open: wakes every 15 s** (user, 2026-11-17; was 30 s, 5.3.13): while a leak is open the server answers
+  every check-in with `checkin` 15 s, so a live video, photo or video the person asks for starts within 15 s. The
+  backoff of 5.3.13 stays with the first step at 15 s: the first day every 15 s (~240 mAh a day scaled from the
+  measured 60 mAh at one a minute: a 1000 mAh cell lasts about four days of it), the second day every minute, the
+  third every 5 min, then the normal check-in; a request from the app starts 15 s again; Not a leak / all clear ends
+  it at once. These check-ins are the wake mode's own (5.3.13: the BL616 in BLE sleep, the K230 off); `DONE` and `next`
+  belong to leak checks only.
+
+**The server: everything that judges.** Per picture, at its upload, before the answer:
+1. **Is the picture usable?** (moved from the K230, 5.3.17/5.3.18): `dark` (mean grey below 16 of 255 with the
+   exposure at its end, from the EXIF); the **focus score** (the same Tenengrad over the 70 tiles of 256x256, on the
+   decoded picture's grey) against the camera's focus reference, below 60 % on 3 LED-lit checks in a row =
+   `unfocused`; no reference = `untuned`; the change net's `unreliable` (fog, smudge, a covered lens). Each flags the
+   camera and is told once (the `focus` push), as before. An ignored camera (5.3.18) is still sent by the board and
+   skipped here: the ignore mask stays on the server only.
+2. **The long-gap change net** against the camera's "before" of the same slot (5.3.23; the history moves from the
+   K230's flash to `media/base/<device>-cam<N>-<HHMM>.jpg`): a change map of the whole frame. Light only: the picture
+   becomes the slot's "before" (as the K230's history renewal did), the answer is the next slot. A check off its
+   slot (the probe, humidity, asked) is judged against the nearest slot's "before" and renews nothing (5.3.23).
+3. **A candidate** (a change that is not light): the answer asks for follow-ups (15 s, 1 min, 5 min, then 25 min and
+   2 h, 5.3.26); each is judged on arrival: the long net against "before", the short-gap net against the follow-up
+   before it, and the **series net** over all of them (the maps, `sign2`, the timestamps' gaps, the settings) ->
+   "changing size in place".
+4. **The decision:** the series' changing-size cells and the candidate's crops go to the water judge (5.3.22); a
+   leak is raised as there. A change that stays as it is (an object) is judged once and becomes the "before".
+- **The answer must come quickly:** the K230 waits on it, and a candidate's 15 s follow-up depends on it. Target:
+  the answer within 5 s of the upload's end on the server's machine; measured before a net is taken.
+- **The focus session** (5.3.17) is scored on the server too: the K230 only streams (H.265, an IDR each second: the
+  encoder's GOP set to 15 frames; the recording test146 replays has one only every 90 and is to be made again); the
+  server decodes the key frames, scores each over the 70 tiles and sends `FOC,<cam>,<seq>,<score>` in the relay to the
+  app as the K230 did; Apply keeps the reference on the server (`focus_ref.json` per device and camera). The guide,
+  the screen and the commands stay as in 5.3.17; k230_app/focus.c keeps only the stream.
+
+**The net: chosen by measurement, without the board's limits** (user: "choose better net, dont be constrained").
+The KPU rules of 5.3.25 / 5.3.28 no longer apply: float32, any layer, any size the server answers in time with,
+finer maps (upsampling heads), two-pass comparison heads, whole frames. The judging stays: the same test sets and
+report (strict and at 99 %, the centimetre marks first, ML.txt 4.8 / 4.10), several seeds, a challenger must beat
+the board-era net by more than the spread. First proof of concept (2026-11-17): a frozen DINOv2 with no training
+(the per-patch feature change between the two pictures), `ml/step4-change-long-train/model_server_dinov2.py`;
+results ML.txt 4.11: it fails (light moves the untrained features as much as water). Then the board-era training without the KPU's limits: **MobileNetV2 width 1.0 (677 k weights) is the server's long-gap net for now (2026-11-18)**: 5-16 cm marks found strict 35 % (mean of 3 seeds, 28-45) against 25 % (22-27) for the board-era net, 26-65 cm level, made ceiling leaks 11 against 8 of 30; 1.06 s a full frame on a 5-core CPU. A finer 30x40 map gained nothing. **Decided 2026-11-18 (ML.txt 4.11, GPU machine): the long-gap net is a pretrained DINOv2-small with its last 4 blocks and a comparison head trained** on the same made pairs: 5-16 cm marks found strict 63 % (mean of 2 seeds: 50, 77) against 41 % for MobileNetV2-1.0 at 24 epochs and 22 % for the board-era net, 26-65 cm 84 % (58, 67), the 5 cm mark 40 % (0, 5). Frozen it found 27 %, every block trained 2 %. A full frame pair takes 2.5 s on an L4 GPU, several times that on a CPU: serving it needs a GPU (or a cheap CPU net answering first, the DINOv2 net on candidates). Further candidates: DINOv2 features with a trained head, MobileNetV2-1.0 / EfficientNet-B3 /
+ConvNeXt-tiny with a 30x40 or 60x80 map, the current net in float as the baseline.
+
+**Built 2026-11-18** (user: "implement now tests and change design toward server model, put whatever current trained
+model best on server"; "implement waiting for server decision before shutting down, and implement communication of
+next wake from k230 to bl616"):
+- **Where to upload:** the BL616's `CHECK,<why>,<device>,<host>,<port>,<slot>` (slot: the RTC check's time of day to
+  the nearest 30 min, HHMM UTC; `-` off-slot), sent after the WAKE of every session started for a check; the K230
+  checks only when asked (bl616_full/leak_check.c, k230_app/job.c).
+- **The K230 (job.c):** both native frames to JPEG (the video encoder, quality 90, the moment in EXIF), one
+  `POST /v1/devices/<id>/check` (camera 0's JPEG then camera 1's, `X-Cam0-Length`, `X-Slot`, `X-Taken`), the answer
+  waited for up to 20 s (http_post_answer), `DONE,<sent|failed|noserver>x2,n=,c=`; a follow-up of 60 s or less taken
+  itself. imgdiff, the histories, the board's dark test and its focus judging in checks are gone. Not yet: the EXIF
+  settings beyond the time, the leak record before `DONE`, focus.c's stream-only form (the session still scores on
+  the board; its `focus_ref` file stays until the server keeps the reference).
+- **The BL616 (leak_check.c):** `c=` -> the check-in interval at once (presence_checkin(): a shorter one moves the next
+  check-in sooner), `n=` over 60 s -> the RTC wake in HBN RAM, `n=` up to 60 s -> the K230 kept on, the job cap from
+  the follow-up's time; otherwise the K230 off on battery as before.
+- **The server (server/check.go, tests in check_test.go):** usable (failed, ignored, dark: mean below 16), the change
+  service (server/change/change.py, 127.0.0.1:8092, `LEAKCAM_CHANGE`: DINOv2-small tune4 seed 1 exported to ONNX by
+  ml/step4-change-long-train/model_export_onnx.py, the "before" features kept), `unreliable` from 0.5, a candidate
+  from 0.957 (above every light-only test frame, strict), the follow-ups at 15 s, 1 min, 5 min, 25 min, 2 h each to the
+  water judge; water opens the leak; a change that stays without water becomes the slot's "before" after the last;
+  a change gone ends it. Every check's pictures kept in media/check/ (training data). Not yet: the short-gap and
+  series nets (the water judge decides alone), the focus score on the server, EXIF read.
+- **The answer time on the bench PC (measured 2026-11-18, i7-7700K, 4 cores, no usable GPU):** the backbone takes
+  24.2 s for one picture's 64 tiles in onnxruntime, 15.5 s in OpenVINO (now used; the same scores, f32 pinned); a
+  check has a new picture from each camera, so ~29 s (14.3 s each, 2026-11-19) with both "befores" kept, ~45 s without.
+  The K230 waits 45 s on the bench PC (`ANSWER_WAIT_S`, user 2026-11-18: "let the board wait about 45 s while we're on
+  the PC"), the server judges within 42 s (`CheckS`). **Every slot's "before" has its features kept on disk**
+  (server/change/kept/<dev>-cam<N>-<slot>.npy + .sha, 39 MB each, change.py `X-Before`; 2026-11-19): in memory (8
+  kept) they were gone by the slot's next check, which then computed both pictures (~27 s a camera) and left the other
+  camera `unjudged` past 42 s (06:45 and 06:59 UTC). The server sends a new or renewed "before" to the service at once
+  in the background (check.go warmUp), so the next check finds it. Serving the DINOv2 net in the design's 20 s (aim
+  5 s) needs a GPU (2.5 s a pair on an L4); each 10 s of the board's wait costs ~0.6 mAh of K230 time per check.
+  **Open: the user's choice.**
+- **Board tests answer with mocks (user, 2026-11-18: "use mock answers for server asap", "only few tests do real net"):**
+  `PUT /v1/devices/<id>/check-answer` fixes the server's answer (next, checkin, a delay) for one device; the real net
+  runs only in the tests that judge pictures (test144, the server's TestCheck* with stand-ins for speed).
+- **One net, no MobileNet (user, 2026-11-18: "single arch please, no any mobilenet anymore, we need to select one
+  best net"):** DINOv2-small with its last 4 blocks trained is the only change-net architecture; no CPU first tier.
+  The MobileNet models (the board-era long net, MobileNetV2-1.0, the short-gap and series nets) are deleted; the
+  short-gap and series nets are to be rebuilt on the same DINOv2 backbone.
+
+**What goes from the board** (to remove when the K230 program is rewritten for this; tests 137, 144, 146, 013, 103
+change accordingly): job.c's comparison and history files, imgdiff, change.cc and the kmodel load, wb/exposure
+stay; focus.c's scoring and reference; the `dark` test; the ignore mask in flash and the `ignore` capture kind;
+ml/step7-change-kmodel/ (no kmodel is built).
+
+**Tests on the server** (Go, `server/`): the check upload judged and answered with `next`; a candidate answered with
+the follow-up schedule (`next`); light only renews the slot's "before" (an off-slot check never); `dark`, `unfocused`, `untuned` flagged from uploaded
+pictures; an ignored camera skipped; the focus score from a stream's key frames; a leak open -> `checkin` 15 s and
+the backoff (tests/test152). On the board: test153 (`DONE` with `n=`/`c=` sets the BL616's RTC wake and interval at
+once, survives a reset in HBN RAM, `noserver` keeps the BL616's own), test137 (the job takes, sends and waits), test146 (the focus stream scored on the
+server), test103 (timing: capture + upload + answer), test102 (current of a check with its upload).
+
+**No sun, time-zone or time inputs in the change nets: the light is judged from the picture (DECIDED, user,
+2026-11-20: "ok, lets abandon sun input by time. always better judge by picture"; replaces the 2026-11-19 decision
+to add them).** Measured on the use cases (ml/ML.txt 4.13 round 3, 2026-11-19): the pair alone was best (TINY 64 %,
+SMALL 89 % found at the strict line), the sun inputs swung between seeds (0 % and 38 % TINY strict) and the history
+picture broke the light-only pairs (median 0.93, 0 % found). The served long-gap net (no sun) stays; the work goes
+into that net (user: "concentrate on more experiment with that net"). The two sides split the work (user
+2026-11-20: "KPU will tell you how much daylight instead for taking best picture. once picture taken backend net
+should concentrate on finding differences from pictures taken, it will recognize sun by itself"): the board's KPU
+judges the light (how much daylight, which lamps, per block: 5.3.21) only to take the best picture; the server's
+change net judges the differences between the two pictures alone, a sun patch or a shadow included. No time zone
+is kept anywhere (user 2026-11-20: "no need to store timezone no need to store time in user timezone"): times are
+UTC.
+
+### 5.3.31 The primary camera: motorised focus (VCM), 120 degrees (DECIDED, user, 2026-11-19)
+
+User: "motorized focus is killer feature even lens are not so wide, it is much more usefull to end customer. so make
+this primary design now"; "will test fisheye on one side and motorized focus on the other side". Ordered 2026-11-19:
+5 x OV5647 "AF-120 Degrees" (EXTERNAL_PARTS.md part 6). Supersedes for the product: section 2's View (two 222 degree
+fisheyes), 5.3.27's "the 222 degree lens stays", and 5.3.17's hand tuning for these cameras.
+
+- **The camera:** the same OV5647 (driver, ISP, pictures unchanged) on a Pi v1.3-format board with a phone-type lens
+  in a voice-coil can, focus driver DW9714 (I2C 0x0C, a 10-bit current; to confirm on arrival), 120 degrees. No VCM
+  lens wider than 120 degrees exists for the OV5647: a coil moves only a small lens, not an M12 or a fisheye.
+- **Why it wins for the customer:** sharp at every distance by itself: no "tune focus" step for the person, no lens
+  turned by hand, no soft far corner (5.3.17's near-and-far problem goes away: the board focuses where it looks).
+  And about 1.7 times finer on what it sees: the smallest mark found at 2 m drops from ~14 cm (222 degrees) to ~8 cm
+  (5.3.27's scaling, calculated, not measured).
+- **What it costs:** the view. Two 120 degree cones back to back see about half of the sphere (each cone 25 %), not
+  all of it: the unit must be aimed (the floor, the sink cabinet), and a leak outside both cones is not seen. The
+  "spherical coverage is a hard requirement" of section 2 is relaxed by this decision.
+- **Typical orientation** (user, 2026-11-20): one camera mostly down (the floor and what stands on it), the other
+  mostly up (the ceiling and the pipes under it); "mostly": tilted, not exactly vertical. Places are as often
+  crowded (a boiler, shelving, pipes, meters filling much of the view) as spacious (open, at most one fixed thing):
+  the made training scenes are half and half (user 2026-11-20: "crowded and spatios images 50% by 50%"). Distances: the bottom
+  camera mostly close range, 15 cm to 1 m from the floor; the top camera mostly 40 cm to 3 m from the ceiling. The made training scenes
+  follow it (ML.txt 3c, the views).
+- **Focus is the photographer's** (5.3.21): contrast autofocus on the tile scores the board already has (5.3.17's 70
+  tiles), the KPU picking where to focus (the floor first, small leaks). With a motor, focus stacking becomes
+  possible too (shots at two focus positions, the sharpest tiles of each), and frame stacking (`stack=`) works at any
+  focus.
+- **The before and the now must match:** a change net compares two pictures; a different focus between them reads as
+  a change. Each slot's focus position is kept with its "before" and used again for its check (the shot line says
+  it, `af=`); the board refocuses only when the score has dropped (a moved board, a new scene), and the server then
+  takes the new picture as the "before" rather than judging it.
+- **Power:** the coil draws current only while it holds the lens off its rest (DW9714: up to ~100 mA at full code,
+  far less at mid range), so only during a shot: to be measured on arrival (battery budget, ENERGY.txt).
+- **Mechanics:** the lens stands out of the enclosure (user 2026-11-19: "need to adjust mechanical stuff to stick
+  this camera out of plastic"): a change of the frozen exterior, asked for by the user. Waits for the module's
+  measured outline (the VCM can's size and height), then the base/cover openings in SolidWorks.
+- **The bench:** one side the 222 degree fisheye (part 4), the other side this camera, the same scenes, compared.
+- **The change net** was trained and judged on 222 degree frames (ml/ML.txt): a 120 degree view needs its own check
+  (and likely data) once real pictures exist.
+- **To build, in order:** the DW9714 driver on the K230 (I2C on each camera's bus), the contrast autofocus and its
+  test, the slot's focus position kept, the enclosure openings, then the comparison with the fisheye.
+
+### 5.3.32 Every leak net also says where to look: a rectangle (DECIDED, user, 2026-11-23)
+
+User: "neural net should also output some rect where to look for leak along its outputs".
+
+- **What:** beside its present outputs (the change map, `unreliable`; the series net's `growing` map), every net that
+  judges a change for a leak (the server's long-gap net, the short-gap net, the series net, 5.3.29 / 5.3.26) has a
+  box head: one rectangle per camera picture, `x, y, w, h` as fractions of the picture (0..1, top-left origin) and its
+  own score 0..1 ("there is something to look at here"). One rectangle, the most leak-like change; more than one
+  only if real pictures show that one is not enough.
+- **Why a head, not the map:** the change map's cells are 16 x 16 pixels of a 320 x 240 tile (5.3.25), a coarse,
+  noisy outline; the box is regressed directly, finer than a cell, and is what the user and the follow-ups need.
+- **Training labels, nothing new to store:** the box of the pixels of the leak's `-mask.jpg` (the data already has a
+  mask beside every leak picture: the relit Nano Banana leaks, the shader series, the marks); in a series the
+  newest frame's mask (where it has got to). Dry, light-only and other changes: no box, score 0, only the score
+  trained (the box loss counts on leaks only: L1 + GIoU). Derived at load time from the mask (naming: no manifest).
+- **Judged:** IoU with the mask's box on the test set's leaks, per size (5-16 cm, 26-65 cm) beside the found rates;
+  a box that misses the leak (IoU < 0.1) counts as a miss for the box, even when the verdict is right.
+- **Used for:**
+  - the user (user: "we will show to user that rect in red, so we can find leak easier visually"): the app draws the
+    rectangle in red on the camera's picture, in the leak alert (5.3.13) and in every check picture shown, so a
+    few-centimetre leak is found at a glance; the picture opens zoomed out enough to show the room around the red
+    rectangle (where in the room), one tap zooms into it;
+  - the follow-ups (5.3.26): the server's answer names the rectangle; the board's photographer (the KPU
+    photographer, 5.3.21) focuses (VCM, 5.3.31) and exposes for it, the LEDs aimed by its block;
+  - the leak video (15 s): framed or cropped to it on the server.
+- **Cost:** a few hundred weights on the shared features (a 1x1 conv + pooling + dense 5); the server returns it with
+  the verdict (check answer and leak record: `rect` per camera, absent when the score is below 0.5).
 
 ### 5.4 K230-BL616 link and time
 
@@ -1410,7 +2521,9 @@ next time?"
   retry count, result names and NAK codes are defined once in `bl616/k230_link.h`, which the agent
   includes too.
   - K230 → BL616: `READY`, `USB,<line>` (the relay), `STATUS,...` (5.3.9), `DONE,<cam0>,<cam1>` (a leak check
-    finished, 5.3.12). (The first product's `SLEEP`, `TIME`, `WIFI` are not in the rewrite.)
+    finished, 5.3.12; since 5.3.30 `DONE,<cam0>,<cam1>,n=<next s>,c=<checkin s>`: each camera's upload result and the
+    server's answer, the BL616 sets its wakes from it at once). (The first product's `SLEEP`, `TIME`, `WIFI` are
+    not in the rewrite.)
   - BL616 → K230: `WAKE,<reasons>,<unix s>,<rh_x10>,<t_x10>,<probe_mv>,<bat_mv>`, reasons being
     every cause that applies joined by `+` (`cold`, `leak`, `rtc`, `usb`, `humid`, `setup`; e.g. `rtc+leak`)
     (rh -1 = the AHT20 read failed, probe -1 = no reading, bat -1 = no reading since the power loss),
@@ -1476,6 +2589,8 @@ next time?"
   the counters), then the real load (two RTMP streams, after the cameras).
 
 ### 5.6 Imaging pipeline per camera
+
+**Since 5.3.30 (decided 2026-11-17): the board only captures, encodes and uploads; imgdiff, the `cam<N>.hist` histories and the KPU net below are the board-era design, to be removed with the K230 rewrite.**
 
 ```
 capture (LEDs at 100 %, AE settled)

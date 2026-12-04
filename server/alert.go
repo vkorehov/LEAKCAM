@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -26,7 +27,7 @@ const (
 	LeakProbeMV = 1100                                  // a probe below this is wet: the default probe threshold (thresholds.h THR_PROBE_MV)
 	HumidPct    = 85                                    // %RH or more at any reading: a humid room, the default (DESIGN.md 5.3.15; thresholds.h THR_HUMID)
 	WakeModeS   = 300                                   // the check-in interval in the wake mode after a failed Wi-Fi change
-	LeakModeS   = 30                                    // during a leak: a request (live video, a photo) starts within half a minute (user 2026-11-13), ~120 mAh a day
+	LeakModeS   = 15                                    // during a leak: a request (live video, a photo) starts within 15 s (user 2026-11-17, DESIGN.md 5.3.30), ~240 mAh a day
 	WakeModeMax = 24 * time.Hour                        // the 5-min wake and the focus modes end after this at the latest: ~13 mAh a day
 	Tokens      = "/home/pi/leakcam-server/tokens.json" // LEAKCAM_TOKENS: per phone its FCM token
 	WifiSaved   = 0x04                                  // wifi_check's state for a network joined, checked and stored
@@ -89,7 +90,7 @@ var (
 	// WakeModeMax from here
 	focusSince = map[string]time.Time{}
 	// what a check-in brings first (user 2026-11-07): a leak's record (the emergency), a Wi-Fi change, a photo, a video
-	Rank = map[string]int{"leak": 0, "wifi": 1, "photo": 2, "video": 3, "focus": 4, "ignore": 5}
+	Rank = map[string]int{"leak": 0, "check": 0, "wifi": 1, "photo": 2, "video": 3, "focus": 4, "ignore": 5}
 	// per device when the person last asked the board for something from the app (a photo, a video, live video, focus):
 	// an open leak's fast check-ins count from it (LeakSteps)
 	askedAt = map[string]time.Time{}
@@ -146,6 +147,25 @@ func cameraChanged(job string, ignore [Cameras]bool) bool {
 	return false
 }
 
+// openLeak: the device's leak opened, should none be open: its record asked from the board, and the alert for the
+// phones (which LEAKCAM: its ID and network, what found it, when; media: the pictures and videos coming with it, each
+// by its ID: the app shows one tile per ID, a spinner until it is downloaded, user 2026-11-07); mu held
+func openLeak(id, why string, in CheckIn, media string) (msgs []map[string]string) {
+	if _, open := leaks[id]; open {
+		return nil
+	}
+	leaks[id] = Leak{Since: time.Now(), Why: why}
+	log.Printf("%s: leak (%s)", id, why)
+	// the record of every leak, should the board not have started it itself: before anything asked
+	queueCapture(id, "leak")
+	rssi := ""
+	if v, ok := in.Metrics["rssi"].(int64); ok {
+		rssi = strconv.FormatInt(v, 10)
+	}
+	return []map[string]string{{"type": "leak", "id": id, "why": why, "ssid": in.SSID, "rssi": rssi,
+		"at": strconv.FormatInt(time.Now().Unix(), 10), "media": media}}
+}
+
 // checkInAlerts: a check-in's leak and Wi-Fi change result, and its answer's part (mode, a pending network); the
 // messages to send once mu is released; mu held
 func checkInAlerts(id string, in CheckIn, ans map[string]any) (msgs []map[string]string) {
@@ -176,23 +196,17 @@ func checkInAlerts(id string, in CheckIn, ans map[string]any) (msgs []map[string
 			why = ""
 		}
 	}
-	if why != "" {
-		if _, open := leaks[id]; !open {
-			leaks[id] = Leak{Since: time.Now(), Why: why}
-			log.Printf("%s: leak (%s)", id, why)
-			// the record of every leak, should the board not have started it itself: before anything asked
-			queueCapture(id, "leak")
-			// what the alert shows: which LEAKCAM (its ID, its network), what found it, when
-			rssi := ""
-			if v, ok := m["rssi"].(int64); ok {
-				rssi = strconv.FormatInt(v, 10)
-			}
-			msgs = append(msgs, map[string]string{"type": "leak", "id": id, "why": why, "ssid": in.SSID,
-				"rssi": rssi, "at": strconv.FormatInt(in.At.Unix(), 10),
-				// the new pictures and video coming with it, each by its ID: the app shows one tile per ID, a spinner
-				// until it is downloaded (user, 2026-11-07); the board uploads them under the same IDs
-				"media": strings.Join(mediaIDs(id, "leak", in.At), ",")})
+	if why == "camera change" {
+		// no leak by itself: one picture per camera asked for, quietly, and judged at its upload (judge.go)
+		why = ""
+		if ago, _ := m["jago"].(int64); in.At.Add(-time.Duration(ago) * time.Second).After(judgedAt[id]) {
+			judgedAt[id] = time.Now()
+			queueCapture(id, "check")
+			log.Printf("%s: camera change: pictures asked for the judge", id)
 		}
+	}
+	if why != "" {
+		msgs = append(msgs, openLeak(id, why, in, strings.Join(mediaIDs(id, "leak", in.At), ","))...)
 	}
 	if time.Since(focusAsked[id]) >= FocusAskS*time.Second && time.Since(focusEnded[id]) >= FocusQuietS*time.Second {
 		// not while the person tunes the focus or watches live (nor FocusQuietS after): told at the first check-in
@@ -217,6 +231,10 @@ func checkInAlerts(id string, in CheckIn, ans map[string]any) (msgs []map[string
 		c.Delivered, c.PSK = time.Now(), ""
 	} else if len(q) > 0 {
 		k := q[0].Kind
+		if k == "check" { // to the board a photo like any other; its pictures go to the judge (judge.go)
+			k = "photo"
+			checkRecords[id+"-"+strconv.FormatInt(in.At.Unix(), 10)] = true
+		}
 		c := map[string]any{"kind": k, "ids": mediaIDs(id, k, in.At), "cams": Cameras} // cams: picture n from camera (n-1) % cams
 		switch k {
 		case "video":
@@ -297,8 +315,9 @@ func focusAlerts(id string, m map[string]any, ssid string) (msgs []map[string]st
 }
 
 // LeakSteps: an open leak's check-in interval by the time since the leak opened or the person last asked the board
-// for something (user 2026-11-13: "board sleeps only 30 seconds ... if no response in 1 day then start sleeping one
-// minute then 5 minutes in one more day, i.e. exponential"): every 30 s the first day, every minute the second, every
+// for something (user 2026-11-13: "... if no response in 1 day then start sleeping one minute then 5 minutes in one
+// more day, i.e. exponential"; 2026-11-17: "if leak present then server should make wakes every 15 seconds"): every
+// 15 s the first day, every minute the second, every
 // 5 min the third, then the board's normal check-in
 var LeakSteps = []struct {
 	Until time.Duration
@@ -339,23 +358,27 @@ func focusModeS(id string) int {
 	return 0
 }
 
-// notify: each message to every phone of its device that told its FCM token; failures logged (the next check-in
-// does not repeat a leak: the phone's app also shows it from GET /v1/devices/{id})
+var push = fcmSend // tests: a fake
+
+// notify: each message to every phone of this server that told its FCM token (user 2026-12-04: every phone sees every
+// board, not only the board's setup phones); failures logged (the next check-in does not repeat a leak: the phone's
+// app also shows it from GET /v1/devices/{id})
 func notify(msgs []map[string]string) {
 	for _, msg := range msgs {
 		mu.Lock()
 		var ts []string
-		for _, p := range phones[msg["id"]] {
-			if t := tokens[p]; t != "" {
+		for _, t := range tokens {
+			if t != "" {
 				ts = append(ts, t)
 			}
 		}
+		sort.Strings(ts)
 		mu.Unlock()
 		if len(ts) == 0 {
 			log.Printf("%s: %s: no phone with an FCM token", msg["id"], msg["type"])
 		}
 		for _, t := range ts {
-			if err := fcmSend(t, msg); err != nil {
+			if err := push(t, msg); err != nil {
 				log.Printf("%s: %s: %v", msg["id"], msg["type"], err)
 			} else {
 				log.Printf("%s: %s pushed", msg["id"], msg["type"])
@@ -398,9 +421,14 @@ func clearLeak(w http.ResponseWriter, r *http.Request) {
 	// ?not_leak=1: a false alarm (the app's Not a leak): the check is re-armed (notLeak)
 	if open && r.URL.Query().Get("not_leak") == "1" {
 		notLeak[id] = l.Why
+		if l.Why == "camera change" {
+			notWater(id)
+		}
 	}
+	// the job results before it no longer open a leak: also with none open yet (a result on its way with the next
+	// check-in opened one 3 s after the all-clear, test142 2026-11-14)
+	clearedAt[id] = time.Now()
 	if open {
-		clearedAt[id] = time.Now() // the job results before it no longer open a leak
 		// its record not taken yet is moot: the next photo is not held behind it (test143, 2026-11-12)
 		captures[id] = slices.DeleteFunc(captures[id], func(c Capture) bool { return c.Kind == "leak" })
 	}
@@ -450,6 +478,9 @@ func queueCapture(id, kind string) {
 func pending(id string) []Pending {
 	p := []Pending{}
 	for _, c := range captures[id] {
+		if c.Kind == "check" {
+			continue // the server's own question, nothing the person asked for
+		}
 		p = append(p, Pending{Kind: c.Kind, Asked: c.Asked.Unix(), State: "waiting"})
 	}
 	if c := wifiChanges[id]; c != nil && c.Result == 0 {
@@ -577,7 +608,13 @@ func putMedia(w http.ResponseWriter, r *http.Request) {
 		os.Chtimes(path, t, t)
 	}
 	log.Printf("media %s stored", id)
-	if strings.HasSuffix(id, "-p1") {
+	mu.Lock()
+	check := checkRecords[id[:strings.LastIndex(id, "-")]]
+	mu.Unlock()
+	if check {
+		// before the answer: a leak is open when the board checks in after its upload, and it gets the wake mode at once
+		judgePicture(id, path)
+	} else if strings.HasSuffix(id, "-p1") {
 		go notify([]map[string]string{{"type": "media", "id": id[:12], "media": id}})
 	}
 	reply(w, map[string]bool{"stored": true})

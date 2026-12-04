@@ -1,0 +1,68 @@
+===== version
+version
+version: command not found.
+bouffalolab />
+bouffalolab />
+===== crash
+crash
+crash: no record
+bouffalolab />
+bouffalolab />
+===== blecore
+blecore
+blecore: PDS_CTL    3459fbf0
+blecore: PDS_CTL4   03303003
+blecore: PDS_CTL5   00000300
+blecore: DEEPSLCNTL 00000000
+blecore: BLE_0x100  05a52bff
+bouffalolab />
+bouffalolab />
+===== evlog
+evlog
+evlog: 44 events, oldest first (ms = uptime since that boot)
+         5 ms  reg    sleep- BLE_0x100  00000000
+      3850 ms  switch to the full firmware
+         7 ms  boot   full firmware, rst=fd
+       157 ms  k230   session starts
+         7 ms  boot   full firmware, rst=b0
+       155 ms  k230   session starts
+     39211 ms  k230   session stops
+     39567 ms  switch to the setup firmware
+         8 ms  boot   setup firmware, rst=80
+         8 ms  reg    boot   PDS_CTL    3459fbf0
+         9 ms  reg    boot   PDS_CTL4   03303003
+         9 ms  reg    boot   PDS_CTL5   00000300
+       228 ms  k230   session starts
+    237995 ms  k230   session stops
+    238353 ms  switch to the full firmware
+         7 ms  boot   full firmware, rst=80
+       153 ms  k230   session starts
+         7 ms  boot   full firmware, rst=80
+       155 ms  k230   session starts
+    102742 ms  k230   session stops
+    103103 ms  switch to the setup firmware
+         8 ms  boot   setup firmware, rst=80
+         8 ms  reg    boot   PDS_CTL    14006b00
+         9 ms  reg    boot   PDS_CTL4   0ff0f00f
+         9 ms  reg    boot   PDS_CTL5   00070000
+       211 ms  k230   session starts
+     19033 ms  usb    unplugged
+     19034 ms  k230   session stops
+     19034 ms  mark   step 1 value 0
+     19039 ms  adv    on, 2000 ms
+     20038 ms  sleep  begins
+     20039 ms  reg    sleep+ PDS_CTL    14006b00
+     20039 ms  reg    sleep+ PDS_CTL4   0ff0f00f
+     20039 ms  reg    sleep+ PDS_CTL5   00070000
+     20039 ms  reg    sleep+ DEEPSLCNTL 00000000
+     20040 ms  reg    sleep+ BLE_0x100  0000ee2c
+         3 ms  usb    plugged
+         3 ms  sleep  ends, 42 advertising wakes
+         4 ms  reg    sleep- PDS_CTL    3459fbf0
+         4 ms  reg    sleep- PDS_CTL4   03303003
+         4 ms  reg    sleep- PDS_CTL5   00000300
+         4 ms  reg    sleep- DEEPSLCNTL 00000000
+         5 ms  reg    sleep- BLE_0x100  00000000
+      6966 ms  k230   session starts
+bouffalolab />
+bouffalolab />k230: STATUS 29593,0.6+g28466a3-dirty-202611192053,488,7621632,7198144,39993344, battery 4137 mV kept

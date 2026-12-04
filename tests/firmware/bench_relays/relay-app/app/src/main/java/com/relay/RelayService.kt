@@ -4,6 +4,11 @@ import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.job.JobInfo
+import android.app.job.JobParameters
+import android.app.job.JobScheduler
+import android.app.job.JobService
+import android.content.ComponentName
 import android.app.Service
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
@@ -115,6 +120,8 @@ class RelayService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private var watching = false
+    private var observer: ContentObserver? = null          // both dropped in onDestroy: they post to `work`, whose
+    private var wifiWatch: ConnectivityManager.NetworkCallback? = null   // thread ends there (2026-11-19: "dead thread")
 
     /** Wireless debugging on now and kept on (needs WRITE_SECURE_SETTINGS, granted once over adb) */
     private fun keepAdbOn() {
@@ -131,13 +138,19 @@ class RelayService : Service() {
         on.run()
         if (watching) return
         watching = true
-        contentResolver.registerContentObserver(Settings.Global.getUriFor("adb_wifi_enabled"), false,
-            object : ContentObserver(work) { override fun onChange(self: Boolean) { work.postDelayed(on, 1000) } })
+        observer = object : ContentObserver(work) { override fun onChange(self: Boolean) { work.postDelayed(on, 1000) } }
+        contentResolver.registerContentObserver(Settings.Global.getUriFor("adb_wifi_enabled"), false, observer!!)
+        wifiWatch = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(n: Network) { work.postDelayed(on, 3000) }
+        }
         getSystemService(ConnectivityManager::class.java).registerNetworkCallback(
-            NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(),
-            object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(n: Network) { work.postDelayed(on, 3000) }
-            })
+            NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(), wifiWatch!!)
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        running = true
+        Keeper.arm(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -375,6 +388,9 @@ class RelayService : Service() {
     }
 
     override fun onDestroy() {
+        running = false
+        observer?.let { contentResolver.unregisterContentObserver(it) }
+        wifiWatch?.let { try { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) } catch (_: Exception) {} }
         try { server?.close() } catch (_: Exception) {}
         work.post { drop() }
         thread.quitSafely()
@@ -384,6 +400,7 @@ class RelayService : Service() {
     companion object {
         const val TAG = "LeakcamRelay"
         const val PORT = 8765
+        @Volatile var running = false          // this process's service is up (a new process: false)
         const val DEFAULT_ADDR = "A4:06:E9:9D:30:7E"
         val SERVICE: UUID = UUID.fromString("0000ffe0-0000-1000-8000-00805f9b34fb")
         val CHAR: UUID = UUID.fromString("0000ffe1-0000-1000-8000-00805f9b34fb")
@@ -391,10 +408,46 @@ class RelayService : Service() {
     }
 }
 
-/** the service at boot and after an update: the remote port back after a phone restart, no adb needed (relay app README) */
+/** the service at boot and after an update: the remote port back with no adb and no hand on the phone */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
-        if (i.action == Intent.ACTION_LOCKED_BOOT_COMPLETED || i.action == Intent.ACTION_MY_PACKAGE_REPLACED)
-            c.startForegroundService(Intent(c, RelayService::class.java))
+        if (i.action == Intent.ACTION_LOCKED_BOOT_COMPLETED || i.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+            Keeper.arm(c, again = true)     // an update may bring a new job definition: replace the old one
+            Keeper.start(c, i.action!!)
+        }
     }
+}
+
+/** Keeps the service up by itself (user, 2026-11-19: "relay app should be damn up", "it should autostart on wifi
+ *  join"). 2026-11-19 the process was gone after the bench phone slept (no reboot, no exit record: the vendor's own
+ *  killer) and START_STICKY never brought it back: the remote port refused until the user opened the app.
+ *  The restarter the system owns, so it works with the process dead: a persisted one-off job that needs Wi-Fi and
+ *  waits at least a minute; it starts the service if it is not running and arms itself again. So the service is back
+ *  within about a minute of Wi-Fi joining, and a running one costs one check a minute. (A network callback with a
+ *  PendingIntent was tried first, the same evening: Android sent it once at registration and dropped it; Wi-Fi off and
+ *  on brought nothing.) Starting a foreground service from the background is allowed: the app is on the
+ *  battery-optimisation allowlist (dumpsys deviceidle whitelist +com.relay). */
+object Keeper {
+    private const val JOB = 1
+
+    /** the watch job armed: again = after its own run (else only when none is pending) */
+    fun arm(c: Context, again: Boolean = false) {
+        val js = c.getSystemService(JobScheduler::class.java)
+        if (!again && js.getPendingJob(JOB) != null) return
+        js.schedule(JobInfo.Builder(JOB, ComponentName(c, WatchJob::class.java))
+            .setMinimumLatency(60 * 1000L).setPersisted(true)
+            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_UNMETERED).build())
+    }
+
+    fun start(c: Context, why: String) {
+        if (RelayService.running) return
+        Log.i(RelayService.TAG, "keeper: service started ($why)")
+        try { c.startForegroundService(Intent(c, RelayService::class.java)) }
+        catch (e: Exception) { Log.w(RelayService.TAG, "keeper: not started ($why): $e") }
+    }
+}
+
+class WatchJob : JobService() {
+    override fun onStartJob(p: JobParameters?): Boolean { Keeper.start(this, "job"); Keeper.arm(this, again = true); return false }
+    override fun onStopJob(p: JobParameters?): Boolean = false
 }

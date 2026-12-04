@@ -1,4 +1,4 @@
-# test109: secure server (TLS, device identity, pinned certificate, signed change net)
+# test109: secure server (TLS, device identity, pinned certificate)
 
 Status: **BL616 mTLS built 2026-11-10, not run on the board yet** (DESIGN.md 5.3.12 "Built"): one CA for the server and
 every device (tools/pki/leakcam_pki.py), the credentials in the board's flash (provision_tls.py), tls_link.c (TLS 1.3 +
@@ -6,10 +6,11 @@ every device (tools/pki/leakcam_pki.py), the credentials in the board's flash (p
 TLS and the app's are still to do. QUIC was measured against it and dropped (DESIGN.md, 2026-11-10).
 
 Today every request is plain HTTP / RTMP without authentication (SECURITY.txt 4). Needed before real use: TLS for
-the check-in (`POST /v1/poll`), the per-device change net (`GET /v1/devices/{id}/model`), the crash records, the OTA
-images and the clips (RTMPS to MediaMTX); a per-device identity so the server knows who
-posts; the server's certificate pinned on the device; the change net checked against a signed value. This test
-proves each and measures what TLS costs on a battery device.
+the check-in (`POST /v1/poll`), the leak check's picture upload and its answer (`POST /v1/devices/<id>/check`, from the
+K230, DESIGN.md 5.3.30), the crash records, the OTA images and the clips (RTMPS to MediaMTX); a per-device identity
+so the server knows who posts; the server's certificate pinned on the device. This test proves each and measures what
+TLS costs on a battery device. (Since 5.3.30 no change net is downloaded to the board: the signed-net step is gone,
+HISTORY.md.)
 
 ## Setup
 
@@ -37,8 +38,10 @@ at 99.6 % (skill leakcam-product-build 7): step 1 decides whether the BL616's ow
    refuses each, sends nothing of the owner's, backs off.
 4. Device identity: the server refuses an unknown and a revoked device; the device key never shows on a console or in
    a log and cannot be read back over the debug consoles.
-5. Signed change net: a net with the right SHA-256 but a bad signature is refused (the per-device model download,
-   `GET /v1/devices/{id}/model`, test130 steps 9-11).
+5. **The check upload (planned (5.3.30), not run):** the K230's `POST /v1/devices/<id>/check` over mTLS with the
+   device's identity: accepted with it, refused without or with another device's; the next wake in the answer only
+   trusted from the pinned server; the handshake's time and energy added to every leak check (resumption matters: up
+   to 5 uploads per candidate).
 6. Clips: RTMPS publish with credentials accepted; without, refused; the stream still starts within its budget.
 7. Replay: a recorded check-in (`POST /v1/poll`) sent again is rejected (nonce or time window).
 8. No clock: after a battery loss the board has no time until a server answer's `X-Time` (no NTP); that first TLS

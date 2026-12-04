@@ -32,7 +32,7 @@ From the rev 1 bugs
 5. bug-002 (cause confirmed 2026-10-25: the CH340X path, removed by item 3): the rule for what stays - no data line
    may lift VUSB. D5 (USB-C 1, the K230's USB) takes its VCC from VUSB the same way: give it an ESD part without a
    VCC pin, or VCC from a rail that is off when the K230 is (the K230's USB is not used in the product, but the boot
-   ROM's USB mode is). Also check R63 / K230 B7, and U1's input blocking: on rev 1 U1 back-feeds VUSB from the cell
+   ROM's USB mode is: after a flash its off fell in 14 ms and the next power-on gave a dead K230, bugs/bug-008). Also check R63 / K230 B7, and U1's input blocking: on rev 1 U1 back-feeds VUSB from the cell
    (4.15 V into 2.1 kohm with nothing plugged, bugs/bug-002) - harmless for the start-up, but not what the BQ24072's
    reverse blocking promises.
 6. bug-003: INT4 (ball F14) tied directly to the PMU's 1.8 V, or a pull-up of 4.7 k or less (not 100 k: the
@@ -74,3 +74,63 @@ From the rev 1 bugs
    The sensor stays on the board (user, 2026-11-10: no sensor off the board): the firmware reads the room only
    after the board has been cool for 3 h (DESIGN.md 5.3.15), and a warm board only lowers the humidity it reads, so
    the 85 %RH alarm stays valid. The placement above is a nice-to-have (a shorter cool-down), not required.
+13. Cameras plugged straight into the board, no Pi adapter boards (user, 2026-11-19: "plug cameras connector directly
+   to boards", "record pinout of such connectors and what HW should be added to our board roughly", "also part
+   number of connector"). The primary camera is a motorised-focus (VCM) one (DESIGN.md 5.3.31); rev 1 uses Pi v1.3
+   adapter boards with it (EXTERNAL_PARTS.md part 6). A bare module with its own long flex replaces J4/J5 and the
+   15-to-22 cable (item 9 lapses then). No bare OV5647 VCM module with a long flex was found (2026-11-19 search):
+   - Candidate A (the user's find): Antonvision Store, AliExpress 1005012040486118, variant "5MP AF", EUR 19.09
+     (+7.88 shipping +3 customs: EUR 29.97 landed): **OV5648** 5 MP (not our OV5647: a new K230 sensor driver; a
+     Linux driver exists), VCM, 68 degrees (photo label), module 8.5 x 8.5 mm, flex 100 mm (the seller makes other
+     lengths), end 12.5 mm wide with 24 gold fingers at 0.5 mm on a 0.3 mm stiffener (drawing AD-J048FF-V4,
+     Shenzhen Anton, the fixed-focus drawing; on the AF version pin 20 feeds the VCM, its driver chip on the module,
+     on the camera's I2C). Pinout: 1 PWDN, 2 GND, 3 SDA, 4 SCL, 5 GND, 6 MCP, 7 MCN, 8 GND, 9 MDP0, 10 MDN0,
+     11 GND, 12 MDP1, 13 MDN1, 14 GND, 15 XCLK, 16 GND, 17 RST, 18 DOVDD 1.8 V, 19 AVDD 2.8 V, 20 AFVDD, 21 NC,
+     22 FLASH+ (NC), 23 FLASH- (NC), 24 DVDD 1.5 V.
+   - Candidate B (our sensor, short tail): Weinan, AliExpress 1005009136068031, variant "MIPI", EUR 20.04 landed:
+     **OV5647**, VCM with DW9714 (stated), 65 degrees, module 8.5 x 8.5 mm, EFL 3.43 mm F2.8, flex ~19 mm to a
+     30-pin 0.4 mm board-to-board plug Panasonic AXK8L30124BG (the board takes its mating socket from the same
+     Panasonic series: part number to confirm from the series table). Pinout: 1 GND, 2 DP1, 3 DN1, 4-5 NC, 6 DP2,
+     7 DN2, 8 CP, 9 CN, 10 DVDD, 11 PWDN, 12 RST, 13 NC, 14-15 AGND, 16 DGND, 17 STROBE, 18 SIO_D, 19 SIO_C,
+     20-21 NC, 22 DOVDD, 23 XCLK, 24 DGND, 25-27 NC, 28 VCM_VDD, 29 AVDD, 30 AF_GND; AVDD 2.6-3.0 V, DVDD 1.5 V,
+     DOVDD 1.7-3.0 V, I2C 0x6C (8-bit). The socket must sit next to the camera (19 mm).
+   - Not taken: the OV5640 AF modules with a 78 mm flex and a 120 degree lens (AliExpress 1005007037811679) are DVP
+     (parallel), not MIPI; the 120 degree AF lens exists only on the Pi adapter boards (P5V04A, not sold alone).
+   Board hardware per camera (both candidates): the flex's connector instead of J4/J5 (A: a 24-pin 0.5 mm FPC socket
+   for 0.3 mm flex, e.g. BXCONN FC-05A24P11H20, LCSC C23398848, flip-top, **bottom contact**: the contact side must
+   be checked against the flex's gold fingers on the part (bug-005: the wrong side mirrors the pins); no
+   double-sided or top-contact 24-pin socket was in stock); AVDD 2.8 V from a small LDO (~50 mA; one may feed both
+   cameras; it also feeds AFVDD / VCM_VDD, the coil ~100 mA at most while it holds); DOVDD 1.8 V from the existing
+   rail; DVDD 1.5 V: an LDO (the OV5647 has an internal 1.5 V regulator; the module's DVDD pin decides - check the
+   chosen sensor's datasheet before leaving it out); XCLK 24 MHz from a K230 MCLK pin (rev 1 routes none:
+   DESIGN.md "K230 MCLK pins stay free"; which K230D pin, and one per camera or shared, to be chosen from the
+   K230D pin map); PWDN and RST on K230 GPIOs (or one shared) with pulls; the two MIPI lanes and the clock lane at
+   100 ohm differential as today; I2C with the existing pull-ups; 100 nF + 1 uF at the connector per supply.
+   **Decided 2026-11-19 (user): candidate B, the OV5647** ("it is cheaper and one camera can be placed instantly on
+   our board with short cable"; our driver stays): one camera's socket right at the camera (19 mm flex), the second
+   camera through a ready-made extension flex if one exists (search 2026-11-19), else a custom FPC. Candidate A and
+   its 24-pin socket stay above as the record of why not (another sensor, a new driver).
+   **The plan without a ready-made extension (user, 2026-11-19: "make our own board with whatever cheapest flex we
+   can find and plug led lights to it as well", "we can produce multiple boards cheaper now ... and pay for same
+   board"):** one small camera carrier board per camera, the same design for both, panelled with the main board and
+   broken out by hand like the LED strips (perforated "mouse bite" tabs; the same 6-layer stack, so the MIPI pairs
+   keep their ground plane and 100 ohm). Each carrier: the mating 30-pin 0.4 mm board-to-board socket for the
+   module's 19 mm flex, the 2.8 V and 1.5 V LDOs next to the camera, decoupling, a ZIF socket for the link to the
+   main board, and the LEDs themselves (they replace the hand-wired strips and their twisted pairs: one hand step
+   less a unit). The link: one standard 0.5 mm FFC per camera, 30 conductors (the cheapest flex, every length, ZIF
+   sockets on LCSC): MIPI 2 lanes + clock (6) with ground between the pairs (4); I2C, XCLK with a ground beside it,
+   PWDN, RST (6); 3.3 V and ground (4); the LEDs' white +/- and IR +/- (4; 8 with item 11's four chains) at one edge
+   with a ground between them and the camera lines (1): 25 of 30 used. The LED chains carry at most 133 mA at 22 V,
+   far under an FFC conductor's ~0.5 A / 50 V; the boost converters stay on the main board, only the dimming edges
+   travel the flex. The main board keeps two FFC sockets and the XCLK / GPIO lines; J4/J5 go. Check the FFC type
+   (same- or opposite-side contacts) against both sockets' contact sides conductor by conductor (bug-005).
+   **Split by function (user 2026-11-19: "camera interface can be split with multiple flexes", "it will be easier to
+   design main pcb that way"):** flex 1 = the camera data only: the 2 MIPI lanes and the clock lane with ground
+   between the pairs (~10 conductors, a 10-12-pin FFC); flex 2 = everything slow: I2C, XCLK, PWDN, RST, 3.3 V,
+   ground, the LED lines (its routing is uncritical, it leaves the main board wherever is easiest). The three MIPI
+   pairs never split across flexes: they must arrive with nearly equal delay, which one flex gives by construction.
+   **The module's mating socket (search 2026-11-19):** Panasonic **AXK7L30223G** (F4 series, 0.4 mm, 30 pins, 0.9 mm
+   mated height; the mate of the module's AXK8L30124BG header per Panasonic's table; AXK7L30227G mates AXK8L30125BG,
+   not ours). Not at LCSC/JLCPCB (only the 24-pin AXK7L24223G, C3032867) nor Farnell: AliExpress lots (10 pcs EUR
+   19.21 landed, 1005012097556957), supplied to JLCPCB for assembly. No ready-made extension flex for this plug
+   exists, and Weinan sells no longer-flex variant (their drawing says "customised": ask them before the carrier).

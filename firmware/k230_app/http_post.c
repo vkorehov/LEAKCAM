@@ -142,26 +142,16 @@ int http_post(const char *host, const char *port, const char *path, const char *
     return status;
 }
 
-int http_get(const char *host, const char *port, const char *path, char *body, size_t size, int connect_s)
+/* the whole reply (Connection: close: it ends with the connection): its body (cut to size) and status, -2: none */
+static int reply_of(int fd, char *body, size_t size)
 {
-    int fd = connect_until(host, port, connect_s);
-    if (fd < 0)
-        return -1;
-    char head[256];
-    int n = snprintf(head, sizeof(head), "GET %s HTTP/1.1\r\nHost: %s:%s\r\nConnection: close\r\n\r\n", path, host,
-                     port);
-    if (n <= 0 || n >= (int)sizeof(head) || send_all(fd, head, (size_t)n)) {
-        close(fd);
-        return -2;
-    }
-    char r[1024];                                   /* the headers and a small body (a focus command's JSON) */
+    char r[1024];                                   /* the headers and a small body (a JSON answer) */
     size_t got = 0;
-    for (;;) {                                      /* Connection: close: the answer ends with the connection */
+    for (;;) {
         ssize_t k = recv(fd, r + got, sizeof(r) - 1 - got, 0);
         if (k <= 0 || (got += (size_t)k) >= sizeof(r) - 1)
             break;
     }
-    close(fd);
     r[got] = 0;
     if (got < 12 || strncmp(r, "HTTP/1.", 7))
         return -2;
@@ -170,3 +160,36 @@ int http_get(const char *host, const char *port, const char *path, char *body, s
     return atoi(r + 9);
 }
 
+int http_get(const char *host, const char *port, const char *path, char *body, size_t size, int connect_s)
+{
+    int fd = connect_until(host, port, connect_s);
+    if (fd < 0)
+        return -1;
+    char head[256];
+    int n = snprintf(head, sizeof(head), "GET %s HTTP/1.1\r\nHost: %s:%s\r\nConnection: close\r\n\r\n", path, host,
+                     port);
+    int status = -2;
+    if (n > 0 && n < (int)sizeof(head) && send_all(fd, head, (size_t)n) == 0)
+        status = reply_of(fd, body, size);
+    close(fd);
+    return status;
+}
+
+int http_post_answer(const char *host, const char *port, const char *path, const char *type, const char *extra,
+                     const void *body, size_t len, int connect_s, char *answer, size_t size, int wait_s)
+{
+    int fd = connect_until(host, port, connect_s);
+    if (fd < 0)
+        return -1;
+    char head[1600];                                /* the check's X-Cam<N>-Shot lines: up to ~1.2 KB with the light map (384 cut them) */
+    int n = snprintf(head, sizeof(head), "POST %s HTTP/1.1\r\nHost: %s:%s\r\nContent-Type: %s\r\nContent-Length: %zu\r\n"
+                     "%s%sConnection: close\r\n\r\n", path, host, port, type, len, extra, *extra ? "\r\n" : "");
+    int status = -2;
+    if (n > 0 && n < (int)sizeof(head) && send_all(fd, head, (size_t)n) == 0 && send_all(fd, body, len) == 0) {
+        struct timeval tv = { wait_s, 0 };          /* the server judges before it answers: longer than a send */
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+        status = reply_of(fd, answer, size);
+    }
+    close(fd);
+    return status;
+}

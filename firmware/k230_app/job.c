@@ -1,37 +1,43 @@
 /*
- * The leak detection job (DESIGN.md 5.3.8, 5.3.12) on the two real cameras (vicap_cap.c; until 2026-11-12 the cameras
- * were simulated, user 2026-11-07).
- *
- * A check: per camera the native 2592x1936 luma frame (user 2026-11-12: "low resolution will not see any leak"), read in
- * place and compared with that camera's history (imgdiff: 16x16 blocks, gain-normalised, so a change of the light
- * level alone reads as the same scene):
- *   new      no history yet: the frame becomes the history
- *   same     nothing changed
- *   changed  a change imgdiff sees; the history is kept (it changes only once the server has seen the change and said
- *            "no leak", a later step)
- *   light    (the change net's answer for a change of the light only: not built yet)
- * The history is /sdcard/leakcam/cam<N>.hist (cam<N>.amb.hist in the room's light), the raw native luma (5 MB).
+ * The leak check (DESIGN.md 5.3.30, decided 2026-11-17): both cameras taken at the native frame, each encoded to a JPEG
+ * (the video encoder, the moment in EXIF) and both uploaded to the server in one request
+ * (POST /v1/devices/<id>/check: camera 0's JPEG then camera 1's, X-Cam0-Length, X-Slot for an RTC check, X-Taken,
+ * X-Cam<N>-Shot: how each was taken).
+ * Nothing is compared or kept on the board: the server judges both pictures before it answers, and the answer says
+ * when the next pictures are due ("next", s; -1 none) and the check-in interval ("checkin"). The K230 waits for it (at
+ * most ANSWER_WAIT_S after the upload's end) and hands both to the BL616 at once:
+ *   DONE,<cam0>,<cam1>,n=<next s>,c=<checkin s>    each camera sent / failed (no picture) / noserver
+ * A follow-up within KEEP_ON_S is taken here, the K230 kept on (a boot costs more); its DONE follows it. No server:
+ * DONE,noserver,noserver,n=-1,c=-1 (the BL616 keeps its own intervals). Where to upload comes with the BL616's CHECK
+ * (<why>,<device>,<host>,<port>,<slot>): the K230 checks only when asked, never at its start.
  *
  * Capture: both cameras at once (offline VICAP, the native 2592x1944; the streams run while the cameras are open,
  * vicap_cap.c), the room's light when it is enough, else the LEDs; the exposure ours (cap.h: each camera's last good
  * one, corrected when the frame is off), right in 2-3 frames (at most SETTLE; the ISP's AE took 14-40); only the light
- * probe reads the ISP's 320x240 channel. A camera that gives no frame reads "nocam", one whose picture is nearly
- * black "dark" (JOB_DARK_MEAN).
+ * probe reads the ISP's 320x240 channel. A camera that gives no frame reads "failed" (dark, out of focus and the
+ * rest are judged on the server).
  *
- * The test override (user 2026-11-12: "update the stored one through a special command"; the new image still comes
- * from the camera and so differs): /sdcard/leakcam/sim, the last `cam<N>=<token>` per camera counts, so the K230
- * console's `echo` (which appends and cannot create a file) sets it, `rm` ends it (the job creates it empty again).
- * The tokens change only the stored image the real frame is compared with, in memory (the file stays the camera's):
- *   object  a puddle painted into it (brightness inverted there): the real frame reads "changed"
- *   light   it 40 % darker: imgdiff's gain normalisation must still read "same"
- *   store   the real frame replaces the stored image (a new baseline, written to the file)
- *   dark    the camera reads "dark" whatever it sees (tests/test149: DESIGN.md 5.3.18)
+ * The test tokens in /sdcard/leakcam/sim (the K230 console's `echo` appends, `rm` ends it; the last token counts):
  *   curve   (any camera) every grab takes all SETTLE + 1 frames and logs each one's brightness: the exposure curve
  *   mix=white / mix=ir / mix=both / mix=none   (any camera) which LED chains a lit shot uses (tests/test145: what
  *           the IR chain adds through the lenses' IR-cut filters)
  *   lit=led / lit=room   (any camera) the lighting forced: the LEDs, or the room's light alone at up to the longest
  *           exposure (tests/test144: one scene both ways)
- * Without a token every check is a plain real compare.
+ *   kick=<n>  (any camera) at frame n of a stream (a video, a focus / live session) each camera's exposure is set
+ *           to a quarter: as if the light fell to a quarter in mid-stream, in any room; the exposure must follow back
+ *           (tests/test150)
+ *   tmax=<ms>  (any camera) the longest exposure time, 66-1000 (else CAP_T_LONG): the dark profile's time against
+ *           gain on one view (tests/test155)
+ *   target=<n>  (any camera) the metering's brightness target, 60-160 (else CAP_TARGET_DEFAULT): the settings sweep
+ *   ledpct=<n>  (any camera) the white LEDs' power for a lit shot, 0-100 % (else led_percent): fill light in the
+ *           settings sweep (tests/test158, DESIGN.md 5.3.21 "The KPU is the photographer")
+ *   stack=<n>  (any camera) a shot's frame as the mean of n frames of the same exposure, 1-8 (else 1): less grain at
+ *           a lower gain, no long-exposure shake (tests/test159, DESIGN.md 5.3.21 "Several short frames")
+ *   grabfail  (any camera) the next check's grab fails once (the marker DIR/grabfail.done, made then; `rm` it to
+ *           fail again): the program ends as after a real failed grab, the BL616 retries the check on a fresh K230
+ *           (tests/test161)
+ *   nomem  (any camera) the next allocation of 64 KB or more fails once (alloc.c; the marker DIR/nomem.done): the
+ *           program ends on it (fail fast), the check again on a fresh K230 (tests/test161)
  */
 #include "job.h"
 
@@ -49,17 +55,23 @@
 
 #include "audio.h"
 #include "cap.h"
-#include "focus.h"
+#include "stack.h"
 #include "wb.h"
-#include "imgdiff.h"
+#include "http_post.h"
+#include "jpeg_hw.h"
 #include "leakcam.h"
 #include "led.h"
+#include "media.h"
 
 #define CAMS     JOB_CAMS
 #define DIR      "/sdcard/leakcam"
 #define SIM_FILE DIR "/sim"
-#define FRAME    (IMGDIFF_W * IMGDIFF_H)   /* = JOB_W x JOB_H */
 
+#define QUALITY        90               /* the check's JPEGs (the server's nets read them: finer than the photos' 85) */
+#define ANSWER_WAIT_S  45               /* the server's answer after the upload's end at most (DESIGN.md 5.3.30: 20 s;
+                                         * 45 s while the server runs on the bench PC's CPU, user 2026-11-18) */
+#define CONNECT_S      20               /* the bridge's DHCP may still run */
+#define KEEP_ON_S      60               /* a follow-up this soon: taken here, the K230 on (as the BL616's KEEP_ON_S) */
 #define CAP_W    JOB_W                  /* the OV5647 binned mode (vicap_cap.c) */
 #define CAP_H    JOB_H
 #define LIT_FRAMES 2                    /* frames to pass after the LEDs went on before one is kept: a camera on a long
@@ -75,9 +87,27 @@
  * chain's light, its ~1.8 W was waste (user: "do we need IR light at all?"). Back on with IR-passing lenses */
 static unsigned led_percent[2] = { [LED_WHITE] = 100, [LED_IR] = 0 };
 static unsigned led_ms, frames_used[JOB_CAMS];   /* the last grab: LEDs on for, frames per camera */
-static unsigned tries_used[JOB_CAMS], ambient_seen[JOB_CAMS];
+static unsigned tries_used[JOB_CAMS], ambient_seen[JOB_CAMS], stack_used[JOB_CAMS];
 static bool shot_lit[JOB_CAMS];                 /* the last shot: with the LEDs, or in the room's light */
 static float shot_exp[JOB_CAMS];
+static unsigned shot_mean[JOB_CAMS];          /* the kept frame's brightness (the grab's sparse sample, 0-255) */
+static float ambient_exp_seen[JOB_CAMS];       /* ... the probe's exposure (time x gain, s): its mean / this = the room's light */
+static struct {                                 /* the room's light per block at the last probe (LEDs off) */
+    struct flicker flk;
+    int flk_rc;                                 /* 0 measured, -1 too dark, -2 no probe */
+    uint8_t y[FLK_GH][FLK_GW];
+    int8_t u[FLK_GH][FLK_GW], v[FLK_GH][FLK_GW];
+} light_seen[JOB_CAMS];
+/* the light kinds (lightmap.c, DESIGN.md 5.3.21 "Light profiles per block"): each block's at the last shot, the kind
+ * whose preset the ISP got for it, the room's own (the LEDs off) and the last lit shot's (focus sessions) */
+static uint8_t shot_kinds[JOB_CAMS][FLK_GH][FLK_GW];
+static int shot_main = LK_DAYLIGHT, room_main = LK_DAYLIGHT, led_main = LK_DARK;
+#define WB_CAL_ROUNDS 8                 /* a new LED preset: small lit frames measured until grey, at most this many: a
+                                         * colour answering the gains 1:1 (the slow end of 1-1.6x, wb.c) takes 7 from
+                                         * R/G 0.78 (tests/test150 host) */
+static long flk_ms;                             /* the flicker probe's time */
+static unsigned shot_led[2];                    /* the LED power of the last shot (% of full: white, IR; 0s: room light) */
+static unsigned shot_seen[JOB_CAMS][3];       /* a lit shot's colour as wb_measure saw it (R, G, B; 0s: room light) */
 static struct timespec shot_at;                 /* the last shot's moment (CLOCK_REALTIME) */
 /* each camera's last good exposure (time x gain, s; cap.h): the next shot starts from it, so it is usually right at
  * once (2-3 frames with the LEDs on); and the exposure each sensor was left at (the last shot's, LEDs or room light):
@@ -116,9 +146,119 @@ static void exposure_keep(void)
 }
 
 static void sim_curve(void);
+static long since_ms(const struct timespec *t0);
 static int sim_lit;                             /* `lit=led` 1, `lit=room` -1, else 0: the lighting forced */
+static unsigned sim_stack = 1;                  /* `stack=<n>`: frames averaged per shot (stack.h) */
+static bool sim_grabfail;                       /* `grabfail`: the next check's grab fails once */
+static bool sim_nomem;                          /* `nomem`: the next big allocation fails once (alloc.c) */
 static unsigned sim_pct[2];                     /* `mix=white|ir|none`: the chains for this shot (else led_percent) */
+
+/* a stream starts: its frames counted from here, the test's exposure kick armed (`kick=<n>`, sim_curve) */
+static void stream_begin(struct cap_cam *c, int n)
+{
+    for (int i = 0; i < n; i++)
+        c[i].follow_n = c[i].follows = 0;
+}
+
+/* ... and ends: where the exposures went (the next shot starts from them), what the following did */
+static void stream_end(struct cap_cam *c, int n, bool leds);
 static bool sim_mix;
+
+/* every kept frame of a shot: a lit one measured for the LEDs' white balance first (wb.c wb_measure), then the
+ * caller's */
+struct lit_tap {
+    cap_frame_fn fn;
+    void *ctx;
+};
+
+/* the picture's brightness per block of the light map (a sparse sample): the colour shifts' scale */
+static void frame_blocks(const uint8_t *y, unsigned w, unsigned h, unsigned stride, uint8_t out[FLK_GH][FLK_GW])
+{
+    unsigned step = w >= 1280 ? 16 : 4;
+    for (int r = 0; r < FLK_GH; r++)
+        for (int c = 0; c < FLK_GW; c++) {
+            unsigned sum = 0, n = 0;
+            for (unsigned yy = r * h / FLK_GH; yy < (r + 1) * h / FLK_GH; yy += step)
+                for (unsigned x = c * w / FLK_GW; x < (c + 1) * w / FLK_GW; x += step, n++)
+                    sum += y[yy * stride + x];
+            out[r][c] = (uint8_t)(n ? sum / n : 0);
+        }
+}
+
+static void lit_frame(const struct cap_cam *c, const uint8_t *y, const uint8_t *uv, unsigned stride, const void *frame,
+                      void *ctx)
+{
+    const struct lit_tap *t = ctx;
+    memset(shot_seen[c->slot], 0, sizeof(shot_seen[c->slot]));
+    if (shot_lit[c->slot])
+        wb_measure(y, uv, c->fw, c->fh, stride, shot_seen[c->slot]);
+    /* the blocks in another kind of light than the ISP's preset: their colour moved to their own kind's preset on the
+     * UV plane before the JPEG (lightmap.c; mapped uncached: the encoder reads these bytes) */
+    uint16_t g[LK_KINDS][2];
+    bool have[LK_KINDS];
+    uint8_t by[FLK_GH][FLK_GW];
+    float du[FLK_GH][FLK_GW], dv[FLK_GH][FLK_GW];
+    wb_table(g, have);
+    frame_blocks(y, c->fw, c->fh, stride, by);
+    light_shifts(shot_kinds[c->slot], (enum light_kind)shot_main, g, have, by, du, dv);
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    if (light_apply((uint8_t *)uv, c->fw, c->fh, stride, du, dv))
+        logmsg("job: cam%u colour per block (main %s) in %ld ms", c->slot, light_kind_name(shot_main), since_ms(&ts));
+    if (t->fn)
+        t->fn(c, y, uv, stride, frame, t->ctx);
+}
+
+/* a calibration frame: only measured (wb.c pulls the LED preset towards grey) */
+static void wb_frame(const struct cap_cam *c, const uint8_t *y, const uint8_t *uv, unsigned stride, const void *frame,
+                     void *ctx)
+{
+    (void)frame;
+    (void)ctx;
+    wb_measure(y, uv, c->fw, c->fh, stride, shot_seen[c->slot]);
+}
+
+/* each camera's blocks' kinds from the last probe; the kind lighting most of both pictures: the most blocks, ties to
+ * the brighter. In the room's light (leds false) a dark block takes the main kind (no LEDs: no LED preset for it) */
+static uint16_t shot_lamp[JOB_CAMS];            /* each camera's lamps in view at the last probe (the shot line's lamp=) */
+static unsigned probe_gains[2];                 /* the white balance's red, blue gains during the last probe (wb_now) */
+
+static int kinds_main(const struct cap_cam *cams, int n, bool leds, uint8_t kinds[JOB_CAMS][FLK_GH][FLK_GW])
+{
+    unsigned cnt[LK_KINDS] = { 0 }, sum[LK_KINDS] = { 0 };
+    for (int i = 0; i < n; i++) {
+        unsigned s = cams[i].slot;
+        struct light_probe p;
+        memcpy(p.y, light_seen[s].y, sizeof(p.y));
+        memcpy(p.u, light_seen[s].u, sizeof(p.u));
+        memcpy(p.v, light_seen[s].v, sizeof(p.v));
+        p.exp = light_seen[s].flk_rc == -2 ? 0 : ambient_exp_seen[s];  /* no probe: every block dark */
+        p.gain_r = (uint16_t)probe_gains[0];    /* the gains the probe ran under: the last shot's kind's */
+        p.gain_b = (uint16_t)probe_gains[1];
+        p.flk = light_seen[s].flk;
+        p.flk_rc = light_seen[s].flk_rc;
+        light_kinds(&p, leds, kinds[s]);
+        for (int r = 0; r < FLK_GH; r++)
+            for (int c = 0; c < FLK_GW; c++)
+                if ((leds || kinds[s][r][c] != LK_DARK) && !((cams[i].lamp_mask >> (r * FLK_GW + c)) & 1u)) {
+                    /* a lamp in view (vicap_cap.c lamp_mask) is not the room's light colour: not counted */
+                    cnt[kinds[s][r][c]]++;
+                    sum[kinds[s][r][c]] += p.y[r][c];
+                }
+    }
+    int best = -1;
+    for (int k = 0; k < LK_KINDS; k++)
+        if (cnt[k] && (best < 0 || cnt[k] > cnt[best] || (cnt[k] == cnt[best] && sum[k] > sum[best])))
+            best = k;
+    if (best < 0)
+        best = leds ? LK_DARK : LK_DAYLIGHT;
+    for (int i = 0; i < n && !leds; i++)
+        for (int r = 0; r < FLK_GH; r++)
+            for (int c = 0; c < FLK_GW; c++)
+                if (kinds[cams[i].slot][r][c] == LK_DARK)
+                    kinds[cams[i].slot][r][c] = (uint8_t)best;
+    return best;
+}
 
 /* Light first, LEDs only when it is too dark (user 2026-11-12: "currently you are flashing even if light already
  * present"): one frame with the LEDs off says what the room's light gives at the exposure in use; when the target
@@ -128,7 +268,37 @@ static int grab_lit(struct cap_cam *cams, int n, cap_frame_fn fn, void *ctx, uns
 {
     sim_curve();
     struct timespec t0, t1;
-    bool probed = cap_ambient(cams, n, 1000) == 0;
+    wb_now(&probe_gains[0], &probe_gains[1]);  /* the probe frame comes out under these (lightmap.c divides them out) */
+    bool probed = cap_ambient(cams, n, CAP_FRAME_TIMEOUT_MS) == 0;
+    /* the room's flicker with the LEDs still off (DESIGN.md 5.3.21 "Flicker"): 2 frames at 2 ms x 8 */
+    struct timespec tf;
+    clock_gettime(CLOCK_MONOTONIC, &tf);
+    /* skipped when the light probe already says it is too dark: the flicker frames' brightness is the probe's scaled
+     * by the exposures (2026-11-18, the dark room: 332-628 ms for "dark", a long frame still in flight first) */
+    bool lit_room = false;
+    for (int i = 0; i < n; i++)
+        if (cams[i].ambient_exp > 0 &&
+            cams[i].ambient * (CAP_FLK_T * CAP_FLK_G) / cams[i].ambient_exp >= (float)FLK_DARK)
+            lit_room = true;
+    for (int i = 0; i < n; i++) {
+        memset(&cams[i].flk, 0, sizeof(cams[i].flk));
+        cams[i].flk_rc = -1;
+    }
+    if (probed && lit_room && cap_flicker(cams, n, CAP_FRAME_TIMEOUT_MS) != 0)
+        logmsg("job: flicker: no frames");
+    flk_ms = since_ms(&tf);
+    for (int i = 0; i < n; i++) {
+        unsigned s = cams[i].slot;
+        light_seen[s].flk = cams[i].flk;
+        light_seen[s].flk_rc = probed ? cams[i].flk_rc : -2;
+        shot_lamp[s] = probed ? cams[i].lamp_mask : 0;
+        memcpy(light_seen[s].y, cams[i].blk_y, sizeof(light_seen[s].y));
+        memcpy(light_seen[s].u, cams[i].blk_u, sizeof(light_seen[s].u));
+        memcpy(light_seen[s].v, cams[i].blk_v, sizeof(light_seen[s].v));
+        logmsg("job: flicker: cam%u %s %.0f Hz %.1f %% (mean %u%s) in %ld ms", s,
+               light_seen[s].flk_rc ? "dark" : cams[i].flk.hz > 0 ? "flicker" : "steady", cams[i].flk.hz,
+               cams[i].flk.strength, cams[i].flk.mean, lit_room ? "" : ", skipped: the probe was dark", flk_ms);
+    }
     bool leds = sim_lit ? sim_lit > 0 : cap_curve || !probed;   /* no probe frame: the safe way, lit */
     for (int i = 0; i < n && !leds; i++) {
         unsigned m = cams[i].ambient;
@@ -140,22 +310,79 @@ static int grab_lit(struct cap_cam *cams, int n, cap_frame_fn fn, void *ctx, uns
     }
     for (int i = 0; i < n; i++) {
         ambient_seen[cams[i].slot] = cams[i].ambient;
+        ambient_exp_seen[cams[i].slot] = cams[i].ambient_exp;
         if (leds)
             cams[i].exp = exposure[cams[i].slot];
     }
     clock_gettime(CLOCK_MONOTONIC, &t0);
     const unsigned *pct = sim_mix ? sim_pct : led_percent;
+    shot_led[LED_WHITE] = leds ? pct[LED_WHITE] : 0;
+    shot_led[LED_IR] = leds ? pct[LED_IR] : 0;
     if (leds && led_set(true, pct, 0) < 0)
         logmsg("job: LEDs not on: the shot without full illumination");
-    /* the white balance under the LEDs: each camera's kept gains from the first frame (wb.c); a camera without them
-     * yet: frames for the automatic to follow, enough for it to settle and be learnt this once */
-    wb_light(leds);
-    cap_light_frames = !leds ? 0 : wb_known() ? LIT_FRAMES : WB_FIRST_FRAMES;
-    int rc = cap_grab_all(cams, n, 0, SETTLE + cap_light_frames, 1000);
+    /* the white balance: the preset of the kind lighting most of the picture (lightmap.c), on both cameras from the
+     * first frame (wb.c); the other blocks moved to their own kind's in lit_frame */
+    uint8_t room_kinds[JOB_CAMS][FLK_GH][FLK_GW];
+    room_main = kinds_main(cams, n, false, room_kinds);
+    if (leds)
+        shot_main = led_main = kinds_main(cams, n, true, shot_kinds);
+    else
+        shot_main = room_main, memcpy(shot_kinds, room_kinds, sizeof(shot_kinds));
+    /* what the kinds came from, every grab (videos have no shot line: test150 2026-11-19, a video in the 100 % dark
+     * room took "dim" where its check took "dark", and nothing said why) */
+    for (int i = 0; i < n; i++) {
+        unsigned s = cams[i].slot, ymax = 0;
+        char map[FLK_GH * FLK_GW + 1];
+        for (int b = 0; b < FLK_GH * FLK_GW; b++) {
+            unsigned y = light_seen[s].y[b / FLK_GW][b % FLK_GW];
+            ymax = y > ymax ? y : ymax;
+            map[b] = LK_LETTERS[shot_kinds[s][b / FLK_GW][b % FLK_GW] % LK_KINDS];
+        }
+        map[FLK_GH * FLK_GW] = 0;
+        logmsg("job: light cam%u: probe %.1f ms (flicker rc %d), brightest block %u, kinds %s, lamps %03x, main %s", s,
+               ambient_exp_seen[s] * 1000, light_seen[s].flk_rc, ymax, map, cams[i].lamp_mask,
+               light_kind_name(shot_main));
+    }
+    wb_kind(shot_main);
+    int rc = 0, rounds = 0;
+    if (leds && !wb_known()) {                  /* no preset for this kind yet: frames for the automatic to settle and
+                                                 * be learnt this once (small frames: cheap) */
+        cap_light_frames = WB_FIRST_FRAMES;
+        rc = cap_grab_all(cams, n, 1, SETTLE + WB_FIRST_FRAMES, CAP_FRAME_TIMEOUT_MS);
+        if (rc == 0)
+            rc = cap_release_all(cams, n, NULL, NULL);
+        if (rc == 0 && !wb_known())
+            wb_take();                          /* not settled in time: the calibration starts from its last gains */
+    }
+    /* a new LED preset calibrated to grey before the picture (wb.c wb_measure; user 2026-11-19: "produce another white
+     * balance calibration for dark profile"): small lit frames, each LIT_FRAMES after the last one measured, so the
+     * moved gains are in it */
+    wb_moved();
+    while (leds && rc == 0 && wb_calibrating() && rounds < WB_CAL_ROUNDS) {
+        cap_light_frames = LIT_FRAMES;
+        rc = cap_grab_all(cams, n, 1, SETTLE, CAP_FRAME_TIMEOUT_MS);
+        if (rc == 0)
+            rc = cap_release_all(cams, n, wb_frame, NULL);
+        rounds++;
+        if (!wb_moved())
+            break;
+    }
+    if (leds)
+        logmsg("job: white balance %s: %d calibration rounds%s", light_kind_name(shot_main), rounds,
+               wb_calibrating() ? ", not grey yet" : "");
+    cap_light_frames = leds ? LIT_FRAMES : 0;
+    if (rc == 0)
+        rc = cap_grab_all(cams, n, 0, SETTLE + cap_light_frames, CAP_FRAME_TIMEOUT_MS);
+    /* the frames after it, the LEDs still on (a video: its own frames); a failure keeps the shot: the held frame is
+     * the mean of the frames stacked so far (a failed grab closes and reopens the cameras, and that reopen crashed the
+     * kernel, 2026-11-19 test159) */
+    if (rc == 0 && sim_stack > 1 && !more && cap_stack_all(cams, n, sim_stack, CAP_FRAME_TIMEOUT_MS) != 0)
+        logmsg("job: stacking stopped: cam0 %u, cam1 %u of %u frames", cams[0].stacked, n > 1 ? cams[1].stacked : 0,
+               sim_stack);
     cap_light_frames = 0;
     if (leds && !more) {
         led_set(false, pct, 0);                 /* before the frames are worked on (a native JPEG: ~1 s) */
-        wb_light(false);
+        wb_kind(room_main);
     }
     clock_gettime(CLOCK_MONOTONIC, &t1);
     clock_gettime(CLOCK_REALTIME, &shot_at);    /* the moment, for the pictures' X-Taken and EXIF */
@@ -163,8 +390,10 @@ static int grab_lit(struct cap_cam *cams, int n, cap_frame_fn fn, void *ctx, uns
     for (int i = 0; i < n; i++) {
         frames_used[cams[i].slot] = cams[i].frames;
         tries_used[cams[i].slot] = cams[i].tries;
+        stack_used[cams[i].slot] = cams[i].stacked;
         shot_lit[cams[i].slot] = leds;
         shot_exp[cams[i].slot] = cams[i].exp;
+        shot_mean[cams[i].slot] = cams[i].mean;
         if (rc == 0 && leds)
             exposure[cams[i].slot] = cams[i].exp;   /* the LED exposure: the next lit shot starts from it */
         if (rc == 0)
@@ -181,32 +410,33 @@ static int grab_lit(struct cap_cam *cams, int n, cap_frame_fn fn, void *ctx, uns
         exposure_keep();
         wb_keep();
     }
-    if (cap_release_all(cams, n, rc == 0 ? fn : NULL, ctx) != 0)
+    struct lit_tap tap = {fn, ctx};
+    if (cap_release_all(cams, n, rc == 0 ? lit_frame : NULL, &tap) != 0)
         rc = -1;
-    if (more && rc == 0)                        /* a video: the frames after the first, lit the same way */
-        rc = cap_stream(cams, n, more, more_ms, 0, fn, ctx, 1000);
+    if (rc == 0 && leds)
+        wb_keep();                              /* the LEDs' gains the frames moved (wb_measure) */
+    if (more && rc == 0) {                      /* a video: the frames after the first, lit the same way */
+        stream_begin(cams, n);
+        rc = cap_stream(cams, n, more, more_ms, 0, fn, ctx, CAP_FRAME_TIMEOUT_MS);
+        stream_end(cams, n, leds);
+    }
     if (leds && more) {
         led_set(false, pct, 0);
-        wb_light(false);
-        wb_keep();                              /* a video's frames taught the LED white balance */
+        wb_kind(room_main);
     }
+    if (more)
+        wb_keep();                              /* a video's frames taught a missing white balance preset, moved the room's */
     return rc;
 }
 
-enum scene { SCENE_SAME, SCENE_LIGHT, SCENE_OBJECT, SCENE_STORE, SCENE_DARK };
-
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t cv = PTHREAD_COND_INITIALIZER;
-static unsigned pending = 1;            /* the check at the start */
+static unsigned pending;                /* CHECKs asked and not yet taken */
 static char result[48];
 static bool result_ready;
-static uint8_t *hist;                   /* a camera's history, loaded for its compare: 5 MB only during a check
-                                         * (the VPU's pages come from the same allocator: a video needs them) */
-#define JOB_DARK_MEAN 16                /* a kept frame's mean brightness (0-255) below it: "dark", an unreliable
-                                         * capture, not a leak (user 2026-11-13; DESIGN.md 5.3.18); the exposure aims
-                                         * at CAP_TARGET 90, a black frame is below CAP_BLACK 4 */
-static const char *state[CAMS];         /* this check's verdict per camera (check_frame), NULL: no frame */
-static unsigned ignored(void);          /* the mask of the cameras the person ignores (below) */
+static struct ask { char why[12], dev[16], host[40], port[8], slot[8]; } asked;   /* the last CHECK's (mu) */
+static uint8_t *jpg[CAMS];              /* this check's pictures (check_frame), NULL: none */
+static size_t jlen[CAMS];
 
 /* the test token `curve` in the scene file: every grab takes all SETTLE + 1 frames and logs each frame's brightness
  * (the brightness after the LEDs went on, at the stored exposure: for tuning cap.h's CAP_*); off without it */
@@ -215,10 +445,19 @@ static void sim_curve(void)
     char buf[256] = { 0 };
     int fd = open(SIM_FILE, O_RDONLY);
     if (fd >= 0) {
-        (void)!read(fd, buf, sizeof(buf) - 1);
+        off_t end = lseek(fd, 0, SEEK_END);     /* the newest tokens: the console's echo appends */
+        lseek(fd, end > (off_t)sizeof(buf) - 1 ? end - (off_t)sizeof(buf) + 1 : 0, SEEK_SET);
+        ssize_t n = read(fd, buf, sizeof(buf) - 1);
         close(fd);
+        /* the image's file (revision.txt) holds a NUL near its start: strstr() stopped there and a token after it in a
+         * short file was never seen (2026-11-20, tests/test161: grabfail written, read back, never fired) */
+        for (ssize_t i = 0; i < n; i++)
+            if (!buf[i])
+                buf[i] = ' ';
     }
     cap_curve = strstr(buf, "curve") != NULL;
+    sim_grabfail = strstr(buf, "grabfail") != NULL;
+    sim_nomem = strstr(buf, "nomem") != NULL;
     const char *l = NULL;
     for (const char *q = buf; (q = strstr(q, "lit=")) != NULL; q++)
         l = q;                                  /* the last one counts */
@@ -229,59 +468,51 @@ static void sim_curve(void)
     sim_mix = x != NULL;
     sim_pct[LED_WHITE] = x && (!strncmp(x + 4, "white", 5) || !strncmp(x + 4, "both", 4)) ? 100 : 0;
     sim_pct[LED_IR] = x && (!strncmp(x + 4, "ir", 2) || !strncmp(x + 4, "both", 4)) ? 100 : 0;
-}
-
-static enum scene sim_scene(int cam)
-{
-    char buf[256] = { 0 }, key[8];
-    int fd = open(SIM_FILE, O_RDONLY);
-    if (fd < 0) {
-        fd = open(SIM_FILE, O_WRONLY | O_CREAT, 0644);   /* empty: same; echo appends to it */
-        if (fd >= 0)
-            close(fd);
-        return SCENE_SAME;
-    }
-    off_t end = lseek(fd, 0, SEEK_END);
-    if (end > (off_t)sizeof(buf) - 1)
-        lseek(fd, end - (off_t)sizeof(buf) + 1, SEEK_SET);   /* the newest tokens */
-    else
-        lseek(fd, 0, SEEK_SET);
-    (void)!read(fd, buf, sizeof(buf) - 1);
-    close(fd);
-    snprintf(key, sizeof(key), "cam%d=", cam);
+    const char *d = NULL;
+    for (const char *q = buf; (q = strstr(q, "kick=")) != NULL; q++)
+        d = q;
+    cap_kick_frame = d ? (unsigned)strtoul(d + 5, NULL, 10) : 0;
+    const char *e = NULL;
+    for (const char *q = buf; (q = strstr(q, "tmax=")) != NULL; q++)
+        e = q;
+    float t = e ? strtof(e + 5, NULL) / 1000.0f : CAP_T_LONG;
+    cap_t_max = t < CAP_T_FRAME ? CAP_T_FRAME : t > CAP_T_TOP ? CAP_T_TOP : t;
+    const char *g = NULL;
+    for (const char *q = buf; (q = strstr(q, "target=")) != NULL; q++)
+        g = q;
+    unsigned tg = g ? (unsigned)strtoul(g + 7, NULL, 10) : CAP_TARGET_DEFAULT;
+    cap_target = tg < 60 ? 60 : tg > 160 ? 160 : tg;
     const char *p = NULL;
-    for (const char *q = buf; (q = strstr(q, key)) != NULL; q++)
-        p = q;                                            /* the last one */
-    if (!p)
-        return SCENE_SAME;
-    p += strlen(key);
-    return !strncmp(p, "light", 5) ? SCENE_LIGHT : !strncmp(p, "object", 6) ? SCENE_OBJECT :
-           !strncmp(p, "store", 5) ? SCENE_STORE : !strncmp(p, "dark", 4) ? SCENE_DARK : SCENE_SAME;
-}
-
-/* the test override on the stored image (the file header above): the puddle or the darker room, in memory */
-static void sim_apply(enum scene sc, uint8_t *img)
-{
-    for (int y = 0; y < IMGDIFF_H; y++)
-        for (int x = 0; x < IMGDIFF_W; x++) {
-            uint8_t *v = &img[y * IMGDIFF_W + x];
-            if (sc == SCENE_OBJECT) {       /* the puddle where it was on the 320x240 frame: ~320x150 pixels */
-                int dx = x * 320 / IMGDIFF_W - 190, dy = y * 240 / IMGDIFF_H - 180;
-                if (dx * dx * 9 + dy * dy * 49 < 40 * 40 * 9)
-                    *v = *v < 128 ? 230 : 22;   /* a puddle that always differs from the real frame: bright on a
-                                                 * dark floor, dark on a light one (a fixed 22 matched a dark room) */
-            } else if (sc == SCENE_LIGHT) {
-                *v = (uint8_t)(*v * 6 / 10);
-            }
-        }
+    for (const char *q = buf; (q = strstr(q, "ledpct=")) != NULL; q++)
+        p = q;
+    if (p) {                                    /* the white chain at that power, the IR chain as mix= says */
+        unsigned v = (unsigned)strtoul(p + 7, NULL, 10);
+        sim_pct[LED_WHITE] = v > 100 ? 100 : v;
+        if (!sim_mix)
+            sim_pct[LED_IR] = led_percent[LED_IR];
+        sim_mix = true;
+    }
+    const char *k = NULL;
+    for (const char *q = buf; (q = strstr(q, "stack=")) != NULL; q++)
+        k = q;
+    unsigned st = k ? (unsigned)strtoul(k + 6, NULL, 10) : 1;
+    sim_stack = st < 1 ? 1 : st > STACK_MAX ? STACK_MAX : st;
 }
 
 /* The cameras stay open for the program's life: VICAP init/deinit per check left threads and kernel heap behind
  * (2026-11-12: 36 threads and 1.87 of ~7.3 MB kernel heap left after ~20 checks, then the job hung; cam_shot never
- * showed it, its process ends after one picture). A check only starts and stops the stream; a failed grab closes them
- * and the next check opens them again. */
+ * showed it, its process ends after one picture). A check only starts and stops the stream. A failed grab ends the
+ * program (fatal): closing and opening them again lost ~4.3 KB of the kernel heap a time inside RT-Smart's objects
+ * for Canaan's locks (futexes, mutexes: freed only at the program's exit) and broke it up, after 7-12 reopens no
+ * JPEG memory and no threads (tests/test160); the BL616 retries the check on a fresh K230 (user 2026-11-19, decided:
+ * "lets just exit program", DESIGN.md 5.3.30). */
 static struct cap_cam cams[CAMS];
 static int ncams = -1;                  /* open: 0..CAMS (the cameras that answered); -1: to open */
+
+static void mic_first(void)
+{
+    audio_open();
+}
 
 static int open_cams(void)
 {
@@ -296,14 +527,17 @@ static int open_cams(void)
         cams[i].node = (unsigned)i;
         cams[i].exp = exposure[SENSOR(i)];
     }
-    if (cap_open_all(cams, CAMS, CAP_W, CAP_H) == 0) {
-        /* the microphone with the cameras (their VB is up now): the codec's ~2 s power-up runs beside the cameras'
-         * start and the check, so a video's sound starts with its pictures (a "video" request streams 0.4 s after it
-         * comes, test148) */
-        audio_open();
+    /* the microphone right after the VB init, before the camera pipelines (cap.h cap_vb_up: its kernel threads need
+     * two 320 KB blocks of the kernel heap); the codec's ~2 s power-up still runs beside the cameras' start and the
+     * check, so a video's sound starts with its pictures (test148) */
+    cap_vb_up = mic_first;
+    int rc = cap_open_all(cams, CAMS, CAP_W, CAP_H);
+    cap_vb_up = NULL;
+    if (rc == 0)
         return CAMS;
-    }
+    audio_close();                      /* before the VB exit */
     cap_close_all(cams, CAMS);
+    wb_cams_closed();
     /* one camera missing or broken stops the shared open: find the ones that answer, then open those together */
     unsigned ok[CAMS];
     int n = 0;
@@ -314,60 +548,71 @@ static int open_cams(void)
         if (cap_open_all(&one, 1, CAP_W, CAP_H) == 0)
             ok[n++] = (unsigned)i;
         cap_close_all(&one, 1);
+        wb_cams_closed();
     }
     memset(cams, 0, sizeof(cams));
     for (int i = 0; i < n; i++) {
         cams[i].node = ok[i];
         cams[i].exp = exposure[SENSOR(ok[i])];
     }
-    if (n && cap_open_all(cams, n, CAP_W, CAP_H) != 0) {
+    cap_vb_up = mic_first;
+    rc = n ? cap_open_all(cams, n, CAP_W, CAP_H) : 0;
+    cap_vb_up = NULL;
+    if (rc != 0) {
+        audio_close();
         cap_close_all(cams, n);
+        wb_cams_closed();
         return 0;
     }
     logmsg("job: %d of %d cameras answer", n, CAMS);
-    if (n)
-        audio_open();
     return n;
 }
 
 /* the cameras are the leak check's and the pictures' (media.c, its own thread): one user at a time */
 static pthread_mutex_t cam_mu = PTHREAD_MUTEX_INITIALIZER;
 
-/* one lit frame of every open camera, both streaming at once; false: none (the cameras closed, opened again next
- * time). cam_mu held */
+int job_cams(void)
+{
+    pthread_mutex_lock(&cam_mu);
+    if (ncams < 0)
+        ncams = open_cams();
+    int n = ncams;
+    pthread_mutex_unlock(&cam_mu);
+    return n;
+}
+
+/* one lit frame of every open camera, both streaming at once; false: no camera opened (tried again next time); a
+ * failed grab ends the program (the comment at cams[]). cam_mu held */
 static bool grab_open(cap_frame_fn fn, void *ctx, unsigned more, unsigned more_ms)
 {
-    if (ncams < 0)
+    if (ncams <= 0)                     /* 0: none answered last time: tried again (it stuck at 0 for good, 2026-11-19) */
         ncams = open_cams();
     if (ncams <= 0)
         return false;
-    if (grab_lit(cams, ncams, fn, ctx, more, more_ms) != 0) {
-        audio_close();                  /* before the cameras' VB exit */
-        cap_close_all(cams, ncams);
-        ncams = -1;                     /* opened again at the next check */
-        return false;
-    }
+    int rc = grab_lit(cams, ncams, fn, ctx, more, more_ms);
+    if (rc != 0)
+        fatal("job: camera grab failed (%d)", rc);   /* the BL616 asks the check again on a fresh K230 */
     return true;
 }
 
 static void check_frame(const struct cap_cam *c, const uint8_t *y, const uint8_t *uv, unsigned stride,
                         const void *frame, void *ctx);
 
-/* one frame of each open camera, each compared in place with its history (state[] says how; NULL: no frame) */
+/* one frame of each open camera, each to a JPEG (jpg[], NULL: none) */
 static void capture(void)
 {
-    for (int i = 0; i < CAMS; i++)
-        state[i] = NULL;
-    hist = malloc(FRAME);
-    if (!hist) {
-        logmsg("job: no memory for the history (%d B)", FRAME);
-        return;
-    }
     pthread_mutex_lock(&cam_mu);
+    sim_curve();
+    if (sim_nomem && access(DIR "/nomem.done", F_OK) != 0) {    /* the test token: the next big allocation fails */
+        close(open(DIR "/nomem.done", O_WRONLY | O_CREAT, 0644));
+        alloc_fail_next = true;
+    }
+    if (sim_grabfail && ncams > 0 && access(DIR "/grabfail.done", F_OK) != 0) {   /* the test token: once */
+        close(open(DIR "/grabfail.done", O_WRONLY | O_CREAT, 0644));
+        fatal("job: camera grab failed (test token grabfail)");
+    }
     grab_open(check_frame, NULL, 0, 0);
     pthread_mutex_unlock(&cam_mu);
-    free(hist);
-    hist = NULL;
 }
 
 void job_shot_time(struct timespec *t)
@@ -378,6 +623,18 @@ void job_shot_time(struct timespec *t)
 int job_shoot(cap_frame_fn fn, void *ctx, struct timespec *taken)
 {
     return job_video(0, 0, fn, ctx, taken);
+}
+
+static void stream_end(struct cap_cam *c, int n, bool leds)
+{
+    for (int i = 0; i < n; i++) {
+        if (leds)
+            exposure[c[i].slot] = c[i].exp;
+        exposure[SENSOR(c[i].slot)] = c[i].exp;
+        logmsg("job: stream cam%u: %u frames, %u exposure steps, mean %u at the last one measured, exposure %.1f ms",
+               c[i].slot, c[i].follow_n, c[i].follows, c[i].mean, c[i].exp * 1000);
+    }
+    exposure_keep();
 }
 
 int job_video(unsigned more, unsigned more_ms, cap_frame_fn fn, void *ctx, struct timespec *taken)
@@ -397,113 +654,129 @@ int job_video(unsigned more, unsigned more_ms, cap_frame_fn fn, void *ctx, struc
     pthread_mutex_unlock(&cam_mu);
     return mask;
 }
-/* one history per lighting: the LEDs' (cam<N>.hist) and the room's (cam<N>.amb.hist): a room-lit frame against an
- * LED-lit history differs in its shadows, not only its level, and would read "changed" (the change net's `light`
- * verdict, DESIGN.md 5.3.12, would let them share one) */
-static bool hist_path(int cam, char *p, size_t n)
-{
-    return snprintf(p, n, DIR "/cam%d%s.hist", cam, shot_lit[cam] ? "" : ".amb") < (int)n;
-}
-
-static bool load(const char *path, uint8_t *buf)
-{
-    int fd = open(path, O_RDONLY);
-    bool ok = fd >= 0 && read(fd, buf, FRAME) == FRAME;
-    if (fd >= 0)
-        close(fd);
-    return ok;
-}
-
-static bool save(const char *path, const uint8_t *y, unsigned stride)
-{
-    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-    bool ok = fd >= 0;
-    if (ok && stride == IMGDIFF_W)
-        ok = write(fd, y, FRAME) == FRAME;
-    for (int r = 0; ok && stride != IMGDIFF_W && r < IMGDIFF_H; r++)
-        ok = write(fd, y + (size_t)r * stride, IMGDIFF_W) == IMGDIFF_W;
-    if (fd >= 0)
-        close(fd);
-    return ok;
-}
-
-/* the leak check's cap_frame_fn: a camera's native luma, in place, against its history (cam_mu held, after the shot) */
+/* the leak check's cap_frame_fn: a camera's native frame, mapped, to a JPEG (cam_mu held, after the shot) */
 static void check_frame(const struct cap_cam *c, const uint8_t *y, const uint8_t *uv, unsigned stride,
                         const void *frame, void *ctx)
 {
+    (void)y;
     (void)uv;
-    (void)frame;
+    (void)stride;
     (void)ctx;
     int cam = (int)c->slot;
-    char path[48], what[200];
-    if (c->fw != IMGDIFF_W || c->fh != IMGDIFF_H)
-        return;                                 /* not the native frame: "nocam" */
-    if (ignored() >> cam & 1u) {                /* the person's choice: not judged, nothing stored */
-        state[cam] = "ignored";
-        snprintf(what, sizeof(what), "job: cam%d ignored", cam);
-        step(what);
-        return;
+    if (c->fw != JOB_W || c->fh != JOB_H || cam >= CAMS)
+        return;                                 /* not the native frame: "failed" */
+    time_t when = shot_at.tv_sec > 1767225600 ? shot_at.tv_sec : 0;   /* 2026-01-01: no clock, no time in EXIF */
+    jlen[cam] = jpeg_hw(frame, c->width, c->height, QUALITY, when, &jpg[cam]);   /* the video encoder, no CPU */
+    if (!jlen[cam]) {
+        free(jpg[cam]);
+        jpg[cam] = NULL;
     }
-    enum scene sc = sim_scene(cam);
-    if (c->mean < JOB_DARK_MEAN || sc == SCENE_DARK) {   /* SCENE_DARK: the test token `cam<N>=dark` (tests/test149) */
-        /* nothing to see, the exposure at its end (the LEDs on in a dark room): covered, nothing in the LEDs' reach, far
-         * out of focus. Its noise against the history would read "changed" at every check (2026-11-13: mean 7,
-         * 17929 of 19602 blocks, a leak alarm per check): no comparison, the history kept, the focus not judged */
-        state[cam] = "dark";
-        snprintf(what, sizeof(what), "job: cam%d dark: mean %u, below %u%s", cam, c->mean, JOB_DARK_MEAN,
-                 sc == SCENE_DARK ? " (simulated)" : "");
-        step(what);
-        return;
-    }
-    if (shot_lit[cam])                          /* the LEDs' light, the same every time: the focus judged */
-        focus_judge(cam, focus_score(y, stride, c->fw, c->fh));
-    hist_path(cam, path, sizeof(path));
-    struct timespec t0, t1, t2;
-    clock_gettime(CLOCK_MONOTONIC, &t0);
-    bool had = load(path, hist);
-    clock_gettime(CLOCK_MONOTONIC, &t1);
-    if (!had || sc == SCENE_STORE) {
-        state[cam] = "new";
-        if (!save(path, y, stride))
-            logmsg("job: cam%d: history not written: %s", cam, strerror(errno));
-        snprintf(what, sizeof(what), "job: cam%d new: history written%s", cam, sc == SCENE_STORE ? " (store)" : "");
-        step(what);
-        return;
-    }
-    sim_apply(sc, hist);                     /* the test override on the stored image, in memory only */
-    struct imgdiff_cfg cfg;
-    static struct imgdiff_result r;          /* 19.6 KB of block flags: off the thread's stack */
-    imgdiff_default_cfg(&cfg);
-    imgdiff_compare(hist, y, (int)stride, &cfg, &r);
-    clock_gettime(CLOCK_MONOTONIC, &t2);
-    state[cam] = r.changed ? "changed" : "same";
-    int x0 = IMGDIFF_BLOCKS_X, y0 = IMGDIFF_BLOCKS_Y, x1 = -1, y1 = -1;   /* where: the changed blocks' box */
-    for (int by = 0; by < IMGDIFF_BLOCKS_Y; by++)
-        for (int bx = 0; bx < IMGDIFF_BLOCKS_X; bx++)
-            if (r.block_changed[by][bx]) {
-                x0 = bx < x0 ? bx : x0, x1 = bx > x1 ? bx : x1;
-                y0 = by < y0 ? by : y0, y1 = by > y1 ? by : y1;
-            }
-    snprintf(what, sizeof(what), "job: cam%d %s (stored %s): %d of %d blocks at x %d-%d y %d-%d, max %.1f, gain %.2f, "
-             "read %ld ms, compare %ld ms", cam, state[cam],
-             sc == SCENE_OBJECT ? "+object" : sc == SCENE_LIGHT ? "darker" : "as is", r.changed_blocks,
-             r.usable_blocks, x1 < 0 ? 0 : x0 * IMGDIFF_BLOCK, (x1 + 1) * IMGDIFF_BLOCK, y1 < 0 ? 0 : y0 * IMGDIFF_BLOCK,
-             (y1 + 1) * IMGDIFF_BLOCK, (double)r.max_block_mad, (double)r.gain,
-             (t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_nsec - t0.tv_nsec) / 1000000,
-             (t2.tv_sec - t1.tv_sec) * 1000 + (t2.tv_nsec - t1.tv_nsec) / 1000000);
-    step(what);
 }
 
-/* a camera's verdict, "nocam" when it gave no frame */
-static const char *check_cam(int cam)
+static long answer_value(const char *body, const char *key)
 {
-    if (!state[cam]) {
-        char what[48];
-        snprintf(what, sizeof(what), "job: cam%d nocam: no frame", cam);
-        step(what);
-        return "nocam";
+    char k[24];
+    snprintf(k, sizeof(k), "\"%s\":", key);
+    const char *p = strstr(body, k);
+    return p ? strtol(p + strlen(k), NULL, 10) : -1;
+}
+
+static long since_ms(const struct timespec *t0)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (t.tv_sec - t0->tv_sec) * 1000L + (t.tv_nsec - t0->tv_nsec) / 1000000;
+}
+
+/* one check for `a`: the pictures taken, uploaded, the answer waited for; the DONE line into r. -> the answer's next
+ * (s from now; -1 none) */
+static long check(const struct ask *a, char *r, size_t n)
+{
+    char what[224], path[64], extra[1280], answer[512] = "";
+    struct timespec t0, t1;
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    step("job: check");
+    for (int i = 0; i < CAMS; i++)
+        jpg[i] = NULL, jlen[i] = 0;
+    capture();
+    long shot = since_ms(&t0);
+    snprintf(what, sizeof(what), "job: captured, %s, frames %u / %u, %.1f / %.1f ms, LEDs %u ms, JPEG %zu / %zu B, "
+             "%ld ms", shot_lit[0] || shot_lit[1] ? "LEDs" : "room light", frames_used[0], frames_used[1],
+             shot_exp[0] * 1000, shot_exp[1] * 1000, led_ms, jlen[0], jlen[1], shot);
+    step(what);
+    int status = -1;
+    size_t len = jlen[0] + jlen[1];
+    uint8_t *body = len ? malloc(len) : NULL;
+    if (body && media_bridge_up()) {
+        memcpy(body, jpg[0], jlen[0]);
+        memcpy(body + jlen[0], jpg[1], jlen[1]);
+        long long ms = shot_at.tv_sec > 1767225600 ? (long long)shot_at.tv_sec * 1000 + shot_at.tv_nsec / 1000000 : 0;
+        int k = snprintf(extra, sizeof(extra), "X-Cam0-Length: %zu\r\nX-Taken: %lld", jlen[0], ms);
+        if (strcmp(a->slot, "-"))
+            k += snprintf(extra + k, sizeof(extra) - (size_t)k, "\r\nX-Slot: %s", a->slot);
+        /* how each picture was taken, for the server's judging (the lens, the light, the profile: DESIGN.md 5.3.21
+         * "What the board tells the server"; user 2026-11-18: "we need to pass this metainformation to backend") */
+        for (int i = 0; i < CAMS && k < (int)sizeof(extra); i++) {
+            unsigned wr, wbl;
+            wb_gains(shot_main, &wr, &wbl);
+            float t = shot_exp[i] < CAP_T_MAX ? shot_exp[i] : CAP_T_MAX;   /* split as vicap_cap.c set_exposure() does */
+            k += snprintf(extra + k, sizeof(extra) - (size_t)k,
+                          "\r\nX-Cam%d-Shot: profile=%s time=%.1f gain=%.2f led=%u white=%u ir=%u frames=%u mean=%u "
+                          "room=%u roomexp=%.1f light=%.0f wbr=%u wbb=%u seen=%u/%u/%u", i, light_kind_name(shot_main),
+                          t * 1000, t > 0 ? shot_exp[i] / t : 0, shot_lit[i] ? led_ms : 0, shot_led[LED_WHITE],
+                          shot_led[LED_IR], frames_used[i], shot_mean[i], ambient_seen[i], ambient_exp_seen[i] * 1000,
+                          ambient_exp_seen[i] > 0 ? ambient_seen[i] / ambient_exp_seen[i] : 0, wr, wbl, shot_seen[i][0],
+                          shot_seen[i][1], shot_seen[i][2]);
+            /* the room's light per block (DESIGN.md 5.3.21): flicker (whole frame, then each block's %), level, colour */
+            k += snprintf(extra + k, sizeof(extra) - (size_t)k, " flk=%s fhz=%.0f fstr=%.1f blk=",
+                          light_seen[i].flk_rc ? "dark" : light_seen[i].flk.hz > 0 ? "flicker" : "steady",
+                          light_seen[i].flk.hz, light_seen[i].flk.strength);
+            for (int b = 0; b < FLK_GH * FLK_GW && k < (int)sizeof(extra); b++)
+                k += snprintf(extra + k, sizeof(extra) - (size_t)k, "%s%.0f", b ? "," : "",
+                              light_seen[i].flk.block[b / FLK_GW][b % FLK_GW]);
+            k += snprintf(extra + k, sizeof(extra) - (size_t)k, " lvl=");
+            for (int b = 0; b < FLK_GH * FLK_GW && k < (int)sizeof(extra); b++)
+                k += snprintf(extra + k, sizeof(extra) - (size_t)k, "%s%u", b ? "," : "",
+                              light_seen[i].y[b / FLK_GW][b % FLK_GW]);
+            k += snprintf(extra + k, sizeof(extra) - (size_t)k, " kinds=");   /* each block's kind (LK_LETTERS) */
+            for (int b = 0; b < FLK_GH * FLK_GW && k < (int)sizeof(extra); b++)
+                k += snprintf(extra + k, sizeof(extra) - (size_t)k, "%c",
+                              LK_LETTERS[shot_kinds[i][b / FLK_GW][b % FLK_GW] % LK_KINDS]);
+            /* the blocks with a light source in view (bit r * 4 + c): the server leaves them out of its judgement */
+            k += snprintf(extra + k, sizeof(extra) - (size_t)k, " lamp=%03x stack=%u", shot_lamp[i], stack_used[i]);
+            k += snprintf(extra + k, sizeof(extra) - (size_t)k, " uv=");
+            for (int b = 0; b < FLK_GH * FLK_GW && k < (int)sizeof(extra); b++)
+                k += snprintf(extra + k, sizeof(extra) - (size_t)k, "%s%d/%d", b ? "," : "",
+                              light_seen[i].u[b / FLK_GW][b % FLK_GW], light_seen[i].v[b / FLK_GW][b % FLK_GW]);
+        }
+        snprintf(path, sizeof(path), "/v1/devices/%s/check", a->dev);
+        clock_gettime(CLOCK_MONOTONIC, &t1);
+        status = http_post_answer(a->host, a->port, path, "application/octet-stream", extra, body, len, CONNECT_S,
+                                  answer, sizeof(answer), ANSWER_WAIT_S);
     }
-    return state[cam];
+    long up = body ? since_ms(&t1) : 0, next = -1, every = -1;
+    free(body);
+    if (status == 200)
+        next = answer_value(answer, "next"), every = answer_value(answer, "checkin");
+    const char *v[CAMS];
+    for (int i = 0; i < CAMS; i++) {
+        v[i] = !jpg[i] ? "failed" : status == 200 ? "sent" : "noserver";
+        free(jpg[i]);
+        jpg[i] = NULL;
+    }
+    snprintf(r, n, "%s,%s,n=%ld,c=%ld", v[0], v[1], next, every);
+    snprintf(what, sizeof(what), "job: %s (%s, slot %s): status %d, upload + answer %ld ms, total %ld ms: %.120s",
+             r, a->why, a->slot, status, up, since_ms(&t0), answer);
+    step(what);
+    return next;
+}
+
+static void publish(const char *r)
+{
+    pthread_mutex_lock(&mu);
+    snprintf(result, sizeof(result), "%s", r);
+    result_ready = true;
+    pthread_mutex_unlock(&mu);
 }
 
 static void *job_thread(void *arg)
@@ -515,36 +788,20 @@ static void *job_thread(void *arg)
         while (!pending)
             pthread_cond_wait(&cv, &mu);
         pending = 0;                       /* requests during a check: one more check after it */
+        struct ask a = asked;
         pthread_mutex_unlock(&mu);
-        step("job: check");
-        capture();
-        {   /* each camera's mean brightness: a dark room, a covered lens or a capture that gave zeros shows here */
-            char what[224];
-            unsigned mean[CAMS] = { 0 };
-            for (int i = 0; i < ncams; i++)
-                mean[cams[i].slot] = cams[i].mean;
-            snprintf(what, sizeof(what), "job: captured, mean %u / %u (got %d %d), %s, room %u / %u, frames %u / %u, "
-                     "exposures %u / %u, %.1f / %.1f ms, LEDs %u ms", mean[0], mean[1], state[0] != NULL, state[1] != NULL,
-                     shot_lit[0] || shot_lit[1] ? "LEDs" : "room light", ambient_seen[0], ambient_seen[1],
-                     frames_used[0], frames_used[1], tries_used[0], tries_used[1], shot_exp[0] * 1000,
-                     shot_exp[1] * 1000, led_ms);
-            step(what);
-        }
-        /* a camera out of focus (DESIGN.md 5.3.17): its same / changed not trusted; then each camera's sharpness, % of
-         * its reference (-1: none yet) */
-        const char *v[CAMS];
-        for (int i = 0; i < CAMS; i++) {
-            v[i] = check_cam(i);
-            if (focus_bad(i) && strcmp(v[i], "nocam") && strcmp(v[i], "new") && strcmp(v[i], "dark") &&
-                strcmp(v[i], "ignored"))
-                v[i] = "unfocused";
-        }
         char r[48];
-        snprintf(r, sizeof(r), "%s,%s,%d,%d", v[0], v[1], focus_pct(0), focus_pct(1));
-        pthread_mutex_lock(&mu);
-        memcpy(result, r, sizeof(result));
-        result_ready = true;
-        pthread_mutex_unlock(&mu);
+        long next = check(&a, r, sizeof(r));
+        publish(r);
+        /* a follow-up within a minute: the K230 stays on (the BL616 kept it on for this DONE) and takes it, counted
+         * from the answer's arrival; it is judged against the candidate's "before", no slot of its own */
+        while (next > 0 && next <= KEEP_ON_S) {
+            sleep((unsigned)next);
+            snprintf(a.slot, sizeof(a.slot), "-");
+            snprintf(a.why, sizeof(a.why), "follow");
+            next = check(&a, r, sizeof(r));
+            publish(r);
+        }
         step("job: done");
     }
     return NULL;
@@ -557,10 +814,18 @@ void job_start(void)
         logmsg("job: thread not started");
 }
 
-void job_request(const char *reason)
+void job_request(const char *arg)
 {
-    logmsg("job: CHECK %s", reason);
+    struct ask a;
+    memset(&a, 0, sizeof(a));
+    /* <why>,<device>,<host>,<port>,<slot> */
+    if (sscanf(arg, "%11[^,],%15[^,],%39[^,],%7[^,],%7s", a.why, a.dev, a.host, a.port, a.slot) != 5) {
+        logmsg("job: CHECK %s: not <why>,<device>,<host>,<port>,<slot>: no check", arg);
+        return;
+    }
+    logmsg("job: CHECK %s", arg);
     pthread_mutex_lock(&mu);
+    asked = a;
     pending++;
     pthread_cond_signal(&cv);
     pthread_mutex_unlock(&mu);
@@ -577,9 +842,6 @@ bool job_result(char *buf, size_t len)
     return got;
 }
 
-
-#define FOLLOW_EVERY 5                  /* frames between two exposure steps of a session (a step shows CAP_APPLY = 2 on) */
-
 int job_focus(cap_frame_fn fn, void *ctx, bool (*go)(void *ctx), int (*mapped)(void *ctx))
 {
     pthread_mutex_lock(&cam_mu);
@@ -589,45 +851,39 @@ int job_focus(cap_frame_fn fn, void *ctx, bool (*go)(void *ctx), int (*mapped)(v
         pthread_mutex_unlock(&cam_mu);
         return -1;
     }
-    /* the LEDs as for a lit check, the exposures settled on the first frames; then the shown camera's follows the
-     * light (cap_follow below; the score is normalised by the brightness) */
-    wb_light(true);
+    /* the LEDs as for a lit check, the exposures settled on the first frames; then both cameras' follow the light
+     * (cap_stream; the score is normalised by the brightness) */
+    sim_curve();
+    wb_kind(led_main);                      /* the last lit shot's kind (no probe here) */
     if (led_set(true, led_percent, 0) < 0)
         logmsg("focus: LEDs not on");
     for (int i = 0; i < ncams; i++)
         cams[i].exp = exposure[cams[i].slot];
-    int rc = cap_grab_all(cams, ncams, 0, SETTLE, 1000);
+    int rc = cap_grab_all(cams, ncams, 0, SETTLE, CAP_FRAME_TIMEOUT_MS);
     if (rc == 0) {
         for (int i = 0; i < ncams; i++)
             exposure[cams[i].slot] = cams[i].exp;
         rc = cap_release_all(cams, ncams, NULL, NULL);
     }
     unsigned frames = 0;
+    stream_begin(cams, ncams);
     while (rc == 0 && go(ctx)) {
         unsigned map = 0;               /* the shown camera's luma mapped (focus.c scores a few tiles of every frame) */
         int want = mapped(ctx);
         for (int i = 0; i < ncams; i++)
             if ((int)cams[i].slot == want)
                 map |= 1u << i;
-        rc = cap_stream(cams, ncams, 1, 1000, map, fn, ctx, 1000);
+        rc = cap_stream(cams, ncams, 1, 1000, map, fn, ctx, CAP_FRAME_TIMEOUT_MS);
         frames++;
-        /* the shown camera's exposure follows the light all through the session (a lamp switched on, a hand at the
-         * lens): a step every FOLLOW_EVERY frames, when its picture left the brightness band */
-        if (rc == 0 && frames % FOLLOW_EVERY == 0)
-            for (int i = 0; i < ncams; i++)
-                if ((int)cams[i].slot == want && cap_follow(&cams[i]))
-                    exposure[cams[i].slot] = cams[i].exp;
     }
+    stream_end(cams, ncams, true);
     led_set(false, led_percent, 0);
-    wb_light(false);
-    wb_keep();                              /* a session's frames taught the LED white balance */
-    if (rc != 0) {
-        audio_close();
-        cap_close_all(cams, ncams);
-        ncams = -1;
-    }
+    wb_kind(room_main);
+    wb_keep();                              /* a session's frames taught a missing white balance preset */
+    if (rc != 0)
+        fatal("focus: camera failed after %u frame pairs (%d)", frames, rc);   /* the comment at cams[] */
     pthread_mutex_unlock(&cam_mu);
-    logmsg("focus: %u frame pairs, %s", frames, rc ? "camera failed" : "ended");
+    logmsg("focus: %u frame pairs, ended", frames);
     return rc;
 }
 
@@ -660,21 +916,8 @@ bool job_ignore(unsigned mask)
     bool ok = f && fprintf(f, "%u\n", mask) > 0;
     if (f && fclose(f) != 0)
         ok = false;
-    if (ok) {
-        for (int cam = 0; cam < CAMS; cam++)    /* used again: its old history is of another time, "new" first */
-            if ((ignored() >> cam & 1u) && !(mask >> cam & 1u))
-                job_forget(cam);
+    if (ok)
         ignore_mask = (int)mask;
-    }
     logmsg("job: ignored cameras 0x%x%s", mask, ok ? "" : ": NOT written");
     return ok;
-}
-
-void job_forget(int cam)
-{
-    char p[48];
-    snprintf(p, sizeof(p), DIR "/cam%d.hist", cam);
-    unlink(p);
-    snprintf(p, sizeof(p), DIR "/cam%d.amb.hist", cam);
-    unlink(p);
 }

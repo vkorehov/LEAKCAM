@@ -697,4 +697,11 @@ void wifi_link_stop(void)
         vAssertCalled();                /* fails only if the SDIO driver never started: not with bridge_up */
     /* the next K230 session starts unheard, like the first (see set_state()) */
     host_seen = false;
+    /* the station leaves with the K230 (capture.c): the association is gone, so the next start joins again and the
+     * K230 hears DOWN -> JOINING -> UP. Before, the leave's own DISCONNECT was not taken as a loss: the state stayed
+     * UP, nothing set `rejoin`, and a session started with no check-in in between (the retry after a K230 FATAL)
+     * got "link 0 -> 2" with no association: its DHCP went nowhere until the next check-in rejoined, 20-35 s, the
+     * check DONE noserver (2026-11-20, tests/test161) */
+    rejoin = bridge_up;
+    set_state(WCP_STATE_DOWN);
 }

@@ -1,19 +1,18 @@
-10:47:29 test142-server-leak-thresholds: 0 metric rows MISSING: none
-10:47:31 CHECK pass PUT 0: the server back to its defaults 
-10:47:36 CHECK pass defaults: the board on 1100 mV / 85 %RH, the check-in reports them (thmv, thrh) board (1100, 85, True), metrics thmv 1100 thrh 85
-10:47:37 CHECK pass PUT 900 mV / 70 %RH accepted 
-10:47:54 CHECK pass the board on them at its next check-in (in flash: from the server) 18.7 s after the PUT
-10:47:57 CHECK pass one flash write, the probe's comparator re-armed at it flash writes 0 -> 1, reference 900 mV
-10:47:59 CHECK pass the next check-in reports them (thmv, thrh) thmv 900 thrh 70
-10:48:03 CHECK pass the same values at two more check-ins: no flash write flash writes 1 -> 1
-Warning: Permanently added '192.168.1.159' (ED25519) to the list of known hosts.
-Warning: Permanently added '192.168.1.159' (ED25519) to the list of known hosts.
-10:48:12 CHECK pass a reset with the server down: the stored values in use, the probe armed at them board (900, 70, True), reference 900 mV
-10:48:13 CHECK pass 75 %RH: the alarm at 70 %RH ate: now: 46.4 C 75.0 %RH, warm 0 s
+08:50:22 test142-server-leak-thresholds: 0 metric rows MISSING: none
+08:50:24 CHECK pass PUT 0: the server back to its defaults 
+08:50:29 CHECK pass defaults: the board on 1100 mV / 85 %RH, the check-in reports them (thmv, thrh) board (1100, 85, True), metrics thmv 1100 thrh 85
+08:50:30 CHECK pass PUT 900 mV / 70 %RH accepted 
+08:50:34 CHECK pass the board on them at its next check-in (in flash: from the server) 4.9 s after the PUT
+08:50:37 CHECK pass one flash write, the probe's comparator re-armed at it flash writes 0 -> 1, reference 900 mV
+08:50:38 CHECK pass the next check-in reports them (thmv, thrh) thmv 900 thrh 70
+08:50:42 CHECK pass the same values at two more check-ins: no flash write flash writes 1 -> 1
+08:50:54 CHECK pass a reset with the server down: the stored values in use, the probe armed at them board (900, 70, True), reference 900 mV
+08:50:55 CHECK pass 75 %RH: the alarm at 70 %RH s
 climate: humidity 75.0 %RH >= 70: alarm
-leak: check humid: CHECK to the running K230
-10:48:34 CHECK FAIL 75 %RH: the server's leak `humidity high` (judged at the device's threshold) leak {'since': '2026-11-14T10:47:32.1832547+02:00', 'why': 'camera change'}
-10:48:42 CHECK pass the setup firmware: the stored values in use board (900, 70, True)
-10:48:50 CHECK pass back to the full firmware 
-10:48:57 CHECK pass PUT 0: the board back on 1100 mV / 85 %RH, the probe re-armed board (1100, 85, True), reference 1100 mV
-10:48:57 test142-server-leak-thresholds: FAIL; filled 0: -; still MISSING 0: -; run in HISTORY.md - README Status/Result by hand
+leak: check humid,7C3E8262B149,192.168.1.131,8090,-: CHECK to the running K230
+08:51:02 CHECK pass 75 %RH: the server's leak `humidity high` (judged at the device's threshold) 6.8 s
+08:51:14 CHECK pass the setup firmware: the stored values in use board (900, 70, True)
+08:51:28 CHECK pass back to the full firmware 
+08:51:35 CHECK pass PUT 0: the board back on 1100 mV / 85 %RH, the probe re-armed board (1100, 85, True), reference 1100 mV
+clean_media: removed 8 files (1.2 MB), kept 6 ids
+08:51:36 test142-server-leak-thresholds: PASS; filled 0: -; still MISSING 0: -; run in HISTORY.md - README Status/Result by hand

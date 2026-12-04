@@ -30,7 +30,7 @@
 #define MISSED_MAX  3                        /* presence lost after this many failed check-ins in a row */
 
 static uint32_t checkin_s = CHECKIN_S;
-static enum wifi_check_state last = WCHK_IDLE;
+static enum wifi_check_state last = WIFI_CHK_IDLE;
 static uint16_t last_detail;
 static uint32_t last_ms;
 static volatile bool busy;                   /* a check-in running or asked (presence_now): the sleep waits */
@@ -99,7 +99,7 @@ static bool wifi_change(const char *answer)
     int pl = answer_string(w, "psk", psk, sizeof(psk));
     if (sl < 1 || pl < 0 || (pl > 0 && pl < 8)) {
         printf("presence: a Wi-Fi change the board cannot read\r\n");
-        metrics_wifi_change(WCHK_JOIN_FAILED);
+        metrics_wifi_change(WIFI_CHK_JOIN_FAILED);
         return true;
     }
     printf("presence: trying the new Wi-Fi \"%s\" from the server\r\n", ssid);   /* the SSID is not secret */
@@ -107,16 +107,16 @@ static bool wifi_change(const char *answer)
     api_poll_target(&t, path, ssid, (size_t)sl, body, sizeof(body));
     uint16_t detail;
     enum wifi_check_state st = wifi_check_run(ssid, (size_t)sl, psk, (size_t)pl, &t, NULL, no_progress, &detail);
-    if (st == WCHK_INTERNET && (ef_set_env_blob("wifi_ssid", ssid, (size_t)sl) != EF_NO_ERR ||
+    if (st == WIFI_CHK_INTERNET && (ef_set_env_blob("wifi_ssid", ssid, (size_t)sl) != EF_NO_ERR ||
                                 ef_set_env_blob("wifi_psk", psk, (size_t)pl) != EF_NO_ERR))
-        st = WCHK_SAVE_FAILED;
-    if (st == WCHK_INTERNET) {
+        st = WIFI_CHK_SAVE_FAILED;
+    if (st == WIFI_CHK_INTERNET) {
         (void)ef_del_env("wifi_ap");         /* the old network's access point: the next join scans for the new one */
-        st = WCHK_SAVED;                     /* reported as the app's setup reports it: checked and stored */
+        st = WIFI_CHK_SAVED;                     /* reported as the app's setup reports it: checked and stored */
     }
     memset(psk, 0, sizeof(psk));
     printf("presence: the new Wi-Fi: state 0x%02x detail %u, %s\r\n", st, detail,
-           st == WCHK_SAVED ? "stored" : "the old one kept");
+           st == WIFI_CHK_SAVED ? "stored" : "the old one kept");
     metrics_wifi_change(st);
     presence_now();                          /* reported now, on the network it is on */
     return true;
@@ -139,22 +139,22 @@ static void check_in(void)
     last_ms = (uint32_t)bflb_mtimer_get_time_ms();
     /* the server drives both intervals (DESIGN.md 5.3.12): "checkin", "leakcheck"; the clock comes with every answer's
      * X-Time header (wifi_check.c) */
-    long v = last == WCHK_INTERNET ? answer_value(body, "checkin") : -1;
+    long v = last == WIFI_CHK_INTERNET ? answer_value(body, "checkin") : -1;
     if (v >= CHECKIN_MIN_S && v <= CHECKIN_MAX_S) {
         checkin_s = (uint32_t)v;
         metrics_intervals_set(checkin_s, 0);   /* kept across a reset */
     }
-    if ((v = last == WCHK_INTERNET ? answer_value(body, "leakcheck") : -1) > 0)
+    if ((v = last == WIFI_CHK_INTERNET ? answer_value(body, "leakcheck") : -1) > 0)
         leak_check_every((uint32_t)v);
     /* the leak thresholds (thresholds.h): in flash when changed, the probe's comparator re-armed */
-    if (last == WCHK_INTERNET && thresholds_set(answer_value(body, "probe_mv"), answer_value(body, "humid")))
+    if (last == WIFI_CHK_INTERNET && thresholds_set(answer_value(body, "probe_mv"), answer_value(body, "humid")))
         leak_check_probe();
 
-    if (last == WCHK_CAPTIVE && last_detail == 410) {
+    if (last == WIFI_CHK_CAPTIVE && last_detail == 410) {
         switch_to_setup("unused");        /* no user left: back to setup (DESIGN.md 5.3.5, tests/test111) */
         return;
     }
-    if (last != WCHK_INTERNET) {
+    if (last != WIFI_CHK_INTERNET) {
         /* presence does not flap: lost only after MISSED_MAX failed check-ins in a row, a short outage never starts
          * the setup firmware (DESIGN.md 5.3.6) */
         unsigned missed = hbn_sleep_missed() + 1;   /* in HBN RAM: through the sleep between check-ins */
@@ -195,8 +195,11 @@ static void presence_task(void *arg)
         /* a capture's upload has the radio (the K230's bridge): the check-in after its SENT. Both at once lost the
          * check-in's frames: 3-8 s handshakes and 2 of 7 check-ins failed (test143, 2026-11-12); 3 in a row would have
          * sent the board to the setup firmware. No limit of its own: capture.c's guard ends busy at the latest (120 s,
-         * a focus session's secs + 60 s: a 10-min live session is not cut by the 60 s check-ins, DESIGN.md 5.3.17) */
-        while (capture_busy())
+         * a focus session's secs + 60 s: a 10-min live session is not cut by the 60 s check-ins, DESIGN.md 5.3.17).
+         * A leak check's upload and its wait for the server's judgement likewise: a check-in in the middle took the radio
+         * and cut the K230's connection 7-14 s into its wait (2026-11-18, tests/test153: the server saw "context
+         * canceled" at 15 s, the K230 DONE noserver); leak_check.c's JOB_MAX_MS ends busy at the latest */
+        while (capture_busy() || leak_check_busy())
             vTaskDelay(pdMS_TO_TICKS(100));
         climate_read("check-in");          /* first, before the radio warms anything (DESIGN.md 5.3.15) */
         check_in();                        /* on USB and on battery; it needs a stored network */
@@ -215,6 +218,25 @@ void presence_start(void)
 {
     if (xTaskCreate(presence_task, "pres", 3072, NULL, 2, &task) != pdPASS)   /* the answer and a new network's check */
         vAssertCalled();
+}
+
+/* the check-in interval from a leak check's answer, through the K230's DONE (c=, DESIGN.md 5.3.30): taken at once, and
+ * a shorter one moves the next check-in sooner (a leak just opened: every 15 s from now, not after the old interval) */
+void presence_checkin(uint32_t s)
+{
+    if (s < CHECKIN_MIN_S || s > CHECKIN_MAX_S)
+        return;
+    if (s != checkin_s) {
+        checkin_s = s;
+        metrics_intervals_set(checkin_s, 0);   /* kept across a reset */
+        printf("presence: check-in every %lu s (leak check answer)\r\n", (unsigned long)s);
+    }
+    uint32_t due = rtc_clock_s() + s;
+    if ((int32_t)(hbn_sleep_checkin_due() - due) > 0) {
+        hbn_sleep_checkin_set(due);
+        if (task)
+            xTaskNotifyGive(task);             /* the task waits on the old due: looked at again */
+    }
 }
 
 void presence_now(void)

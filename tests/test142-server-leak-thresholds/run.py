@@ -9,14 +9,13 @@ them. On USB power at the bench, no hand.
 import json
 import os
 import re
-import subprocess
 import sys
 import time
 import urllib.request
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "test-runner"))
 from harness import Run, bl   # noqa: E402
 from board import bl_back, log   # noqa: E402
-from phone import SERVER, ack_alerts, board_id, clear_leak, firmware, intervals, server_up, to_firmware   # noqa: E402
+from phone import SERVER, ack_alerts, board_id, clear_leak, firmware, intervals, server_start, server_stop, server_up, to_firmware   # noqa: E402
 
 PROBE, HUMID = 900, 70           # the run's values: neither the default (1100 mV, 85 %RH)
 checks = []
@@ -135,8 +134,7 @@ w2 = writes()
 check("the same values at two more check-ins: no flash write", w2 == w1, f"flash writes {w1} -> {w2}")
 
 # 4. kept in flash through a reset with the server down (no answer to take them from)
-pi = ["ssh", "-o", "BatchMode=yes", "pi@192.168.1.159"]
-subprocess.run(pi + ["sudo systemctl stop leakcam-server"], timeout=30)
+server_stop()
 try:
     bl("reboot", 1)
     bl_back(30)
@@ -145,7 +143,7 @@ try:
     while kept is None and time.time() - t < 30:
         kept = board()
 finally:
-    subprocess.run(pi + ["sudo systemctl start leakcam-server"], timeout=30)
+    server_start()
     server_up()
 ref = armed()
 check("a reset with the server down: the stored values in use, the probe armed at them",

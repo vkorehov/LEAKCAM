@@ -1,13 +1,13 @@
 #!/bin/bash
 # Build for the Pi (vhome, aarch64) and (re)start it there as the systemd unit leakcam-server.
 #   server/deploy.sh [check-in seconds]     the interval goes into ~/leakcam-server/env (tests use a short one), with the
-#                                       BLE pairing PIN key from ../.secrets/pairing_secret (the firmware's; mode 600),
+#                                       BLE pairing PIN key from ../.secrets/leakcam_pairing_secret (the firmware's; mode 600),
 #                                       and the boards' mTLS certificates from ../.secrets/pki (mtls.go)
 set -euo pipefail
 HOST=pi@192.168.1.159
 cd "$(dirname "$0")"
-KEY=$(tr -d ' \n' < ../.secrets/pairing_secret)
-[ ${#KEY} -eq 64 ] || { echo "no 64-hex-digit key in .secrets/pairing_secret"; exit 1; }
+KEY=$(tr -d ' \n' < ../.secrets/leakcam_pairing_secret)
+[ ${#KEY} -eq 64 ] || { echo "no 64-hex-digit key in .secrets/leakcam_pairing_secret"; exit 1; }
 go vet .
 GOOS=linux GOARCH=arm64 go build -ldflags "-s -w" -o /tmp/leakcam-server.$$ .
 ssh "$HOST" 'mkdir -p ~/leakcam-server'

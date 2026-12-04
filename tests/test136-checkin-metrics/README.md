@@ -50,8 +50,9 @@ BL616 console on PR1, a stored network. A room thermometer/hygrometer next to th
 12. **A failed session:** the K230 program killed (no heartbeat): `klast` 0, `kfail` 1.
 13. **Survival:** `boots`, the counters and the K230 fields the same across a BL616 reset and the switch between the
     firmwares (HBN RAM); all reset after a battery change.
-13b. **The leak check (DESIGN.md 5.3.12):** the K230's job checks at its start; the check-ins after it carry
-    `job=<cam0>,<cam1>` and `jago` (s since its DONE in this boot, -1 after a reset).
+13b. **The leak check (DESIGN.md 5.3.12, 5.3.30; planned (5.3.30), not run):** the K230's job checks at its start;
+    the check-ins after it carry `job=<cam0>,<cam1>`, each the upload's result `sent`, `failed` or `noserver` (no
+    verdicts, no focus percentages), and `jago` (s since its DONE in this boot, -1 after a reset).
 14. **The server:** an unknown key is dropped; an old GET check-in is refused (405); every check-in is one line in
     LEAKCAM_METRICS.
 15. **Cost:** the sensor read adds <= 80 ms before the radio starts (console timestamps), the form <= 512 B.

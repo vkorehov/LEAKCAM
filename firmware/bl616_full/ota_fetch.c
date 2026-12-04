@@ -46,7 +46,7 @@ static void no_progress(enum wifi_check_state st, uint16_t detail)
 }
 
 /* the download into the copy area: each sector erased as the copy reaches it, never past the offered length */
-static bool sink(const uint8_t *data, size_t n, void *arg)
+static bool flash_chunk(const uint8_t *data, size_t n, void *arg)
 {
     struct dl *d = arg;
     if (n > d->size - d->off) {
@@ -89,13 +89,13 @@ bool ota_fetch(const char *body, const char *ssid, size_t ssid_len, const char *
         return false;
     }
     struct dl d = { xz, (uint32_t)xz_size, 0, 0 };
-    struct wifi_check_target t = { API_HOST, API_PORT, OTA_PATH, 200, NULL, 0, false, NULL, NULL, sink, &d };
+    struct wifi_check_target t = { API_HOST, API_PORT, OTA_PATH, 200, NULL, 0, false, NULL, NULL, flash_chunk, &d };
     uint16_t detail = 0;
     printf("ota: full firmware %s offered: its copy (%ld B) to 0x%lx\r\n", ver, xz_size, (unsigned long)xz);
     uint64_t t0 = bflb_mtimer_get_time_ms();
     enum wifi_check_state st = wifi_check_run(ssid, ssid_len, psk, psk_len, &t, NULL, no_progress, &detail);
     uint32_t ms = (uint32_t)(bflb_mtimer_get_time_ms() - t0);
-    if (st != WCHK_INTERNET || d.off != d.size) {
+    if (st != WIFI_CHK_INTERNET || d.off != d.size) {
         printf("ota: download failed (state 0x%02x detail %u) after %lu of %lu B, %lu ms: the running firmware stays\r\n",
                st, detail, (unsigned long)d.off, (unsigned long)d.size, (unsigned long)ms);
         return false;

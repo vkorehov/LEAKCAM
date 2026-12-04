@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the release build: TLS only (https://<name>.duckdns.org:8443, Let's Encrypt, server/public.go); the debug build's
+     src/main copy allows plain HTTP to the bench's LAN server -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>

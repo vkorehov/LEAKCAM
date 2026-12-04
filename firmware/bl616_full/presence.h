@@ -14,11 +14,14 @@
 #define LEAKCAM_PRESENCE_H
 
 #include <stdbool.h>
+#include <stdint.h>
 
 void presence_start(void);                   /* after radio_init(): easyflash and RF are up */
 /* check in now, not at the end of the interval: the battery read at the unplug reaches the server and the app at once
  * (usb_full.c, DESIGN.md 5.3.11) */
 void presence_now(void);
+/* the check-in interval from a leak check's answer (the K230's DONE c=, DESIGN.md 5.3.30); a shorter one at once */
+void presence_checkin(uint32_t s);
 /* a check-in running or asked: the HBN sleep waits (hbn_sleep.c) */
 bool presence_busy(void);
 

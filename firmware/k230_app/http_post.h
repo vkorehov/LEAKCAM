@@ -25,4 +25,10 @@ int http_end(int fd);
  * connection, -2: no reply in IO_TIMEOUT_S (10 s: the server's focus command long poll answers within 5 s) */
 int http_get(const char *host, const char *port, const char *path, char *body, size_t size, int connect_s);
 
+/* POST as http_post(), then the reply's body (small: up to ~900 B, cut to size) into answer, waiting up to wait_s
+ * for it after the upload's end (the leak check: the server judges the pictures first, DESIGN.md 5.3.30); the status,
+ * -1: no connection, -2: the send failed or no reply in wait_s */
+int http_post_answer(const char *host, const char *port, const char *path, const char *type, const char *extra,
+                     const void *body, size_t len, int connect_s, char *answer, size_t size, int wait_s);
+
 #endif

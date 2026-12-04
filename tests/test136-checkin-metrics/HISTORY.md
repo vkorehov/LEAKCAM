@@ -2,6 +2,15 @@
 
 Earlier runs, superseded findings and obstacles, newest first. Current state: README.md.
 
+## Superseded (2026-11-17, DESIGN.md 5.3.30): board-side design superseded
+
+DESIGN.md 5.3.30 (2026-11-17): the check-in's `job` field is each camera's upload result (`sent`, `failed`,
+`noserver`); the verdicts `same/light/changed/new/dark/ignored/unfocused` and the focus percentages leave the board.
+The step-13b passes below checked the board-side verdicts. The step as it stood:
+
+    13b. **The leak check (DESIGN.md 5.3.12):** the K230's job checks at its start; the check-ins after it carry
+        `job=<cam0>,<cam1>` and `jago` (s since its DONE in this boot, -1 after a reset).
+
 ## Runs
 
 ### Automated run 2026-11-12 (run.py, 148 s): pass

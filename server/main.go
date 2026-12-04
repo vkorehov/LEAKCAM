@@ -4,10 +4,13 @@
 // /v1/devices/{id}/crashes). Presence is in memory (after a restart the devices check in again); crash records are kept
 // on disk (LEAKCAM_CRASHES, one JSON line each): the board clears its own copy once the server answered, so a restart
 // must not lose one. The server is the one source of truth for who uses which board (DESIGN.md 5.3.5): a phone is
-// registered as a board's user when it is issued the board's pairing PIN (GET /v1/devices/{id}/pin?phone=), removed by
-// DELETE /v1/devices/{id}/phones/{phone}; clients list a phone's boards with GET /v1/phones/{phone}/devices and keep no
-// list of their own. A board whose last phone left gets 410 Gone at its check-in: it goes back to the setup firmware.
-// The users are kept on disk (LEAKCAM_PHONES, one JSON object). Firmware upgrades (DESIGN.md 5.3.7, tests/test130): a
+// registered as a board's user when it is issued the board's pairing PIN (GET /v1/devices/{id}/pin?phone=); every
+// allowed phone lists every board with GET /v1/devices (user 2026-12-04: one server and domain per home, a family
+// member who never set a board up sees it too and gets its alerts) and keeps no list of its own; DELETE
+// /v1/devices/{id} takes it off for everyone. A deleted board gets 410 Gone at its check-in: it goes back to the setup
+// firmware.
+// The users are kept on disk (LEAKCAM_PHONES, one JSON object). Times are UTC; no time zone is kept (user 2026-11-20:
+// "no need to store timezone"). Firmware upgrades (DESIGN.md 5.3.7, tests/test130): a
 // board reports its running image and version at each check-in (full= or setup=); when LEAKCAM_IMAGES holds a
 // bl616_full.bin of another version (with its bl616_full.xz, the SDK build's), a full firmware's check-in answer names
 // it with the SHA-256 and size of both; the board fetches the .xz from GET /v1/images/bl616_full into the free end of
@@ -746,50 +749,39 @@ func register(id, phone string) error {
 	return nil
 }
 
-// unregister: DELETE /v1/devices/{id}/phones/{phone}, the phone no longer a user (the app's delete); the board's next
-// check-in gets 410 when no phone is left
-func unregister(w http.ResponseWriter, r *http.Request) {
-	id, phone := r.PathValue("id"), r.PathValue("phone")
-	if !idRe.MatchString(id) || !phoneRe.MatchString(phone) {
-		http.Error(w, "id: 12 upper-case hex digits, phone: 16 hex digits", http.StatusBadRequest)
+// deleteDevice: DELETE /v1/devices/{id}, the app's delete: off every phone's list (its users emptied); the board's
+// next check-in gets 410 and it goes back to setup mode. 404 when it is not on the list
+func deleteDevice(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !idRe.MatchString(id) {
+		http.Error(w, "id: 12 upper-case hex digits", http.StatusBadRequest)
 		return
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	old, kept := phones[id], []string{}
-	for _, p := range old {
-		if p != phone {
-			kept = append(kept, p)
-		}
-	}
-	if len(kept) == len(old) {
-		http.Error(w, "not a user of this device", http.StatusNotFound)
+	old := phones[id]
+	if len(old) == 0 {
+		http.Error(w, "not on this server", http.StatusNotFound)
 		return
 	}
-	phones[id] = kept
+	phones[id] = []string{}
 	if err := savePhones(); err != nil {
 		phones[id] = old
 		log.Printf("users not stored: %v", err)
 		http.Error(w, "not stored", http.StatusInternalServerError)
 		return
 	}
-	reply(w, map[string]int{"phones": len(kept)})
+	reply(w, map[string]int{"phones": 0})
 }
 
-// phoneDevices: GET /v1/phones/{phone}/devices, the boards of a phone with their state: the client's list
-func phoneDevices(w http.ResponseWriter, r *http.Request) {
-	phone := r.PathValue("phone")
-	if !phoneRe.MatchString(phone) {
-		http.Error(w, "phone: 16 hex digits", http.StatusBadRequest)
-		return
-	}
+// allDevices: GET /v1/devices, every board with a user, with its state: the app's list on every phone (user
+// 2026-12-04; who may ask at all is the allowlist, auth.go)
+func allDevices(w http.ResponseWriter, r *http.Request) {
 	mu.Lock()
 	list := []Device{}
 	for id, ps := range phones {
-		for _, p := range ps {
-			if p == phone {
-				list = append(list, deviceInfo(id))
-			}
+		if len(ps) > 0 {
+			list = append(list, deviceInfo(id))
 		}
 	}
 	mu.Unlock()
@@ -855,6 +847,8 @@ func main() {
 	if d := os.Getenv("LEAKCAM_MEDIA"); d != "" {
 		mediaDir = d
 	}
+	judgeURL = os.Getenv("LEAKCAM_JUDGE")
+	changeURL = os.Getenv("LEAKCAM_CHANGE")
 	if f := os.Getenv("LEAKCAM_TOKENS"); f != "" {
 		tokenFile = f
 	}
@@ -890,31 +884,6 @@ func main() {
 	} else {
 		log.Printf("no LEAKCAM_PIN_KEY (64 hex digits): /v1/devices/{id}/pin answers 503")
 	}
-	http.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) { reply(w, "ok") })
-	http.HandleFunc("GET /v1/devices/{id}", device)
-	http.HandleFunc("PUT /v1/devices/{id}/intervals", setIntervals)
-	http.HandleFunc("PUT /v1/devices/{id}/thresholds", setThresholds)
-	http.HandleFunc("PUT /v1/devices/{id}/cameras/{cam}", setIgnore)
-	http.HandleFunc("GET /v1/devices/{id}/pin", pin)
-	http.HandleFunc("GET /v1/devices/{id}/crashes", deviceCrashes)
-	http.HandleFunc("DELETE /v1/devices/{id}/phones/{phone}", unregister)
-	http.HandleFunc("GET /v1/phones/{phone}/devices", phoneDevices)
-	http.HandleFunc("PUT /v1/phones/{phone}/token", putToken)
-	http.HandleFunc("POST /v1/devices/{id}/clear", clearLeak)
-	http.HandleFunc("PUT /v1/devices/{id}/wifi", putWifi)
-	http.HandleFunc("POST /v1/devices/{id}/capture", capture)
-	http.HandleFunc("POST /v1/devices/{id}/focus", askFocus) // the focus session (focus.go, DESIGN.md 5.3.17)
-	http.HandleFunc("POST /v1/focus/{id}/stream", focusStream)
-	http.HandleFunc("GET /v1/focus/{id}/live", focusLive)
-	http.HandleFunc("POST /v1/focus/{id}/cmd", focusCmd)
-	http.HandleFunc("GET /v1/focus/{id}/cmd", focusPoll)
-	http.HandleFunc("GET /v1/media/{id}", media)
-	http.HandleFunc("POST /v1/media/{id}", putMedia)
-	http.HandleFunc("GET /v1/live/{id}/{file}", liveVideo)
-	http.HandleFunc("GET /v1/images/k230_rtt", k230Image)
-	http.HandleFunc("GET /v1/devices/{id}/model", model)
-	// the boards' requests (the check-in, a crash record, the OTA image) only over mTLS (mtls.go); this plain port
-	// serves the app and the K230 until their TLS (SECURITY.txt 4)
 	devAddr, tlsDir := DevAddr, TLSDir
 	if a := os.Getenv("LEAKCAM_DEV_ADDR"); a != "" {
 		devAddr = a
@@ -922,7 +891,63 @@ func main() {
 	if d := os.Getenv("LEAKCAM_TLS"); d != "" {
 		tlsDir = d
 	}
+	if v := os.Getenv("LEAKCAM_APP"); v != "" {
+		appDir = v
+	}
+	if v := os.Getenv("LEAKCAM_ALLOWED"); v != "" {
+		allowedFile = v
+	}
+	if domain, ok := startPublic(); ok { // public.go: DuckDNS + Let's Encrypt, boards (BL616 and K230) and app on one TLS port
+		dev := devRoutes()
+		k230Routes(dev, ownDevice) // the K230 shows the board's device certificate (mtls.go)
+		log.Printf("listening on %s only: boards (mTLS) and the app as https://%s%s", devAddr, domain, devAddr)
+		log.Fatal(serveOne(devAddr, domain, mustDevTLS(tlsDir), withTime(phoneKeyed(appRoutes())), withTime(dev)))
+	}
+	// the BL616's requests (the check-in, a crash record, the OTA image) only over mTLS (mtls.go); the plain port
+	// serves the app and the K230 (the LAN, the bench: SECURITY.txt 4)
 	go serveDevices(devAddr, tlsDir)
-	log.Printf("listening on %s", addr)
-	log.Fatal(http.ListenAndServe(addr, withTime(http.DefaultServeMux)))
+	m := appRoutes()
+	k230Routes(m, func(h http.HandlerFunc) http.HandlerFunc { return h })
+	log.Printf("listening on %s (plain HTTP: no LEAKCAM_DOMAIN)", addr)
+	log.Fatal(http.ListenAndServe(addr, withTime(m)))
+}
+
+// appRoutes: what the phone app asks for (and the tests' answers); on the public name only for allowed phones
+func appRoutes() *http.ServeMux {
+	m := http.NewServeMux()
+	m.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) { reply(w, "ok") })
+	m.HandleFunc("GET /v1/devices", allDevices)
+	m.HandleFunc("GET /v1/devices/{id}", device)
+	m.HandleFunc("DELETE /v1/devices/{id}", deleteDevice)
+	m.HandleFunc("PUT /v1/devices/{id}/intervals", setIntervals)
+	m.HandleFunc("PUT /v1/devices/{id}/thresholds", setThresholds)
+	m.HandleFunc("PUT /v1/devices/{id}/cameras/{cam}", setIgnore)
+	m.HandleFunc("GET /v1/devices/{id}/pin", pin)
+	m.HandleFunc("GET /v1/devices/{id}/crashes", deviceCrashes)
+	m.HandleFunc("PUT /v1/phones/{phone}/token", putToken)
+	m.HandleFunc("POST /v1/devices/{id}/clear", clearLeak)
+	m.HandleFunc("PUT /v1/devices/{id}/wifi", putWifi)
+	m.HandleFunc("POST /v1/devices/{id}/capture", capture)
+	m.HandleFunc("PUT /v1/devices/{id}/check-answer", setCheckAnswer) // a test's fixed answer (check.go)
+	m.HandleFunc("DELETE /v1/devices/{id}/check-answer", setCheckAnswer)
+	m.HandleFunc("POST /v1/devices/{id}/focus", askFocus) // the focus session (focus.go, DESIGN.md 5.3.17)
+	m.HandleFunc("GET /v1/focus/{id}/live", focusLive)
+	m.HandleFunc("POST /v1/focus/{id}/cmd", focusCmd)
+	m.HandleFunc("GET /v1/media/{id}", media)
+	m.HandleFunc("GET /v1/live/{id}/{file}", liveVideo)
+	m.HandleFunc("GET /app", appPage) // the app shared from here (app.go)
+	m.HandleFunc("GET /app/leakcam.apk", appAPK)
+	m.HandleFunc("GET /v1/app", appVersion)
+	return m
+}
+
+// k230Routes: what the K230 sends and fetches, each through wrap (on the public name: the board's device certificate,
+// mtls.go ownDevice; on the plain port: as it is)
+func k230Routes(m *http.ServeMux, wrap func(http.HandlerFunc) http.HandlerFunc) {
+	m.HandleFunc("POST /v1/devices/{id}/check", wrap(check)) // the leak check's pictures, judged here (check.go, DESIGN.md 5.3.30)
+	m.HandleFunc("POST /v1/focus/{id}/stream", wrap(focusStream))
+	m.HandleFunc("GET /v1/focus/{id}/cmd", wrap(focusPoll))
+	m.HandleFunc("POST /v1/media/{id}", wrap(putMedia))
+	m.HandleFunc("GET /v1/devices/{id}/model", wrap(model))
+	m.HandleFunc("GET /v1/images/k230_rtt", k230Image) // the same image for every board
 }

@@ -31,7 +31,6 @@
  * start takes ~1 s: the session task must keep watching the heartbeat). The check-in's own Wi-Fi check takes the
  * radio meanwhile and hands it back (wifi_link.h): the K230 retries what failed in that window.
  */
-#define MEDIA_PORT    "8090"      /* server/main.go Addr: the media routes (the boards' mTLS port 8443 has none) */
 #define CLAIM_MS      20000       /* a check-in's Wi-Fi check holds the radio a few s at most */
 #define SENT_MAX_MS   120000      /* on battery: no SENT by then = the capture failed, the K230 off (videos 2 x 15 s
                                    * + the uploads) */
@@ -117,7 +116,7 @@ void capture_answer(const char *body)
     long gap = field(c, "gap_ms"), secs = field(c, "secs");
     char arg[LINK_MAX_LINE - 16];
     snprintf(arg, sizeof(arg), "%s,%.*s,%ld,%ld,%ld,%ld,%s,%s", kind, (int)(dash - id), id, cams,
-             photos > 0 ? photos : 0, gap > 0 ? gap : 0, secs > 0 ? secs : 0, API_HOST, MEDIA_PORT);
+             photos > 0 ? photos : 0, gap > 0 ? gap : 0, secs > 0 ? secs : 0, API_HOST, API_MEDIA_PORT);
     snprintf(last, sizeof(last), "%s %.*s", kind, (int)(dash - id), id);
     asked++;
     busy = true;

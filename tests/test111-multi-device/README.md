@@ -43,7 +43,7 @@ app's INTERNET permission, the server's per-device intervals (`PUT /v1/devices/<
    list, the board still listed.
 
 7. **Delete, the only user (user, 2026-11-04; DESIGN.md 5.3.5):** before it the server lists this phone as the board's
-   user (registered when it issued the PIN, by Android ID; GET /v1/devices/<id> "phones"), after it none (the delete
+   user (registered when it issued the PIN, by Android ID; GET /v1/devices/<id> "phones"); after it none (the delete
    goes to the server first, the app's list only after it confirmed); the board deleted in the app stays out of the list,
    also after the app is reopened (no "rediscover"); with no phone left the server answers its check-in `410 Gone`
    and the board is back in the setup firmware within one check-in interval; set up again from the app afterwards.

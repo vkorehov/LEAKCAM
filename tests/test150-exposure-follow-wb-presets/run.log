@@ -1,0 +1,59 @@
+08:10:00 test150-exposure-follow-wb-presets: 0 metric rows MISSING: none
+08:10:00 CHECK pass host: wb.c builds with the ISP stand-ins, no warning 
+08:10:00 CHECK pass host: no file no preset known: 
+08:10:00 CHECK pass host: no preset, room light each camera gets the automatic's own gains: r 1500 1700
+08:10:00 CHECK pass host: gains that keep moving (4 %) no preset learnt: 
+08:10:00 CHECK pass host: steady for 4 rounds on both cameras the room's preset learnt: 
+08:10:00 CHECK pass host: the room's preset both cameras the same, the mean of the two (red 1600, blue 1800), the first camera's matrix: cam0 r 1600 b 1800, cam1 r 1600 b 1799, cam1 matrix 10
+08:10:00 CHECK pass host: LEDs on, no LED preset yet not known (the caller gives the automatic frames): 
+08:10:00 CHECK pass host: LEDs on, no preset the automatic's own gains: r 1200 1300
+08:10:00 CHECK pass host: LEDs steady the LEDs' preset learnt (red 1250, blue 2050), both cameras the same: cam0 r 1250 b 2050, cam1 r 1250 b 2050
+08:10:00 CHECK pass host: LEDs 3000 rounds of other gains from the automatic: the preset unchanged, its own matrix: cam0 r 1250 b 2050 matrix 70
+08:10:00 CHECK pass host: LEDs off the room's preset on both cameras at once: r 1600 1600 matrix 10
+08:10:00 CHECK pass host: room light changed after 5 rounds (a shot) the preset moved less than 1 %: red 1600 -> 1604 of 1920
+08:10:00 CHECK pass host: ... after 255 rounds (~1 min of live video, both cameras) 55-70 % of the way: red 1800 (62 %)
+08:10:00 CHECK pass host: ... after 1755 rounds there (within 1 %), both cameras the same: red 1918 of 1920
+08:10:00 CHECK pass host: LEDs on again still the LEDs' preset: r 1250 b 2050
+08:10:00 CHECK pass host: a learnt LED preset is not grey yet calibrating: 
+08:10:00 CHECK pass host: a cyan lit frame the gains moved (red up, blue down), on both cameras at once, wb_moved set: r 1250 -> 1349, b 2050 -> 1922, seen 94/121/150
+08:10:00 CHECK pass host: calibrated to grey within 8 frames (the job's WB_CAL_ROUNDS) at a 1:1 colour answer 8 frames, r 1572 b 1671
+08:10:00 CHECK pass host: grey the gains stay, wb_moved not set: r 1572
+08:10:00 CHECK pass host: the frame's colour as seen (R, G, B within 2 of 120) 120/120/120
+08:10:00 CHECK pass host: daylight a coloured frame moves nothing, not measured: r 1918
+08:10:00 CHECK pass host: warm lamp, no preset yet not known: 
+08:10:00 CHECK pass host: warm lamp steady its own preset learnt (red 1000, blue 2600): r 1000 b 2600
+08:10:00 CHECK pass host: back to daylight its preset at once: r 1918 (was 1918)
+08:10:00 CHECK pass host: the table dark, daylight, warm known; dim, cold not: warm r 1000 dark r 1572
+08:10:00 CHECK pass host: wb_gains(warm) the warm preset's: r 1000 b 2600
+08:10:00 CHECK pass host: the file one line per kind (5): 5 lines
+08:10:00 CHECK pass host: new start the room's preset known before any frame: 
+08:10:00 CHECK pass host: new start, room light the first round of both cameras gets the kept preset, not the automatic's: cam0 r 1918 b 1501, cam1 r 1918 b 1501
+08:10:00 CHECK pass host: new start, LEDs on the LEDs' preset on both cameras at once (before the automatic's next round): cam0 r 1572 b 1671 matrix 70, cam1 r 1572 b 1671 matrix 70 (kept r 1572 b 1671)
+08:10:00 CHECK pass host: new start the LEDs' preset known: 
+08:10:00 CHECK pass host: new start the dark preset read as calibrated (grey flag 1): no calibration: 
+08:10:00 CHECK pass host: new start the dim kind has no preset (only dark was lit): 
+08:10:00 CHECK pass host: new start the warm lamp's preset known: 
+08:10:00 CHECK pass host: new start, LEDs off the room's preset back at once: r 1918 1918
+08:10:36 CHECK pass 1: the K230 restarted without presets 
+08:10:36 CHECK pass 1: the first lit shot without a preset: the automatic runs (learning)  preset none: learning (gains r 0 b 0); the AWB's last r/b cam0 1409/1502 (4 rounds) cam1 1409/1502 (4 rounds)
+08:10:36 CHECK FAIL 1: ... and its settled result is kept, calibrated to grey: an LED kind's preset leakcam: wb: kept daylight r 1041 b 2380
+08:11:08 CHECK FAIL 1: a video under the LEDs: the kept preset from its start  preset none: learning (gains r 0 b 0); the AWB's last r/b cam0 1409/1502 (4 rounds) cam1 1409/1502 (4 rounds)
+08:11:08 CHECK pass 1: a steady stream: the exposure does not hunt (at most 3 steps per camera in 15 s), brightness in the band {0: (224, 0, 96, 106.5), 1: (224, 0, 100, 111.3)}
+08:11:41 CHECK pass 1: a video in the room's light: steady too, in the band or at the longest exposure (the room too dark) {0: (224, 0, 108, 193.0), 1: (224, 0, 109, 201.8)}
+08:11:43 CHECK pass 1: the file holds a line per kind (5), an LED kind's and a room kind's preset set (gains, matrix, offsets) dim: r 1149 g 1040 b 2047; daylight: r 1041 g 1061 b 2380; warm: r 1040 g 1068 b 2418
+08:12:16 CHECK pass 2: a new start reads the kept presets (every kind set in the file) leakcam: wb: dim preset read r 1149 b 2047 | leakcam: wb: daylight preset read r 1041 b 2380 | leakcam: wb: warm preset read r 1040 b 2418
+08:12:16 CHECK pass 2: the first lit shot: its LED kind's kept preset set as the LEDs go on ylight -> dim: preset kept (gains r 1149 b 2047); the AWB's last r/b cam0 1409/1502 (0 rounds) cam1 1409/1502 (0 rounds)
+08:12:47 CHECK pass 3: lit=led: two photos in a row, each camera's red/green and blue/green the same within 0.03 shot 1: bottom 1.02/0.96 top 1.01/1.04; shot 2: bottom 1.02/0.97 top 1.01/1.04
+08:13:22 CHECK pass 3: lit=room: two photos in a row, each camera's red/green and blue/green the same within 0.03 shot 1: bottom 0.98/1.01 top 1.02/1.07; shot 2: bottom 0.98/1.01 top 1.02/1.07
+08:13:55 CHECK pass 4: the kicked video taken and sent 7C3E8262B149-1795068812
+08:13:55 CHECK pass 4: video: both cameras' exposure set to a quarter at the kick {0: (148.49, 37.12), 1: (144.09, 36.02)}
+08:13:55 CHECK pass 4: video: both cameras' exposure followed (steps after the kick) dev 0: frame 25 mean 48 -> 103.9 ms, frame 30 mean 94 -> 122.7 ms; dev 1: frame 25 mean 46 -> 100.9 ms, frame 30 mean 91 -> 125.0 ms
+08:13:55 CHECK pass 4: video: both cameras' brightness back in the band 94-116 at the stream's end {0: (224, 2, 104, 122.7), 1: (224, 2, 103, 125.0)}
+08:13:55 CHECK pass 4: video: the exposures back near the ones before the kick (0.65-1.5: the band's width) before -> kicked [(144.09, 36.02), (148.49, 37.12)] ms, at the end [122.7, 125.0] ms
+08:15:38 CHECK FAIL 5: the live session ran and ended on Stop no end line
+08:15:38 CHECK FAIL 5: live session: both cameras' exposure set to a quarter at the kick {}
+08:15:38 CHECK FAIL 5: live session: both cameras' exposure followed (steps after the kick) 
+08:15:38 CHECK FAIL 5: live session: both cameras' brightness back in the band 94-116 at the stream's end {}
+08:15:38 CHECK FAIL 5: live session: the exposures back near the ones before the kick (0.65-1.5: the band's width) before -> kicked [] ms, at the end [] ms
+clean_media: removed 10 files (1.2 MB), kept 6 ids
+08:15:42 test150-exposure-follow-wb-presets: FAIL; filled 0: -; still MISSING 0: -; run in HISTORY.md - README Status/Result by hand

@@ -20,6 +20,8 @@ void k230_session_start(const char *reason, void (*on_cmd)(const struct link_msg
 /* end it (from any task): the rails off, `why` logged */
 void k230_session_stop(const char *why);
 bool k230_session_active(void);
+/* the last session's program named its failure ("FATAL: ", kept in the crash record); false again at the next start */
+bool k230_session_fatal(void);
 /* a leak check by the running K230 (CHECK,<why>, k230_link.h; full firmware): sent once the K230 has its WAKE */
 void k230_session_check(const char *why);
 /* pictures / videos for the server (SHOOT,<arg>, k230_link.h; full firmware, capture.c): sent once the K230 has its

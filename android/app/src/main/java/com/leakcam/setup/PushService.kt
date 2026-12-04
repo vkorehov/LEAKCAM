@@ -77,7 +77,7 @@ class PushService : FirebaseMessagingService() {
             val phone = phoneId(context)
             Thread {
                 try {
-                    val c = URL("${BuildConfig.SERVER}/v1/phones/$phone/token").openConnection() as HttpURLConnection
+                    val c = Api.open("/v1/phones/$phone/token")
                     c.requestMethod = "PUT"
                     c.doOutput = true
                     c.connectTimeout = 5000

@@ -7,7 +7,7 @@ the setup firmware's unpack + write + check of slot 0 in 11.3 s, the new version
 (the read-back sum is the corrupted file's), a download cut by the server stopped (486692 of 600592 B: the old
 firmware runs on, the next check-in downloads again and upgrades). Four bugs fixed on the way (HISTORY.md). Open:
 step 5 (a reset in the 11 s unpack: an EN tap by hand; `reboot` on the console is not run while the unpack holds the
-chip), the K230 steps 7, 9-12 (the K230 OTA writer is not built).
+chip), the K230 steps 7, 12 (the K230 OTA writer is not built); steps 9-11 (the model) retired by DESIGN.md 5.3.30.
 
 Both upgradeable over the air; the BL616 setup firmware is not, it changes only by wire (`make flash`). Started by the server, automatically: the check-in answer
 names the newest version and a board on an older one installs it with no prompt (user, 2026-11-05); every image
@@ -49,13 +49,8 @@ the board without its full firmware (no leak detection).
    corrupted on purpose (one byte flipped in its file before ota_file is refused; one flipped in NAND after the
    record) -> the SPL's SHA-256 fails and slot A boots.
 8. Both versions reported to the server after the upgrade.
-9. **The model, per device:** a model for this device ID on the server (and a different default): the check-in
-   answer names this device's model (version, SHA-256, size); `GET /v1/devices/{id}/model` gives that file, another
-   device ID gets the default; the board writes `<name>.new`, checks it, renames it in, keeps `.old`.
-10. **The model and the image apart:** a model update leaves both slots and `ota_meta` untouched; an image update
-    leaves the model file untouched.
-11. **A bad model:** one that fails to load or its known-output check: the board falls back to `.old` and reports it;
-    the server's next offer is not retried in a loop (one try per offered version).
+9.-11. **Retired by DESIGN.md 5.3.30 (2026-11-17):** the model download and its checks (per device, apart from the
+   image, a bad model) have no purpose: the change nets run on the server, no model goes to the board (HISTORY.md).
 12. **The program in the slot (ROMFS):** after an image update the program that runs is the new slot's (the K230
     log's `version <ver>` line, and `kver=<ver>` in the next check-in, DESIGN.md 5.3.10), with no file on
     `/sdcard/app`.

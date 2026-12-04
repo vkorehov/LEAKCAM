@@ -13,22 +13,22 @@
 #include <stdint.h>
 
 enum wifi_check_state {
-    WCHK_IDLE = 0x00,
-    WCHK_JOINING = 0x01,          /* looking for the network and joining it */
-    WCHK_ADDRESS = 0x02,          /* joined: the password is right; asking DHCP for an address */
-    WCHK_INTERNET = 0x03,         /* have an address: resolving and fetching the probe URL */
-    WCHK_SAVED = 0x04,            /* the credentials are stored (after a passed check, or unchecked) */
+    WIFI_CHK_IDLE = 0x00,
+    WIFI_CHK_JOINING = 0x01,          /* looking for the network and joining it */
+    WIFI_CHK_ADDRESS = 0x02,          /* joined: the password is right; asking DHCP for an address */
+    WIFI_CHK_INTERNET = 0x03,         /* have an address: resolving and fetching the probe URL */
+    WIFI_CHK_SAVED = 0x04,            /* the credentials are stored (after a passed check, or unchecked) */
     /* failures: nothing is stored */
-    WCHK_NOT_FOUND = 0x10,        /* no such SSID on 2.4 GHz */
-    WCHK_WRONG_PASSWORD = 0x11,   /* detail: 802.11 reason code */
-    WCHK_JOIN_FAILED = 0x12,      /* detail: 802.11 status code, else reason code */
-    WCHK_NO_ADDRESS = 0x13,       /* no DHCP lease */
-    WCHK_NO_DNS = 0x14,           /* the probe host did not resolve */
-    WCHK_NO_INTERNET = 0x15,      /* resolved, but no TCP connection to it */
-    WCHK_CAPTIVE = 0x16,          /* an answer other than 204 (login page, proxy): detail = HTTP status */
-    WCHK_BUSY = 0x17,             /* the check could not start: the station stayed busy */
-    WCHK_SAVE_FAILED = 0x18,      /* flash write failed */
-    WCHK_NO_API = 0x19,           /* the internet answered, the LEAKCAM API did not: detail = its HTTP status, 0 none
+    WIFI_CHK_NOT_FOUND = 0x10,        /* no such SSID on 2.4 GHz */
+    WIFI_CHK_WRONG_PASSWORD = 0x11,   /* detail: 802.11 reason code */
+    WIFI_CHK_JOIN_FAILED = 0x12,      /* detail: 802.11 status code, else reason code */
+    WIFI_CHK_NO_ADDRESS = 0x13,       /* no DHCP lease */
+    WIFI_CHK_NO_DNS = 0x14,           /* the probe host did not resolve */
+    WIFI_CHK_NO_INTERNET = 0x15,      /* resolved, but no TCP connection to it */
+    WIFI_CHK_CAPTIVE = 0x16,          /* an answer other than 204 (login page, proxy): detail = HTTP status */
+    WIFI_CHK_BUSY = 0x17,             /* the check could not start: the station stayed busy */
+    WIFI_CHK_SAVE_FAILED = 0x18,      /* flash write failed */
+    WIFI_CHK_NO_API = 0x19,           /* the internet answered, the LEAKCAM API did not: detail = its HTTP status, 0 none
                                    * (api.h; the check's end goal, DESIGN.md 5.3.1) */
 };
 
@@ -39,23 +39,23 @@ enum wifi_check_state {
  * tests/test106 2026-10-30); its own firmware status (fw_status, macsw.h WLAN_FW_*) says it:
  * 33 no EAPOL 3/4 (the router checked the key and dropped it), 8 PSK timeout, 27 deauth during
  * the handshake, 29/30 WPA3 SAE confirm/commit failed. */
-static inline enum wifi_check_state wchk_join_failure(uint16_t fw_status, uint16_t status_code, uint16_t reason_code,
+static inline enum wifi_check_state wifi_chk_join_failure(uint16_t fw_status, uint16_t status_code, uint16_t reason_code,
                                                       uint16_t *detail)
 {
     if (fw_status == 8 || fw_status == 27 || fw_status == 29 || fw_status == 30 || fw_status == 33) {
         *detail = fw_status;
-        return WCHK_WRONG_PASSWORD;
+        return WIFI_CHK_WRONG_PASSWORD;
     }
     if (status_code == 15 || reason_code == 14 || reason_code == 15 || reason_code == 16 || reason_code == 23) {
         *detail = status_code == 15 ? status_code : reason_code;
-        return WCHK_WRONG_PASSWORD;
+        return WIFI_CHK_WRONG_PASSWORD;
     }
     *detail = status_code ? status_code : reason_code;
-    return WCHK_JOIN_FAILED;
+    return WIFI_CHK_JOIN_FAILED;
 }
 
 /* the status code of "HTTP/1.x NNN ...", or -1 */
-static inline int wchk_http_status(const char *buf, size_t n)
+static inline int wifi_chk_http_status(const char *buf, size_t n)
 {
     if (n < 12 || buf[0] != 'H' || buf[1] != 'T' || buf[2] != 'T' || buf[3] != 'P' || buf[4] != '/' ||
         buf[5] != '1' || buf[6] != '.' || buf[8] != ' ')

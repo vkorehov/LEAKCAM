@@ -15,4 +15,17 @@ set LEAKCAM_PHONES=%D%\phones.json
 set LEAKCAM_THRESHOLDS=%D%\thresholds.json
 set LEAKCAM_METRICS=%D%\metrics.jsonl
 set LEAKCAM_CRASHES=%D%\crashes.jsonl
+rem the public name (server/README.md "Public name"): LEAKCAM_DOMAIN and LEAKCAM_DUCKDNS_TOKEN come from env (absent: the
+rem LAN ports 8090 + 8443 as before); its certificate, the shared app and the allowed phones' codes (kept here only)
+set LEAKCAM_ACME_DIR=%D%\acme
+set LEAKCAM_APP=%D%\app
+set LEAKCAM_ALLOWED=%D%\allowed_phones.txt
+rem the leak judge (judge\judge.py, the water model; DESIGN.md 5.3.22) beside the server, on 127.0.0.1:8091: the server
+rem asks it about every camera change. Its Python: judge\venv (numpy, opencv-python-headless, onnxruntime)
+set LEAKCAM_JUDGE=http://127.0.0.1:8091
+start "" /b "%D%\judge\venv\Scripts\python.exe" "%D%\judge\judge.py" >> "%D%\judge.log" 2>&1
+rem the change service (change\change.py, DINOv2-small in ONNX; DESIGN.md 5.3.30) on 127.0.0.1:8092: every leak check's
+rem pictures against the slot's "before". Its Python: change\venv (numpy, opencv-python-headless, onnxruntime)
+set LEAKCAM_CHANGE=http://127.0.0.1:8092
+start "" /b "%D%\change\venv\Scripts\python.exe" "%D%\change\change.py" >> "%D%\change.log" 2>&1
 "%D%\leakcam-server.exe" >> "%D%\server.log" 2>&1

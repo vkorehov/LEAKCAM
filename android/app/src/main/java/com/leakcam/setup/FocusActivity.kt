@@ -246,7 +246,7 @@ class FocusActivity : Activity() {
 
     private fun once() {
             try {
-                val c = URL("${BuildConfig.SERVER}/v1/devices/$board/focus").openConnection() as HttpURLConnection
+                val c = Api.open("/v1/devices/$board/focus")
                 c.requestMethod = "POST"
                 c.doOutput = true
                 c.connectTimeout = 5000
@@ -269,7 +269,7 @@ class FocusActivity : Activity() {
 
     /** the board's records (blocking, its own thread): text lines to the guide, access units to the decoder */
     private fun read() {
-        val c = URL("${BuildConfig.SERVER}/v1/focus/$board/live").openConnection() as HttpURLConnection
+        val c = Api.open("/v1/focus/$board/live")
         c.connectTimeout = 5000
         c.readTimeout = 0                                  // waits for the board's check-in, then for its frames
         live = c
@@ -298,7 +298,7 @@ class FocusActivity : Activity() {
     /** a command for the board (the server keeps it for the board's next poll) */
     private fun command(json: String) = Thread {
         try {
-            val c = URL("${BuildConfig.SERVER}/v1/focus/$board/cmd").openConnection() as HttpURLConnection
+            val c = Api.open("/v1/focus/$board/cmd")
             c.requestMethod = "POST"
             c.doOutput = true
             c.connectTimeout = 5000

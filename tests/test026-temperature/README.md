@@ -21,7 +21,8 @@ K230 temperature sensor (TS driver, chip_temp).
 ## Steps
 
 1. Read the TS device at idle right after boot, then every 10 s for 10 min.
-2. Same under load: KPU change net in a loop, then the encoder (test027), both cameras when they arrive.
+2. Same under load: the encoder (test027), both cameras streaming, a picture upload over Wi-Fi. (The KPU change-net
+   load is dropped: no net runs on the board since DESIGN.md 5.3.30; its reading stays in Status / HISTORY.md.)
 3. Same with the board in the closed enclosure.
 
 ## Pass
@@ -38,7 +39,7 @@ the K230's limit (datasheet); note the margin for the enclosure.
 - `chip_temp` steps are 0.3-0.9 C (12-bit TS); single readings scatter +-0.6 C at idle (2026-10-21).
 - Load costs: idle 205 mA (0.85 W), memtest 244 mA avg, 260 peak (1.01 W) on USB-C 1 (2026-10-21).
 - Readings plausible, monotonic warm-up: pass for idle and CPU/DDR load (2026-10-21, 2026-10-25).
-- Open: KPU change net, encoder (test027) and camera load; the closed enclosure.
+- Open: encoder (test027) and camera load; the closed enclosure.
 - Open: the K230's die limit is not in the repo yet (datasheet to check); the enclosure margin follows from it.
 - Open: room temperature not measured (the board sat at 39 C on 2026-10-21).
 

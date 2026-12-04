@@ -1,0 +1,14 @@
+07:36:04 test154-dark-room-led-picture: 0 metric rows MISSING: none
+07:36:19 shot 1 ('LEDs', '340.5', '161.0', '1124') wb unchanged [{'rg': 0.987, 'bg': 0.987, 'mean': 101.711, 'noise': 0.021, 'contrast': 54.667, 'sharp': 0.971}, {'rg': 0.978, 'bg': 0.992, 'mean': 102.004, 'noise': 0.031, 'contrast': 53.333, 'sharp': 0.726}]
+07:36:27 shot 2 ('LEDs', '340.5', '161.0', '1197') wb unchanged [{'rg': 0.986, 'bg': 0.987, 'mean': 101.735, 'noise': 0.02, 'contrast': 53.667, 'sharp': 0.967}, {'rg': 0.978, 'bg': 0.992, 'mean': 102.201, 'noise': 0.032, 'contrast': 53.333, 'sharp': 0.723}]
+07:36:34 shot 3 ('LEDs', '340.5', '161.0', '1117') wb unchanged [{'rg': 0.987, 'bg': 0.986, 'mean': 101.748, 'noise': 0.02, 'contrast': 53.667, 'sharp': 0.966}, {'rg': 0.978, 'bg': 0.991, 'mean': 102.209, 'noise': 0.031, 'contrast': 53.333, 'sharp': 0.724}]
+07:36:41 shot 4 ('LEDs', '340.5', '161.0', '1171') wb unchanged [{'rg': 0.988, 'bg': 0.987, 'mean': 101.836, 'noise': 0.02, 'contrast': 52.667, 'sharp': 0.958}, {'rg': 0.978, 'bg': 0.991, 'mean': 102.081, 'noise': 0.031, 'contrast': 53.0, 'sharp': 0.725}]
+07:36:49 shot 5 ('LEDs', '340.5', '161.0', '1090') wb unchanged [{'rg': 0.988, 'bg': 0.986, 'mean': 101.773, 'noise': 0.021, 'contrast': 52.667, 'sharp': 0.96}, {'rg': 0.979, 'bg': 0.991, 'mean': 102.169, 'noise': 0.031, 'contrast': 53.333, 'sharp': 0.713}]
+07:36:56 shot 6 ('LEDs', '340.5', '161.0', '1148') wb unchanged [{'rg': 0.987, 'bg': 0.986, 'mean': 102.046, 'noise': 0.021, 'contrast': 51.0, 'sharp': 0.95}, {'rg': 0.979, 'bg': 0.991, 'mean': 102.169, 'noise': 0.031, 'contrast': 53.333, 'sharp': 0.719}]
+07:36:56 CHECK pass dark room: every check lit by the LEDs (the dark profile chosen) ['LEDs', 'LEDs', 'LEDs', 'LEDs', 'LEDs', 'LEDs']
+07:36:56 CHECK pass colour: the white ceiling grey in the last 2 checks, both cameras (R/G, B/G 0.90-1.10) 0.99/0.99 0.98/0.99 0.99/0.99 0.98/0.99
+07:36:56 CHECK pass colour steady cam0: R/G of the last 3 checks within 0.03 0.988 0.988 0.987
+07:36:56 CHECK pass colour steady cam1: R/G of the last 3 checks within 0.03 0.978 0.979 0.979
+07:36:56 CHECK pass brightness 90-120, both cameras, every check 102 102 102 102 102 102 102 102 102 102 102 102
+07:36:56 CHECK pass noise <= 0.5 grey levels between neighbour pixels (last check) 0.02 0.03
+07:36:58 test154-dark-room-led-picture: PASS; filled 0: -; still MISSING 0: -; run in HISTORY.md - README Status/Result by hand

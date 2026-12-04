@@ -1,0 +1,15 @@
+22:22:30 test153-check-answer-sets-wake: 10 metric rows MISSING: Boot, power-on -> READY (median / max of 5), This part's boot share, RTC wake against `next`, Speed / rate against the top, Current idle / during (min / avg / peak), Voltage under load (min), Power, energy per operation, Per day, Temperature die / board (start / peak / end), Memory BL616 / K230 (start / min / end), leak
+22:22:37 CHECK pass answered at once: DONE sent,sent,n=-1,c=20 sent,sent,n=-1,c=20 in 1515 ms
+22:22:40 CHECK pass the BL616 took c= as its check-in interval 
+22:22:43 CHECK pass next 120: DONE n=120 and the BL616's RTC wake set for it sent,sent,n=120,c=20; leak: next in 120 s
+22:23:02 CHECK pass next 15: DONE n=15, the K230 kept on sent,sent,n=15,c=20
+22:23:02 CHECK pass the K230 took the follow-up itself (no new session): a second DONE n=-1 after 15 s + one check sent,sent,n=-1,c=20 after 16 s
+22:23:33 CHECK pass a 30 s judgement waited for: DONE sent,sent sent,sent,n=-1,c=20 in 30946 ms
+22:24:01 CHECK pass no server: DONE noserver,noserver,n=-1,c=-1 noserver,noserver,n=-1,c=-1 in 26331 ms
+22:24:03 CHECK pass no server: the check-in interval kept 
+22:24:06 CHECK pass the server back 
+22:24:36 per check ['sent,sent,n=-1,c=20', 'sent,sent,n=-1,c=20', 'sent,sent,n=-1,c=20', 'sent,sent,n=-1,c=20', 'sent,sent,n=-1,c=20', 'sent,sent,n=-1,c=20', 'sent,sent,n=-1,c=20', 'sent,sent,n=-1,c=20'] [(126840, 123788), (127788, 123788), (126840, 123788), (126840, 123788), (126852, 123788), (128540, 123788), (127784, 123788), (126844, 123788)]
+22:24:38 CHECK pass 8 checks: all answered sent,sent,n=-1,c=20
+22:24:38 CHECK pass 8 checks: the K230 program's heap does not grow heap + [1474560, 1474560, 1474560, 1474560, 1474560, 1474560, 1474560, 1474560] B
+22:24:38 CHECK pass 8 checks: the BL616's free heap does not shrink (144728, 123788) -> (144728, 123788)
+22:24:40 test153-check-answer-sets-wake: PASS; filled 0: -; still MISSING 10: Boot, power-on -> READY (median / max of 5), This part's boot share, RTC wake against `next`, Speed / rate against the top, Current idle / during (min / avg / peak), Voltage under load (min), Power, energy per operation, Per day, Temperature die / board (start / peak / end), Memory BL616 / K230 (start / min / end), leak; run in HISTORY.md - README Status/Result by hand

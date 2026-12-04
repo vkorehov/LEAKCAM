@@ -19,7 +19,7 @@ from board import BL_PORT, openp, wifi_credentials   # noqa: E402
 from phone import op, ready   # noqa: E402
 
 # console lines that mark a step (the rest only with --all)
-KEY = re.compile(r"(?i)ble:|connected|disconnect|pairing|smp|security|encrypt|wifi_ssid|wifi_psk|commit|WCHK|"
+KEY = re.compile(r"(?i)ble:|connected|disconnect|pairing|smp|security|encrypt|wifi_ssid|wifi_psk|commit|WIFI_CHK|"
                  r"Trying to associate|Associated|EAPOL|4-Way|CTRL-EVENT|DHCP|IP|got ip|dns|http|saved|scan")
 
 

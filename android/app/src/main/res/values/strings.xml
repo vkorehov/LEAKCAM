@@ -26,7 +26,15 @@
     <string name="wifi_pending">%1$s takes \"%2$s\" at its next check-in (%3$s). A notification comes if it cannot join it.</string>
     <string name="setup_change">Change Wi-Fi</string>
     <string name="delete">Delete</string>
-    <string name="delete_ask">Remove %1$s from this phone? With no phone left it goes back to setup mode.</string>
+    <string name="delete_ask">Remove %1$s for everyone? It leaves every phone\'s list and goes back to setup mode.</string>
+    <string name="update_title">LEAKCAM %1$s is available</string>
+    <string name="update_text">Download it and tap Install: your LEAKCAMs and settings stay.</string>
+    <string name="update_download">Download</string>
+    <string name="update_later">Later</string>
+    <string name="not_allowed_title">This phone is not allowed yet</string>
+    <string name="not_allowed_text">The LEAKCAM server does not know this phone. Send its code to the LEAKCAM\'s owner to add it:\n\n%1$s</string>
+    <string name="not_allowed_send">Send the code</string>
+    <string name="not_allowed_message">Please allow my phone on the LEAKCAM server: %1$s</string>
     <string name="help_change">Enter the new Wi-Fi for %1$s. It switches at its next check-in (%2$s); you get a notification if that fails.</string>
     <string name="hidden_password">••••••••</string>
     <string name="err_password_retype">The LEAKCAM keeps its password hidden (••••••••): type it to save this network again.</string>

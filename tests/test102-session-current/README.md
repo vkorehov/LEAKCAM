@@ -1,10 +1,12 @@
 # test102: K230 session current
 
-Status: **deferred** (2026-11-08, user: "defer to later"): to be rewritten on the product pair (the energy of one leak check; test132 has its timing: the K230 on ~1.6 s) and read with the cell out or full; its run.py is the old test firmware's (`pt_session`); a product version would read the USB-C 1 meter, which also counts the cell's charging current (the cell not full), so no reading is the board's own.
+Status: **deferred; planned (5.3.30), not run** (2026-11-17): the check now includes its upload and the wait for the server's answer (DESIGN.md 5.3.30); deferred 2026-11-08 (user: "defer to later"): to be rewritten on the product pair (the energy of one leak check; test132 has its timing: the K230 on ~1.6 s) and read with the cell out or full; its run.py is the old test firmware's (`pt_session`); a product version would read the USB-C 1 meter, which also counts the cell's charging current (the cell not full), so no reading is the board's own.
 
 Battery life = sleep current x time + check-in energy x check-ins + leak-check energy x leak checks (DESIGN.md 5.3.12:
-24 check-ins + 1 leak check a day, ~2.85 mAh/day estimate). The K230 rails' current through a leak check (READY, WAKE,
-the job: capture, change net, `DONE`) and, on a leak, the encoder and Wi-Fi.
+24 check-ins + 1 leak check a day, ~2.85 mAh/day estimate; 4 slot checks a day since 5.3.23). The K230 rails' current
+through a leak check (READY, WAKE, the job: capture both cameras with the LEDs as needed, JPEG, the upload of both
+pictures over the bridge (~1-2 MB each), the wait for the server's answer, `DONE`; DESIGN.md 5.3.30 estimates the
+upload at ~1-2 s at ~215 mA, ~0.1-0.15 mAh a check) and, on a leak, the encoder and Wi-Fi.
 
 ## Setup
 
@@ -39,15 +41,18 @@ tests is what the minimal image keeps).
 ## Steps
 
 1. Rails off (BL616 only): sleep-level current (measured in test031: 35 uA on the battery, 2026-10-25).
-2. `pt_on` held in reset, booting, `/app/leakcam` idle after READY (the USB relay only), the job (cameras simulated
-   until they arrive; then capture with the LEDs at 100 %, white and IR, and the change net on the KPU), the encoder
-   (test027) for a clip.
-3. Integrate over a leak check (test101: READY -> job -> `DONE` -> rails off) for the energy per leak check.
+2. `pt_on` held in reset, booting, `/app/leakcam` idle after READY (the USB relay only), the job's steps one by one:
+   capture (LEDs on / off as the room needs), JPEG, the upload of both pictures, the wait for the answer (Wi-Fi up,
+   nothing sent), `DONE`; the encoder (test027) for a clip.
+3. Integrate over a leak check (READY -> capture -> upload -> answer -> `DONE` -> rails off) for the energy per leak
+   check, and over a candidate's follow-ups (the K230 kept on for 15 s, then a boot for a later one: test153).
+4. The upload's share: the same check with the server answering at once against one answering after 5 s (the
+   budget): the cost of the wait.
 
 ## Pass
 
-Recorded figures; energy per leak check against the ~0.3 mAh estimate (DESIGN.md 5.3.12) and the days a 1000 mAh
-cell allows.
+Recorded figures; energy per leak check with its upload against the ~0.3 mAh + 0.1-0.15 mAh estimate (DESIGN.md
+5.3.12, 5.3.30) and the days a 1000 mAh cell allows.
 
 ## Result
 
@@ -65,7 +70,7 @@ Probes: current - USB-C 1 VBUS meter, 10 A range, plugged in with leads shorted 
 | Speed / rate (none for this test) | **MISSING**: deferred 2026-11-08 (read with the cell out or full: on USB the meter includes the charging current) | - | % of the top |
 | Current idle / during (min / avg / peak) | K230 running with no camera and no server: 228 mA (the first product's agent session, 2026-10-30); the job with /app/leakcam **MISSING**; rails off, BL616 awake 61 mA (test006); K230 rails on, held in reset 87 mA (test021); K230 at msh idle 220 mA (test006); KPU loop 220 mA (test013); encoder 2 x 15 fps 235 mA (test027: +15 mA); both LED chains 100 % 950 mA (test009: +0.73 A) (2026-10-30) | floor (test031) | USB-C 1 VBUS meter, D1 off; VBAT at C15 |
 | Voltage under load (min) | n/a: on USB power; no battery measurements (user, 2026-10-30) | cutoff 3.10 V (bug-004) | at the probes above |
-| Power, energy per operation | **MISSING**: deferred 2026-11-08 (read with the cell out or full: on USB the meter includes the charging current): one leak check with /app/leakcam (estimate ~0.3 mAh, DESIGN.md 5.3.12; the 2026-10-30 agent-session figure superseded: HISTORY.md) | - | scripts/energy.py |
+| Power, energy per operation | **MISSING**: deferred 2026-11-08 (read with the cell out or full: on USB the meter includes the charging current): one leak check with /app/leakcam and its upload (estimate ~0.3 mAh + 0.1-0.15 mAh for the upload, DESIGN.md 5.3.12, 5.3.30; the 2026-10-30 agent-session figure superseded: HISTORY.md) | - | scripts/energy.py |
 | Per day | **MISSING**: deferred 2026-11-08 (read with the cell out or full: on USB the meter includes the charging current): one leak check a day (the server's `leakcheck`, default 86400 s) plus one per wet probe; budget 24 check-ins + 1 leak check ~2.85 mAh/day (estimate, DESIGN.md 5.3.12) | ENERGY.txt line | n per day |
 | Temperature die / board (start / peak / end) | die n/a: K230 off; board 37.3 / 37.3 / 37.3 C (AHT20) (2026-10-30) | K230 limit (datasheet) | chip_temp, AHT20 |
 | Memory BL616 / K230 (start / min / end), leak | BL616 free 131124 / min 105196 / 131124 B, blocks 106 -> 106, deleted 0; leak: n/a, 1 snapshots (mem_leak.py needs >= 8 cycles) (2026-10-30) | no leak; budget (DESIGN.md) | BL616 `mem`, K230 `free`; repeated operations: mem_leak.py over >= 8 cycles (skill leakcam-test-metrics 5b) |

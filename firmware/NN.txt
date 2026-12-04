@@ -1,6 +1,9 @@
 LEAKCAM change net: design, retraining plan and field teacher loop
 ==================================================================
 
+RETIRED ON THE BOARD 2026-11-17 (DESIGN.md 5.3.30, decided): the change nets run on the server; the K230 only
+takes and uploads the pictures. Kept as the record of the board-side net; the state is ml/ML.txt.
+
 The one neural net on the device. It runs on the K230D KPU inside leakcam_wake and answers
 one question: is the change imgdiff found a change of the scene, or only of the light? The
 leak / no-leak decision stays with the server (/v1/check).
@@ -110,6 +113,14 @@ lighting false alarms, measured on LEAKCAM frames.
   tell: defocus, fog, smudges, a covered lens, a failed camera; from both frames' backbone features, global mean +
   max, one sigmoid). To redo on LEAKCAM board frames at the board's resolution (2.1), then compile and measure
   (2.5, 2.6).
+
+  2026-11-14 (user: "first we need to make perfect NN on k230"; "ignore lighting differences but not texture
+  differences on surfaces, like wet surface"): the third training in ~/leakcam/step6-change-net (README.md there:
+  the tables). Shadows, gradients and lamp spots as light-only pairs; small wet discs of real water. At a threshold
+  no light-only pair crosses (0.989, 2536 pairs) every frame of the held-out real poured-water sequence is found
+  (33-100 % under another light); small wet areas (under 5 % of the frame) are located but mostly below the
+  threshold. Not on the board: next are real LEAKCAM pairs (the server keeps the pictures it asks for after every
+  camera change and the "before" pictures, DESIGN.md 5.3.22: the start of that set), small areas, then 2.5 / 2.6.
 
   - Backbone: the same MobileNetV2-0.35 to stride 16, ImageNet start. Freeze the early blocks
     and fine-tune the last two.

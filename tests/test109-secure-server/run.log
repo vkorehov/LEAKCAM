@@ -1,14 +1,15 @@
-10:49:03 test109-secure-server: 0 metric rows MISSING: none
-10:49:05 CHECK pass provisioned: tls_ca, tls_crt, tls_key in flash match .secrets/pki (length + CRC only) {'ca': (441, '20f00fcb'), 'crt': (458, 'aba5a9c4'), 'key': (121, '6d896327')}
-10:49:05 CHECK pass a check-in over TLS 1.3, ECDHE + AES-GCM tls: TLSv1.3 TLS1-3-AES-128-GCM-SHA256 in 323 ms, session heap 16356 B
-10:49:05 CHECK pass the boards' port: a client without a device certificate gets nothing 
-10:49:05 CHECK pass another device's certificate cannot report for this board (403) 403
-10:49:08 CHECK pass no clock: the check-in taken (dates not checked) and its X-Time sets the clock tls: TLSv1.3 TLS1-3-AES-128-GCM-SHA256 in 299 ms, no clock: dates not checked, session heap 15952 B; clock 1794646146 vs 1794646148
-10:49:27 CHECK pass a clock in 2049 (past the 20 years): the server's certificate refused, nothing sent 2:62:b1:49 ip=192.168.1.223/24 UP,CONNECTED
+09:19:29 test109-secure-server: 0 metric rows MISSING: none
+09:19:31 CHECK FAIL provisioned: tls_ca, tls_crt, tls_key in flash match .secrets/pki (length + CRC only) {'ca': (441, '20f00fcb'), 'crt': (458, 'aba5a9c4')}
+09:19:32 CHECK pass a check-in over TLS 1.3, ECDHE + AES-GCM tls: TLSv1.3 TLS1-3-AES-128-GCM-SHA256 in 301 ms, session heap 15960 B
+09:19:32 CHECK pass the boards' port: a client without a device certificate gets nothing 
+09:19:32 CHECK pass another device's certificate cannot report for this board (403) 403
+09:19:35 CHECK pass no clock: the check-in taken (dates not checked) and its X-Time sets the clock tls: TLSv1.3 TLS1-3-AES-128-GCM-SHA256 in 301 ms, no clock: dates not checked, session heap 15960 B; clock 1795159174 vs 1795159175
+09:19:38 CHECK pass a clock in 2049 (past the 20 years): the server's certificate refused, nothing sent 2:62:b1:49 ip=192.168.1.224/24 UP,CONNECTED
 tls: the server's certificate refused, flags 0x1
 tls: handshake -0x2700
 [I][WCHK] check of "VK": state 0x15 detail 0
-10:49:28 CHECK pass the refused session did not move the clock 2500000020
-10:49:32 CHECK pass no clock again: taken, the clock set from the verified answer clock 1794646171
-10:50:02 CHECK pass 10 sessions: every one up, the heap kept (after the 1st vs after the last) 10/10 up, free (155492, 125840) -> (155492, 125836)
-10:50:02 test109-secure-server: PASS; filled 0: -; still MISSING 0: -; run in HISTORY.md - README Status/Result by hand
+09:19:39 CHECK pass the refused session did not move the clock 2500000002
+09:19:43 CHECK pass no clock again: taken, the clock set from the verified answer clock 1795159182
+09:20:13 CHECK pass 10 sessions: every one up, the heap kept (after the 1st vs after the last) 10/10 up, free (169944, 140280) -> (169916, 140244)
+clean_media: removed 0 files (0 MB), kept 6 ids
+09:20:15 test109-secure-server: FAIL; filled 0: -; still MISSING 0: -; run in HISTORY.md - README Status/Result by hand

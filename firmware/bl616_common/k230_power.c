@@ -1,4 +1,5 @@
 #include "k230_power.h"
+#include "k230_session.h"
 
 #include "FreeRTOS.h"
 #include "task.h"
@@ -14,10 +15,21 @@
 #define RAMP_TIMEOUT_US 100000          /* 3V3 at 90 % ~3 ms after K230_PWR (firmware/sim) */
 #define FALL_TIMEOUT_US 1000000
 #define OFF_SETTLE_MS   300             /* let 1V8/3V3 discharge fully before the next power-on */
+#define FED_FALL_US     1000            /* a 3V3 fall slower than this: something feeds the rail (a normal one: 14-30 us) */
+#define FED_SETTLE_MS   2000            /* ... then this long off before the next power-on. After the K230 was on USB (a
+                                         * NAND flash, the burn loader) the fall took 14.3 ms (USB back-feed) and
+                                         * usb_full's "K230 on" 300 ms later gave a K230 that never started: no SPL, no
+                                         * USB, no heartbeat; the next power-on after a real off booted (2026-11-19
+                                         * 06:31-06:49 UTC, tests/test157). Root cause of "the first start after a flash
+                                         * fails". The wait is in k230_power_on (on_after), not in the off: while
+                                         * the off waited, rails_on was already false and usb_full's watch started a
+                                         * session (= a power-on) in the middle of it (2026-11-19 07:00 UTC) */
 
 static const uint8_t sense_pins[] = { PIN_SD_D0, PIN_SD_D1, PIN_SD_D2, PIN_SD_D3, PIN_SD_CMD };
 #define SENSE_UP ((unsigned)sizeof(sense_pins) - 1)   /* one line may be held by the K230 pad itself */
 static bool rails_on;
+static TickType_t on_after;              /* no power-on before this tick (FED_SETTLE_MS after a fed off) ... */
+static bool settle;                      /* ... while this is set (a bare tick compare fails after 24.8 days) */
 
 /* analog: no output, no input buffer (a half-powered pull-up cannot cause shoot-through) */
 static void park(struct bflb_device_s *gpio, uint8_t pin)
@@ -58,6 +70,10 @@ static unsigned sense_high(void)
 uint32_t k230_power_on(void)
 {
     struct bflb_device_s *g = gpio();
+    TickType_t now = xTaskGetTickCount();
+    if (settle && (int32_t)(on_after - now) > 0)
+        vTaskDelay(on_after - now);             /* the rest of a fed off's settle, whoever powers on */
+    settle = false;
     k230_power_init();      /* the pins set again: after a PDS sleep K230_PWR (IO30) drove nothing, "3V3 did not come up"
                              * on the plug's wake (test113, 2026-11-06); also RSTN held, BOOT1 low */
     for (unsigned i = 0; i < sizeof(sense_pins); i++)
@@ -88,7 +104,6 @@ uint32_t k230_power_off(void)
     bflb_gpio_set(g, PIN_K230_RSTN);
     uint64_t t0 = bflb_mtimer_get_time_us();
     bflb_gpio_reset(g, PIN_K230_PWR);
-    rails_on = false;
     off_ms = bflb_mtimer_get_time_ms();
     uint32_t t = 0;
     while (sense_high() != 0) {
@@ -97,8 +112,15 @@ uint32_t k230_power_off(void)
     }
     if (sense_high() == 0)
         t = (uint32_t)(bflb_mtimer_get_time_us() - t0) | 1u;
+    /* a rail still fed (slow fall) needs far longer to reach a real power-on reset than a normal one */
+    if (t == 0 || t > FED_FALL_US) {            /* set only: the session's own off after `k230 off` falls at once */
+        settle = true;
+        on_after = xTaskGetTickCount() + pdMS_TO_TICKS(FED_SETTLE_MS);
+    }
     vTaskDelay(pdMS_TO_TICKS(OFF_SETTLE_MS));
     k230_power_init();                          /* every K230-side pin parked again */
+    rails_on = false;   /* only now: set at the start, usb_full's watch powered on during the settle and this
+                         * k230_power_init() then parked its sense pins: "3V3 did not come up" (2026-11-19 06:58 UTC) */
     return t;
 }
 
@@ -136,6 +158,16 @@ static void cmd_k230(int argc, char **argv)
         return;
     }
     if (argc > 1 && !strcmp(argv[1], "off")) {
+        /* a running session ends itself and powers off once (its off() prints "k230: off (...)"): cut here, its own
+         * late off() came after the next `k230 usbboot` and killed the USB boot (flash_nand.sh: "no ROM in 15 s",
+         * 2026-11-19 08:35 UTC, once rails_on was cleared at the off's end for bug-008) */
+        if (k230_session_active()) {
+            k230_session_stop("switched off by `k230 off`");
+            for (int i = 0; i < 100 && k230_session_active(); i++)
+                vTaskDelay(pdMS_TO_TICKS(50));
+            printf("k230: off by its session, BOOT1 low%s\r\n", k230_session_active() ? ": NOT ended in 5 s" : "");
+            return;
+        }
         uint32_t fall = k230_power_off();
         printf("k230: off, BOOT1 low (3V3 fall %lu us)\r\n", (unsigned long)fall);
         return;

@@ -83,7 +83,7 @@ def refused(out):
 def try_on():
     out = bl("k230 usbboot", 2, r"k230: [^\n]*\n")
     if "k230: on already" in out:               # a setup session runs (no network stored): end it, then flash
-        bl("k230 off", 1.5)
+        bl("k230 off", 6, r"k230: off[^\n]*\n")   # a session ends itself first (k230_power.c, 2026-11-19): wait for it
         out = bl("k230 usbboot", 2, r"k230: [^\n]*\n")
     if "k230: USB boot" not in out:
         if refused(out):                        # the product firmware refused: say why
@@ -95,7 +95,7 @@ def try_on():
 
 
 def off():
-    if "k230: off" not in bl("k230 off", 2, r"k230: off[^\n]*\n"):
+    if "k230: off" not in bl("k230 off", 6, r"k230: off[^\n]*\n"):
         bl("pt_off", 1.5)
         bl("pt_boot1 low", 0.5)
 

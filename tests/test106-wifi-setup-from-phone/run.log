@@ -1,4 +1,17 @@
-10:44:48 test106-wifi-setup-from-phone: 0 metric rows MISSING: none
-10:44:49 BL616 firmware: product (firmware/bl616_common)
-10:44:49 OBSTACLE no Android phone on adb: neither /home/vkorehovs/.leakcam_phone nor the relay app's /adb answered (phone off Wi-Fi?)
-10:44:51 test106-wifi-setup-from-phone: FAIL; filled 0: -; still MISSING 0: -; run in HISTORY.md - README Status/Result by hand
+08:31:27 test106-wifi-setup-from-phone: 0 metric rows MISSING: none
+08:31:28 BL616 firmware: product (firmware/bl616_common)
+08:31:35 phone: relay 0.2 s (http)
+08:31:35 relay box: unplugged (unplug USB-C 1 (the cell stays in))
+08:31:35 CHECK pass USB-C 1 out (hand) 
+08:31:42 phone: scan 5.6 s
+08:32:04 phone: app 19.1 s
+08:32:04 setup <network> 15.5 s {'pairing': '', 'save_anyway': False, 'ms_found': 5151} help at 1.7,4.9,6.8,11.7,13.8,15.4 Your phone now asks to pair with 7C3E8262B149: tap Pair. No PIN to typ | The LEAKCAM is now joining "<network>" to check it (up to a minute). | Done. 7C3E8262B149 joined "<network>". 7C3E8262B149: online, Wi-Fi "<network>" · nex
+08:32:04 CHECK pass server: the board's time zone is the phone's phone Europe/Riga, server Europe/Riga
+08:32:07 CHECK pass stored: back in the full firmware 2.5 s
+08:32:07 CHECK pass 1 setups on battery: every one found and Done 1/1, found after 6 s
+08:32:07 CHECK pass on battery: the network stored 
+08:32:08 phone: relay 0.2 s (http)
+08:32:08 relay box: plugged (plug USB-C 1 back in)
+08:32:08 CHECK pass USB-C 1 back in (hand) 
+clean_media: removed 0 files (0 MB), kept 6 ids
+08:32:11 test106-wifi-setup-from-phone: PASS; filled 0: -; still MISSING 0: -; run in HISTORY.md - README Status/Result by hand

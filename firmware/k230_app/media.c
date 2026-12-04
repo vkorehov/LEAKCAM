@@ -63,7 +63,7 @@ static long long ms_since(const struct timespec *t0)
 }
 
 /* WIFI through the relay, then the SDIO card bound (wlan0 then comes up and takes its address from DHCP) */
-static bool bridge_up(void)
+bool media_bridge_up(void)
 {
     pthread_mutex_lock(&mu);
     wifi_want = true;
@@ -315,6 +315,7 @@ static void videos(const struct req *r, bool net, const struct timespec *t0, int
     char what[320];
     int cams = r->cams < JOB_CAMS ? r->cams : JOB_CAMS;
     unsigned frames = (unsigned)r->secs * VIDEO_FPS;
+    job_cams();                         /* the cameras first: their open sets up the pool table the H.265 pools need */
     jpeg_hw_close();                    /* its VPU pages and pool for the two H.265 channels (14 MB of pages each) */
     struct timespec now;
     clock_gettime(CLOCK_REALTIME, &now);
@@ -398,7 +399,7 @@ static void run(const struct req *r)
     step(what);
     bool video = r->secs > 0 && (!strcmp(r->kind, "video") || !strcmp(r->kind, "leak"));
     bool focus = r->secs > 0 && !strcmp(r->kind, "focus");
-    bool net = (r->photos > 0 || video || focus) && bridge_up();   /* first: the join and DHCP run while the pictures
+    bool net = (r->photos > 0 || video || focus) && media_bridge_up();   /* first: the join and DHCP run while the pictures
                                                                     * are taken */
     snprintf(what, sizeof(what), "media: Wi-Fi bridge %s", net ? "bound" : "not up");
     step(what);

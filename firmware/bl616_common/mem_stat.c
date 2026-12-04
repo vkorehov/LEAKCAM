@@ -40,6 +40,7 @@ void mem_stat(struct mem_stat *m)
 
 #ifdef CONFIG_SHELL
 #include "shell.h"
+#include "lwip/netif.h"
 #include "lwip/stats.h"
 #include "lwip/tcpip.h"
 #include "lwip/priv/tcp_priv.h"
@@ -66,6 +67,11 @@ static int cmd_mem(int argc, char **argv)
 #if MEM_STATS && MEMP_STATS
     /* the BL616's own lwIP heap (MEM_SIZE, lwipopts_user.h) and TCP segments: after the K230's video through the bridge
      * a check-in's 225 B send timed out (tests/test148 2026-11-13) */
+    /* not before lwIP is up: its pools' statistics are pointers set in lwip_init(), its core lock is made in
+     * tcpip_init() after that; an interface exists only once both are done (2026-11-14: `mem` 5.7 s after a boot read
+     * the NULL pool, the exception recorded after test113) */
+    if (!lwip_stats.memp[MEMP_TCP_SEG] || !lwip_stats.memp[MEMP_PBUF] || !netif_list)
+        return 0;
     printf("lwip: heap used %u max %u avail %u err %u, tcp seg used %u max %u err %u, pbuf used %u err %u\r\n",
            (unsigned)lwip_stats.mem.used, (unsigned)lwip_stats.mem.max, (unsigned)lwip_stats.mem.avail,
            (unsigned)lwip_stats.mem.err, (unsigned)lwip_stats.memp[MEMP_TCP_SEG]->used,

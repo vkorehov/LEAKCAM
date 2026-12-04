@@ -2,6 +2,12 @@
 
 Earlier runs, superseded findings and obstacles, newest first. Current state: README.md.
 
+## Superseded (2026-11-17, DESIGN.md 5.3.30): board-side design superseded
+
+DESIGN.md 5.3.30 (2026-11-17): the leak check's answer now also sets the next leak check (`next`) and the check-in
+interval, handed to the BL616 in `DONE`. Nothing measured here is superseded: the intervals from the check-in answer
+(the passes below) still hold; step 4b was added for `next`.
+
 ## Superseded plan (2026-10-30, before DESIGN.md 5.3.12)
 
 The first plan of this test (never run): the BL616's own production schedule in HBN RAM (humidity every 10 min, the
@@ -95,6 +101,46 @@ AP and the back-off come with the HBN sleep step (test132). The old README, whol
     for the always-on live view.
 
 ## Runs
+
+### Automated run 2026-11-20 (run.py, 100 s): **FAIL**
+
+5/10 checks pass. Failed: a leak check by itself within ~10 s (the RTC check) (7 s after the interval was taken, result none); its CHECK reached the running K230 (job: CHECK rtc), the K230 still on (seen); the next leak check 10 s +- 3 s later (20.3 s); PUT 0: back on 60 s / 86400 s (not in 15 s); the BL616's free heap kept ((169232, 140344) -> (144720, 125960)).
+
+
+### Automated run 2026-11-20 (run.py, 85 s): **FAIL**
+
+9/10 checks pass. Failed: the BL616's free heap kept ((169228, 138152) -> (144800, 126016)).
+
+
+### Automated run 2026-11-20 (run.py, 105 s): **FAIL**
+
+6/10 checks pass. Failed: a leak check by itself within ~10 s (the RTC check) (7 s after the interval was taken, result none); its CHECK reached the running K230 (job: CHECK rtc), the K230 still on (seen); the next leak check 10 s +- 3 s later (none in 25 s); the BL616's free heap kept ((169208, 138140) -> (144644, 125840)).
+
+
+### Automated run 2026-11-19 (run.py, 97 s): **FAIL**
+
+6/10 checks pass. Failed: a leak check by itself within ~10 s (the RTC check) (7 s after the interval was taken, result none); its CHECK reached the running K230 (job: CHECK rtc), the K230 still on (seen); PUT 0: back on 60 s / 86400 s (not in 15 s); the BL616's free heap kept ((169472, 138444) -> (144784, 126240)).
+
+
+### Automated run 2026-11-14 (run.py, 71 s): pass
+
+10/10 checks pass.
+
+
+### Automated run 2026-11-14 (run.py, 69 s): pass
+
+10/10 checks pass.
+
+
+### Automated run 2026-11-14 (run.py, 67 s): **FAIL**
+
+9/10 checks pass. Failed: the BL616's free heap kept ((169536, 138500) -> (144896, 126160)).
+
+
+### Automated run 2026-11-14 (run.py, 76 s): **FAIL**
+
+9/10 checks pass. Failed: the next leak check 10 s +- 3 s later (20.4 s).
+
 
 ### Automated run 2026-11-14 (run.py, 69 s): pass
 
@@ -290,6 +336,15 @@ No run yet.
 
 ## Obstacles
 
+- OPEN since 2026-11-10: "the BL616's free heap kept" fails on and off (10 of ~30 runs), always ~24.5 KB less free that
+  stays (169228 -> 144800 on 2026-11-20 07:14 UTC; 169536 -> 144896 on 11-14); the BL616's free before each later
+  test's reset sits at ~144.7-144.9 KB whatever ran (test117, test161, test108), so it looks like a one-time hold after
+  the first K230 bridge session, not a growing leak; not proven yet (the passing runs end with it released).
+- 2026-11-20 06:55 UTC: 4 checks FAIL (the RTC check and the next one late, a BL616 heap drop) -> the server log: from
+  the test's own server restart on, every check went to the real judge (~29 s, two pictures ~14.5 s each) -> the
+  restart dropped the harness's mocked answer (memory only) -> phone.server_start() sets the mocked answers again.
+  The check uploads also hit the BL616 bridge fault of test161 (wifi_link_stop, fixed). Rerun pending.
+- 2026-11-19 20:19-20:20 UTC: the RTC check's result "none", PUT 0 not taken in 15 s, the BL616 heap -24.7 KB -> the server log: camera 1 "not judged ... context deadline exceeded", the check answered in 42 s -> the real net judged the 10 s checks (~15.5 s a new picture on the bench PC: two cameras + the new before's warm-up past the deadline); the board held the check's TLS (~25 KB) and its K230 session the whole time -> run.py mocks the server's answer for steps 3-4 (check_answer), the standing rule. The 2026-11-14 heap failures: the same pattern.
 - **2026-11-11 05:31 UTC, gaps 9 and 12 s for check-ins every 5 s (test side).** A gap is the 5 s interval plus the next
   check-in (Wi-Fi join, DHCP, TLS); one slow join made it 12 s against the bound of 9. The bound is now 15 s, still far
   from the 60 s default the step tells apart.

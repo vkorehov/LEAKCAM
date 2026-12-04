@@ -1,0 +1,10 @@
+09:27:24 test161-fail-fast-fresh-k230: 2 metric rows MISSING: Ask -> DONE after a FATAL, Memory BL616 / K230 (start / min / end), leak
+09:28:35 CHECK FAIL grabfail: the program's FATAL in the BL616's crash record none
+09:28:37 CHECK pass grabfail: the check asked again on a fresh K230, its DONE with both pictures sent sent,sent,n=-1,c=60 63.3 s after the ask
+09:28:37 CHECK pass grabfail: one check counted (the retry is the same check) checks 0 -> 1
+09:28:48 CHECK pass nomem: the program's FATAL in the BL616's crash record crash
+crash #1 (full 0.6+g28466a3-dirty-202611200708): k230 fatal in task 'k230' at 127351 ms; mcause 0x00000000 mepc 0x00000000 mtval 0x00000000 ra 0x00000000 
+09:29:13 CHECK pass nomem: the check asked again on a fresh K230, its DONE with both pictures sent sent,sent,n=-1,c=60 26.4 s after the ask
+09:29:13 CHECK pass nomem: one check counted (the retry is the same check) checks 1 -> 2
+clean_media: removed 4 files (0.4 MB), kept 6 ids
+09:29:22 test161-fail-fast-fresh-k230: FAIL; filled 0: -; still MISSING 2: Ask -> DONE after a FATAL, Memory BL616 / K230 (start / min / end), leak; run in HISTORY.md - README Status/Result by hand

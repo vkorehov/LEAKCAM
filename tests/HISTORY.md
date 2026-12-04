@@ -2,6 +2,17 @@
 
 Superseded parts of tests/README.md, moved verbatim on 2026-10-29 (the index now holds only the current state). Per-test history: testNNN-*/HISTORY.md.
 
+## Index rows replaced 2026-11-17 (DESIGN.md 5.3.30: change detection on the server)
+
+Rows of the essential-suite table and the 2026-10-30 audit as they stood before:
+
+    | test144 lighting vs real changes | the leak comparison's false alarms: real frames LED / room lit, light and real transforms, imgdiff's confusion matrix (host) |
+    | test146 camera focus | bad focus detected (score vs the tuned reference, the net's `unreliable`), the app's turn guide over the cable | step 1 host pass (FocusGuide 7/7), board steps not built |
+    | `leakcam_wake` on the board: capture -> history compare (imgdiff + change net) -> `/v1/check` to the mock server -> the sleep it chooses | test103 |
+    | The model update from the server (per device `GET /v1/devices/{id}/model`, `.new`/`.old`, a bad model) | test130 steps 9-11 (the K230 OTA writer not built; test107 removed 2026-11-07) |
+    | The real server (TLS, device identity, pinned certificate, signed change net, RTMPS) | test109 (planned; the server is not built, it runs on the Windows PC) |
+    partial - ... test026 (KPU / encoder / camera load, enclosure, die limit) ...
+
 ## Old introduction (until 2026-10-29)
 
 # LEAKCAM rev 1 board tests

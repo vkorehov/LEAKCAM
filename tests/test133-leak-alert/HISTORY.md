@@ -4,6 +4,41 @@ Earlier runs, superseded findings and obstacles, newest first. Current state: RE
 
 ## Runs
 
+### Automated run 2026-11-19 (run.py, 19 s): pass
+
+10/10 checks pass.
+
+
+### Automated run 2026-11-19 (run.py, 18 s): pass
+
+10/10 checks pass.
+
+
+### Automated run 2026-11-19 (run.py, 3369 s): **FAIL**
+
+not run: no Android phone on adb: neither /home/vkorehovs/.leakcam_phone nor the relay app's /adb answered.
+
+
+### Automated run 2026-11-14 (run.py, 20 s): pass
+
+10/10 checks pass.
+
+
+### Automated run 2026-11-14 (run.py, 18 s): pass
+
+10/10 checks pass.
+
+
+### Automated run 2026-11-14 (run.py, 17 s): pass
+
+10/10 checks pass.
+
+
+### Automated run 2026-11-14 (run.py, 18 s): pass
+
+10/10 checks pass.
+
+
 ### Automated run 2026-11-14 (run.py, 19 s): pass
 
 10/10 checks pass.
@@ -180,3 +215,6 @@ Earlier runs, superseded findings and obstacles, newest first. Current state: RE
 
 
 ## Obstacles
+
+- 2026-11-19 18:40-21:14 EET (16:40-19:14 UTC), essential suite: the bench stopped for long stretches (the log jumps 18:40->18:55 and 18:56->21:14; the Linux VM paused, likely the Mac asleep); the phone then left Wi-Fi (no adb, the relay app silent on the LAN) and the BL616's USB port was gone (only the K230's 1209:abd1 left). test133 then ran without a phone: "not run", recorded as FAIL by the runner. -> suite stopped, the user asked to wake the phone and check USB-C 1; to rerun.
+- no Android phone on adb: neither /home/vkorehovs/.leakcam_phone nor the relay app's /adb answered (phone off Wi-Fi?) (2026-11-19, automated run)

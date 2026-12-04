@@ -37,10 +37,10 @@ def session(secs=20, no_clock=False):
     (the start check-in after a flash) prints its own first (2026-11-10)"""
     want = r"tls: (TLSv\S+ \S+ in \d+ ms, no clock[^\n]*|[^\n]*(refused|handshake)[^\n]*)\n" if no_clock else \
         r"tls: (TLSv\S+ \S+ in \d+ ms[^\n]*|[^\n]*(refused|handshake)[^\n]*)\n"
-    # to the check-in's end ([WCHK] check of ...: state): the tls line comes at the handshake, the answer and its X-Time
+    # to the check-in's end ([WIFI_CHK] check of ...: state): the tls line comes at the handshake, the answer and its X-Time
     # after it - a clock read or set right after the tls line raced the answer (clock 0 read, then the late X-Time
     # overwrote the 2049 clock: 2026-11-11)
-    out = plain(bl("presence now", secs, "(?s)" + want + r".*?\[WCHK\] check of [^\n]*state 0x"))
+    out = plain(bl("presence now", secs, "(?s)" + want + r".*?\[WIFI_CHK\] check of [^\n]*state 0x"))
     m = re.search(r"tls: (TLSv\S+) (\S+) in (\d+) ms(, no clock: dates not checked)?, session heap (\d+) B", out)
     return m, out
 
@@ -69,8 +69,14 @@ pki = os.path.join(REPO, ".secrets", "pki")
 want = {"ca": open(os.path.join(pki, "ca.der"), "rb").read(),
         "crt": open(os.path.join(pki, "devices", f"{dev}.crt.der"), "rb").read(),
         "key": open(os.path.join(pki, "devices", f"{dev}.key.der"), "rb").read()}
-out = plain(bl("provision", 3, r"tls_key (none|len \d+ crc \S+)"))
-have = {n: (int(a), c) for n, a, c in re.findall(r"tls_(ca|crt|key) len (\d+) crc ([0-9a-f]{8})", out)}
+# read again until all three lines are in: right after the runner's BL616 reset its first check-in's Wi-Fi log
+# floods the console and a 3 s read ended before the tls_key line (2026-11-20 and an earlier run: ca + crt only,
+# both matching; the key read alone afterwards matched too)
+for _ in range(3):
+    out = plain(bl("provision", 5, r"tls_key (none|len \d+ crc \S+)"))
+    have = {n: (int(a), c) for n, a, c in re.findall(r"tls_(ca|crt|key) len (\d+) crc ([0-9a-f]{8})", out)}
+    if len(have) == 3:
+        break
 check("provisioned: tls_ca, tls_crt, tls_key in flash match .secrets/pki (length + CRC only)",
       have == {n: (len(b), "%08x" % zlib.crc32(b)) for n, b in want.items()}, str(have))
 

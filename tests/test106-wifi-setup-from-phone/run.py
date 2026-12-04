@@ -18,7 +18,8 @@ import time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "test-runner"))
 from harness import Run, bl   # noqa: E402
 from board import BL_PORT, bl_back, log, wifi_credentials   # noqa: E402
-from phone import board_id, creds, firmware, hand, only_boards, op, product, ready, seen, to_firmware, want   # noqa: E402
+from phone import (board_id, creds, firmware, hand, only_boards, op, product, ready, seen,   # noqa: E402
+                   to_firmware, want)
 
 STRESS = "--stress" in sys.argv
 # the repeats are the stress run's (run_tests.py --stress): 8 = the leak verdict's minimum (mem_leak.py); a regular

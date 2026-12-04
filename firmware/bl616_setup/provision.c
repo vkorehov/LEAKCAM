@@ -39,11 +39,11 @@ static void store(const char *s, const char *k)
 {
     if (ef_set_env_blob("wifi_ssid", s, strlen(s)) != EF_NO_ERR ||
         ef_set_env_blob("wifi_psk", k, strlen(k)) != EF_NO_ERR) {
-        set_status(WCHK_SAVE_FAILED, 0);
+        set_status(WIFI_CHK_SAVE_FAILED, 0);
         return;
     }
     LOG_I("provision: Wi-Fi credentials stored\r\n");
-    set_status(WCHK_SAVED, 0);
+    set_status(WIFI_CHK_SAVED, 0);
     ble_credentials_stored();
 }
 
@@ -71,7 +71,7 @@ static void check_task(void *arg)
     /* stored only once the LEAKCAM API answers over this network (the check's end goal, DESIGN.md 5.3.1) */
     api_poll_target(&api, path, s, strlen(s), NULL, 0);
     enum wifi_check_state st = wifi_check_run(s, strlen(s), k, strlen(k), &wifi_check_probe, &api, progress, &detail);
-    if (st != WCHK_INTERNET)
+    if (st != WIFI_CHK_INTERNET)
         set_status(st, detail);
     else                                 /* also with the phone gone: it reconnects and reads STATUS (tests/test110) */
         store(s, k);
@@ -113,15 +113,15 @@ int provision_commit(uint8_t cmd, uint32_t id)
     if (checking)
         return 0;                        /* the running check reports */
     attempt = id;
-    status[0] = WCHK_IDLE;               /* a new commit: its first state is always reported, also with the same id */
+    status[0] = WIFI_CHK_IDLE;               /* a new commit: its first state is always reported, also with the same id */
     if (cmd == 2) {
         store(ssid, psk);
         return 0;
     }
     /* the check blocks for up to a minute: its own task, never the caller's (wifi_check_run claims the radio) */
     checking = true;
-    set_status(WCHK_JOINING, 0);         /* a STATUS read after this commit's answer is this check's */
-    if (xTaskCreate(check_task, "wchk", 1536, NULL, 3, NULL) != pdPASS)
+    set_status(WIFI_CHK_JOINING, 0);         /* a STATUS read after this commit's answer is this check's */
+    if (xTaskCreate(check_task, "wifi_chk", 1536, NULL, 3, NULL) != pdPASS)
         crash_rec_fatal("provision: check task not created");
     return 0;
 }

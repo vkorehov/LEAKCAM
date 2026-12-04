@@ -4,6 +4,21 @@ Earlier runs, superseded findings and obstacles, newest first. Current state: RE
 
 ## Runs
 
+### Automated run 2026-11-20 (run.py, 121 s): pass
+
+16/16 checks pass.
+
+
+### Automated run 2026-11-14 (run.py, 108 s): pass
+
+15/15 checks pass.
+
+
+### Automated run 2026-11-14 (run.py, 122 s): pass
+
+15/15 checks pass.
+
+
 ### Automated run 2026-11-14 (run.py, 13 s): **FAIL**
 
 not run: no Android phone on adb: neither /home/vkorehovs/.leakcam_phone nor the relay app's /adb answered (phone off Wi-Fi?)
@@ -236,3 +251,11 @@ not run: the phone was never unplugged
 - The runner was started as `cd X && nohup python3 ... &`: `$!` was the shell, its kill left the runner running
   (it woke the phone for 8 more minutes). Start runners alone with the absolute path (memory background-runner-pid).
 - The phone powers the board over the cable: its battery fell to 6 % during the session; charge it before runs.
+
+- **2026-11-14 10:14 UTC, crash record after a PASS (essential suite stopped):** `exception in task 'shell_task' at
+  5750 ms`, mcause 5 (load fault), mtval 0x4, in `cmd_mem` (bl616_common/mem_stat.c). The test's sampler ran `mem`
+  5.7 s after the board's boot (the relay box had just put USB-C 1 back on the bench): the lwIP lines added on
+  2026-11-13 read `lwip_stats.memp[MEMP_TCP_SEG]->used`, a pointer that lwip_init() sets, before lwIP was up. Fix:
+  `mem` prints its lwIP lines only once an interface exists (the pools' pointers set, the core lock made). First try
+  used `sys_mutex_valid()`, which this SDK's lwIP port does not have (link error). Both BL616 firmwares rebuilt and
+  flashed (full 0.6+g28466a3-dirty-202611141017).

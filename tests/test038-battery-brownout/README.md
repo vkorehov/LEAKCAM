@@ -2,7 +2,7 @@
 
 Status: **partial** (2026-10-23): with a raised threshold on the cell the chain works - K230 `bat_watch` cut,
 heartbeat stop, rails off, lockout HBN, USB plug wakes it with no EN; the real 3.10 V cut, the 3.50 V unlock and the
-below-3 V steps need a lab supply (none); deferred to the second board (user, 2026-10-31: tested when it is
+below-3 V steps need a lab supply (at hand since 2026-11-27, see Setup); deferred to the second board (user, 2026-10-31: tested when it is
 assembled).
 
 The BQ24072 has no discharge cutoff (bug-004, accepted): the cell's protection board (~2.4 V) is the lowest guard,
@@ -21,7 +21,22 @@ and the heartbeat stopped after 3 readings below it), on the K230 console `/dev/
 `pt_session <boot_ms> lockout <stop_ms>`: supervised session, after the cut HBN with only the USB plug wake (no RTC:
 sleep time 0; leak comparator wake disabled), as the product's bug-004 lockout. Board on the cell (USB-C 1 out).
 
-Planned with a lab supply (not available): lab supply in place of the cell (JB1, current limit 1 A, 4.2 V start), USB out; meter on VBAT (C15) and on the
+**A bench supply is at hand since 2026-11-27** (user: "i can power from bench using different voltages as well",
+"record this brown out test also for leakcam"), and the method was run that day on the cat feeder (its
+tests/test021-brownout and test129-low-battery-shutdown): the supply in place of the cell, USB-C 1 out by the relay
+box, the board read over Wi-Fi alone (every check-in carries the battery reading and the rail), the firmware's own
+cutoff lowered for the run so the sweep shows where the board really stops, 0.1 V steps of ~20 s (two check-ins).
+What that run teaches for this one:
+- clip leads cost ~0.5 ohm: under a load of amperes the board sees much less than the supply's display (1.1 V less at
+  2 A there); judge by the board's own reading under load, never by the display; short thick leads for the K230's peaks;
+- USB cannot be in while the supply sits on the cell's terminals (the charger would feed the supply): no console, so
+  every setting the sweep needs is set before, and is one kept in flash;
+- after the firmware's cutoff the board wakes by the USB plug alone: the supply back up does not wake it;
+- the feeder's result, for comparison only (its own rail and firmware): 3V3 steady at 3.334-3.340 V and a check-in at
+  every step from 3.97 V down to 2.55 V at the board, no reset, no crash record, then its cutoff's last check-in.
+Not run on LEAKCAM yet.
+
+Planned with the bench supply: lab supply in place of the cell (JB1, current limit 1 A, 4.2 V start), USB out; meter on VBAT (C15) and on the
 supply current. The BL616's USB console needs USB, so log through the K230 console and read the BL616's HBN RAM
 state after recovery.
 

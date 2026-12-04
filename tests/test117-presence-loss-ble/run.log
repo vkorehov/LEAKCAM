@@ -1,4 +1,38 @@
-10:44:57 test117-presence-loss-ble: 0 metric rows MISSING: none
-10:45:07 phone: adb connect timed out: reconnecting
-10:45:08 OBSTACLE no Android phone on adb: neither /home/vkorehovs/.leakcam_phone nor the relay app's /adb answered (phone off Wi-Fi?)
-10:45:08 test117-presence-loss-ble: FAIL; filled 0: -; still MISSING 0: -; run in HISTORY.md - README Status/Result by hand
+09:22:55 test117-presence-loss-ble: 0 metric rows MISSING: none
+09:23:24 phone: app 12.1 s
+09:23:24 setup <network> 7.8 s Done. 7C3E8262B149 joined "<network>".
+7C3E8262B149: online, Wi-Fi "<network>" · nex
+09:23:33 CHECK pass stored: back in the full firmware 8 s
+09:23:33 CHECK pass start: set up from the app 7.8 s
+09:23:33 CHECK pass the board checks in every 5 s check-in every 5 s after 0 s
+09:23:33 CHECK pass present at the server 
+09:23:46 phone: scan 13.2 s
+09:23:46 CHECK pass present: the phone does not find the board (no BLE in the full firmware) None
+09:24:40 CHECK pass server down: the setup firmware (presence lost) 53 s
+09:24:45 phone: scan 5.0 s
+09:24:45 CHECK pass server down: the phone finds the board at once 7C3E8262B149 rssi -36 after 0.2 s
+09:24:59 CHECK pass server back: the setup firmware stays (only a setup or its 6 h retry ends it) 
+09:25:12 phone: app 12.4 s
+09:25:12 setup <network> 7.6 s Done. 7C3E8262B149 joined "<network>".
+7C3E8262B149: online, Wi-Fi "<network>" · nex
+09:25:20 CHECK pass stored: back in the full firmware 8 s
+09:25:20 CHECK pass server back: the phone sets the network 7.6 s
+09:25:21 CHECK pass server back: present at the server 21 s after the setup started
+09:25:46 phone: app 20.3 s
+09:25:46 setup t117-gone 15.0 s Saved without checking. 7C3E8262B149 stored "t117-gone" and tries it a
+09:25:54 CHECK pass stored: back in the full firmware 7 s
+09:25:54 CHECK pass network gone: saved without checking Saved without checking. 7C3E8262B149 stored "t117-gone" and tries it a
+09:26:21 CHECK pass network gone: the setup firmware (presence lost) 27 s
+09:26:27 phone: scan 6.6 s
+09:26:27 CHECK pass network gone: the phone finds the board at once 7C3E8262B149 rssi -39 after 1.6 s
+09:26:40 phone: app 12.8 s
+09:26:40 setup <network> 8.5 s Done. 7C3E8262B149 joined "<network>".
+7C3E8262B149: online, Wi-Fi "<network>" · nex
+09:26:48 CHECK pass stored: back in the full firmware 7 s
+09:26:48 CHECK pass network gone: the phone sets the real network at once 8.5 s
+09:26:48 CHECK pass network back: present at the server 21 s after the setup started
+09:27:00 phone: scan 12.1 s
+09:27:00 CHECK pass network back: no BLE again None
+09:27:04 sample after the checks {'board': None, 'bl_mem': (169956, 133324, 140300, 73, 85972, 16, 0)}
+clean_media: removed 0 files (0 MB), kept 6 ids
+09:27:09 test117-presence-loss-ble: PASS; filled 0: -; still MISSING 0: -; run in HISTORY.md - README Status/Result by hand

@@ -83,6 +83,28 @@ cd ~/k230d-hw/LEAKCAM/android
 The SDK needs `platforms;android-35` and `build-tools;35.0.0` (`sdkmanager`), and
 `local.properties` with `sdk.dir=<sdk path>`.
 
+## Release, sharing and phone key (user 2026-12-04, as the feeder's)
+
+- **Release build** (`./gradlew assembleRelease`): signed with `../.secrets/android-release.jks` (password in
+  `.secrets/android-release.pass`, read by app/build.gradle.kts, never on a command line; **keep a copy of `.secrets`:
+  without that key no update installs over the app**), R8-shrunk, talks only TLS to `https://<name>.duckdns.org:8443`
+  (the name from `.secrets/leakcam_domain`: the release build refuses to start without it;
+  src/release/res/xml/network_security_config.xml: no plain HTTP). Debug builds keep the bench's LAN server.
+- **Sharing:** not in Google Play: Google's free limited-distribution developer account (up to 20 devices) and the
+  APK from our server. `android/publish.sh` (raise `versionCode` / `versionName` first) builds, verifies the
+  signature, refuses a version not above the published one and puts `leakcam.apk` + `app.json` on the Windows PC
+  (`C:\hw\leakcam-server\app`, server/app.go). A phone opens `https://<name>.duckdns.org:8443/app`, taps Download,
+  allows the browser to install apps once, taps Install. The app asks `/v1/app` when it comes to the front (at most
+  every 6 h) and offers a newer version once (Update.kt).
+- **Phone key (no Google sign-in):** the server's app side lets in only phones on its list (server/auth.go,
+  `C:\hw\leakcam-server\allowed_phones.txt` on the PC). The app makes its own key once in the Android Keystore (PhoneKey
+  in Auth.kt; the private key never leaves it) and shows it as the TLS client certificate on every https request
+  (Api.open: every server request of the app goes through it). Refused (401 / 403): "This phone is not allowed yet"
+  with the phone's code (`7F3A-91C2-0B4D-E615`) and "Send the code" (the phone's share sheet) for the owner, who adds
+  the line on the PC. A reinstall makes a new key, a new code.
+- **Every phone sees every LEAKCAM:** the list is `GET /v1/devices` (all boards on this server), every phone with an
+  FCM token gets every alert, Delete removes a board for everyone. Another home gets its own server and name.
+
 ## Board tests (test040, test106)
 
 `app/src/androidTest/java/com/leakcam/setup/BleOp.kt` drives a board from the phone for the test runners, one BLE

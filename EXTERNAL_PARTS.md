@@ -1,7 +1,7 @@
 # External (off-board) parts
 
-Parts that are not on the LEAKCAM PCB but are needed to build a unit: battery, battery
-thermistor, camera modules and the camera cable. Ordered on AliExpress (order list, Sep 2026).
+Parts that are not on the LEAKCAM PCB but are needed to build a unit, fitted by hand: battery, battery
+thermistor, camera modules (the primary one: part 6, motorised focus) and the camera cable. Ordered on AliExpress (order list, Sep 2026).
 Listing ids expire; the "actual hardware" column is what the listing physically is, so the
 part can be re-sourced from any vendor.
 
@@ -11,6 +11,7 @@ part can be re-sourced from any vendor.
 | 2 | [1005012836237910](https://www.aliexpress.com/item/1005012836237910.html) 503450/523450 LiPo, da da xiong Authorized Store | 2 pcs x1, EUR 5.69 | 503450 lithium-polymer cell, 3.7 V 1000 mAh, with protection PCM and JST PH 2.0 2-pin plug | JB1 (and JB2 for a second cell in parallel): 0.6 mm solder-wire pads, BAT / GND |
 | 3 | [1005008549434548](https://www.aliexpress.com/item/1005008549434548.html) 15-to-22 pin FPC, HONG KONG CCD LIMITED | 4 cm, x1 (20 Sep) + x3 (22 Sep, order 3077051597297163), EUR 1.49 each | Raspberry Pi Zero style camera adapter FFC: 15-pin 1.0 mm pitch (camera end) to 22-pin 0.5 mm pitch (board end), 40 mm, gold contacts | J4 (bottom) and J5 (top), 05B20L22P 22-pin 0.5 mm |
 | 5 | [1005007474473512](https://www.aliexpress.com/item/1005007474473512.html) OV5647 "Pi 5 / Zero" camera, MICROBOT Store | standard lens, x1 (7 Sep), EUR 3.79 | Pi camera v1.3 form-factor OV5647 board with the standard ~70-degree lens; useful for bring-up before the fisheye units arrive | J4 / J5 through part 3 |
+| 6 | [1005006279352733](https://www.aliexpress.com/item/1005006279352733.html) OV5647 camera "AF 65/120", All Great Store | AF-120 Degrees, x5 (19 Nov, order 3077933469917163), EUR 11.99 each, EUR 66.00 with shipping | Pi camera v1.3 form-factor OV5647 board with a motorised-focus (VCM) 120-degree lens, focus driver DW9714 (a seller's listing of the same module), 15-pin FFC connector. **The primary camera** (user, 2026-11-19) | J4 / J5 through part 3 |
 | 4 | [1005003352074982](https://www.aliexpress.com/item/1005003352074982.html) OV5647 camera "for Raspberry Pi 3/4", Aideepen Office Store | 222 Degree, x2, EUR 8.89 each | Raspberry Pi camera v1.3 form-factor board (25 x 24 mm) with OV5647 5 MP sensor and an M12 222-degree fisheye lens, 15-pin FFC connector | J4 / J5 through part 3 |
 
 ## 1. Thermistor MF52D-103F-3435
@@ -49,9 +50,12 @@ part can be re-sourced from any vendor.
 - Standard Raspberry Pi Zero camera cable: 15-pin 1.0 mm end into the camera board,
   22-pin 0.5 mm end into J4/J5 (05B20L22P, verified compatible with the Pi Zero camera
   connector pinout).
-- **Do not use on J4/J5 as is (bugs/bug-005, 2026-10-24):** the pin numbering matches, but this cable lands the
-  camera's 3V3 on J4 pin 1 (GND) and holds the K230's 3V3 at 0 V. Needs a cable with the contacts on opposite
-  sides at the two ends, or the custom FPC.
+- **Fits rev 1 since the J4/J5 rework (bugs/bug-005):** with the original bottom-contact 05B20L22P this cable landed
+  the camera's 3V3 on J4 pin 1 (GND) (2026-10-24); rev 1's J4/J5 were reworked to the reference board's top-contact
+  AFC07-S22ECA-00 (2026-11-11), so the standard Pi Zero cable (same-side contacts) is the right one; test030 captured
+  on both connectors through it. The rotated cameras (lens out) need longer cables. Before power after any cable
+  change: continuity camera pin 15 (3V3) -> J4/J5 pin 22 (bug-005). A bottom-contact connector again (rev 2's
+  reversed pinout, v2.txt item 9) changes this rule.
 - Four cables in total (one on 20 Sep, three more on 22 Sep), enough for two cameras plus
   spares. The 15-pin FFC usually bundled with the camera board does not fit the 22-pin
   connector.
@@ -90,3 +94,24 @@ below 1.10 V (tests/test034). Design rules found so far:
 - Only the sensing tips exposed; conformal coat or potting over the wire joints and the rest of the traces.
 - Sensing tips gold plated (ENIG or hard gold) ideally (user, 2026-10-31): bare copper or HASL tin corrodes in water
   and salt, and the DC across the tips speeds it up.
+
+## 6. Camera module OV5647, motorised focus (VCM), 120 degrees: the primary camera
+
+- **The primary design since 2026-11-19** (user: "motorized focus is killer feature even lens are not so wide, it is
+  much more usefull to end customer. so make this primary design now"): every unit gets two of these, one per side;
+  the 222-degree fisheye (part 4) stays as the bench comparison ("will test fisheye on one side and motorized focus
+  on the other side"). DESIGN.md "Cameras".
+- Ordered: 5 x "AF-120 Degrees", All Great Store, 19 Nov 2026 (order 3077933469917163), EUR 11.99 each, EUR 66.00
+  with shipping. Only the variants named "AF-..." are motorised; the plain "65 / 120 / 160 Degrees" ones on the same
+  listings are fixed focus.
+- Board: Raspberry Pi camera v1.3 clone, ~25 x 24 mm, module marked "P5V04A SUNNY" (listing photo), 15-pin 1.0 mm FFC
+  connector on the short edge, 15 cm cable in the box (does not fit J4/J5: part 3, with bug-005's contact-side rule).
+- Sensor: OV5647, as part 4 (I2C 0x36).
+- Lens: a phone-type lens in a voice-coil (VCM) can, 120 degrees as sold (diagonal or horizontal not stated). No VCM
+  lens wider than 120 degrees exists for the OV5647 (2026-11-19 search): a VCM moves only a small lens, not an M12.
+- Focus driver: **DW9714** (10-bit current-sink DAC, I2C 0x0C 7-bit, XSD shutdown), stated for the same module by
+  another seller (AliSupplier Store, 1005003660962959): confirm with an I2C scan on arrival. The K230 needs a driver
+  for it (a few I2C writes) and an autofocus loop (DESIGN.md 5.3.17).
+- **To measure on arrival:** the VCM can's outline and height above the board (the enclosure's lens opening and how
+  far the lens must stand out of the plastic), the focus range, the field of view (diagonal / horizontal), the VCM's
+  current while it holds a position (battery budget), its I2C address.

@@ -18,20 +18,30 @@ const TestID = "7C3E8262B149"
 // testServer: the routes under test behind withTime, the history and images in a temporary folder
 func testServer(t *testing.T) *httptest.Server {
 	t.Helper()
+	warming.Wait() // an earlier test's warm-ups read changeURL (check.go warm)
 	dir := t.TempDir()
+	mu.Lock() // an earlier test's notify goroutine (main.go poll) may still read them under mu
 	metricFile, imageDir, mediaDir = dir+"/metrics.jsonl", dir, dir
 	checkinS, leakCheckS = CheckinS, LeakCheckS
 	intervals, seen, phones = map[string]Intervals{}, map[string]CheckIn{}, map[string][]string{}
+	phoneFile, pinKey = dir+"/phones.json", make([]byte, 32)
 	thresholds, thrFile = map[string]Thresholds{}, dir+"/thresholds.json"
 	leaks, wifiChanges, tokens, tokenFile = map[string]Leak{}, map[string]*WifiChange{}, map[string]string{}, dir+"/tokens.json"
 	captures, notLeak, clearedAt = map[string][]Capture{}, map[string]string{}, map[string]time.Time{}
+	judgeURL, judgedAt, checkRecords, judgedWet = "", map[string]time.Time{}, map[string]bool{}, map[string][Cameras]string{}
+	changeURL, series, mockAnswers = "", map[string]*Series{}, map[string]MockAnswer{}
+	mu.Unlock()
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/poll", poll)
 	mux.HandleFunc("GET /v1/devices/{id}", device)
+	mux.HandleFunc("GET /v1/devices/{id}/pin", pin)
 	mux.HandleFunc("PUT /v1/devices/{id}/intervals", setIntervals)
 	mux.HandleFunc("PUT /v1/devices/{id}/thresholds", setThresholds)
 	mux.HandleFunc("PUT /v1/devices/{id}/cameras/{cam}", setIgnore)
 	mux.HandleFunc("POST /v1/devices/{id}/capture", capture)
+	mux.HandleFunc("POST /v1/devices/{id}/check", check)
+	mux.HandleFunc("PUT /v1/devices/{id}/check-answer", setCheckAnswer)
+	mux.HandleFunc("DELETE /v1/devices/{id}/check-answer", setCheckAnswer)
 	mux.HandleFunc("POST /v1/devices/{id}/clear", clearLeak)
 	mux.HandleFunc("PUT /v1/devices/{id}/wifi", putWifi)
 	mux.HandleFunc("POST /v1/media/{id}", putMedia)
@@ -431,29 +441,111 @@ func idEnds(capture any) string {
 	return strings.Join(ends, ",")
 }
 
-// a camera change opens a leak; after the all-clear the same job result (still riding on the check-ins for 60 s) does
-// not open it again (test140, 2026-11-12), a newer leak check's change does
-func TestCameraChangeAfterClear(t *testing.T) {
+// taken: the device's camera change was taken up since the last call: pictures asked for the judge (waiting or handed
+// over); forgotten again
+func taken() bool {
+	mu.Lock()
+	defer mu.Unlock()
+	check := func(c Capture) bool { return c.Kind == "check" }
+	got := len(checkRecords) > 0 || slices.ContainsFunc(captures[TestID], check)
+	checkRecords, captures[TestID] = map[string]bool{}, slices.DeleteFunc(captures[TestID], check)
+	return got
+}
+
+// a camera change is no leak: its pictures are asked for the judge, once per leak check (the job result rides on the
+// check-ins for 60 s), and not for a job from before an all-clear
+func TestCameraChangeAsked(t *testing.T) {
 	s := testServer(t)
 	form := func(jago string) url.Values {
 		return url.Values{"full": {"0.6+g1234567"}, "job": {"changed,same"}, "jago": {jago}}
 	}
-	if ans, _ := checkIn(t, s, form("2")); ans["mode"] != float64(1) {
-		t.Fatalf("a camera change: no leak: mode %v", ans["mode"])
+	ans, _ := checkIn(t, s, form("2"))
+	if c, _ := ans["capture"].(map[string]any); ans["mode"] != float64(0) || c["kind"] != "photo" || idEnds(ans["capture"]) != "p1,p2" {
+		t.Fatalf("a camera change: mode %v, capture %v; want no wake mode and a photo", ans["mode"], ans["capture"])
 	}
-	time.Sleep(1100 * time.Millisecond) // the clear one second after the job
+	if !taken() {
+		t.Fatal("a camera change: its pictures not marked for the judge")
+	}
+	time.Sleep(1100 * time.Millisecond)
+	if checkIn(t, s, form("3")); taken() {
+		t.Error("the same job's result asked for pictures again")
+	}
 	must(http.Post(s.URL+"/v1/devices/"+TestID+"/clear", "", nil))
+	if checkIn(t, s, form("5")); taken() {
+		t.Error("a job from before the all-clear asked for pictures")
+	}
+	if checkIn(t, s, form("0")); !taken() {
+		t.Error("a new leak check's change asked for no pictures")
+	}
 	mu.Lock()
-	q := captures[TestID]
+	_, open := leaks[TestID]
 	mu.Unlock()
-	if slices.ContainsFunc(q, func(c Capture) bool { return c.Kind == "leak" }) {
-		t.Errorf("the cleared leak's record still waits: %+v", q)
+	if open {
+		t.Error("a camera change opened a leak without the judge")
 	}
-	if ans, _ := checkIn(t, s, form("5")); ans["mode"] != float64(0) {
-		t.Errorf("the cleared job's result opened the leak again: mode %v", ans["mode"])
+}
+
+// the pictures after a camera change at the judge: the first one of a camera is only kept; no water or a moved camera:
+// no leak, and that picture is the next one's "before"; water: the leak; "Not a leak": the wet picture is the "before"
+func TestCameraChangeJudged(t *testing.T) {
+	s := testServer(t)
+	verdict := `{"severity":0.01,"inop":0.02}`
+	var base, now string
+	j := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		n, _ := strconv.Atoi(r.Header.Get("X-Base-Length"))
+		base, now = string(b[:n]), string(b[n:])
+		io.WriteString(w, verdict)
+	}))
+	defer j.Close()
+	judgeURL = j.URL
+	round := func(picture string) bool { // a change, its pictures asked for, camera 0's uploaded; is a leak open?
+		mu.Lock()
+		judgedAt[TestID] = time.Time{}
+		mu.Unlock()
+		ans, _ := checkIn(t, s, url.Values{"full": {"0.6+g1234567"}, "job": {"changed,same"}, "jago": {"0"}})
+		c, _ := ans["capture"].(map[string]any)
+		ids, _ := c["ids"].([]any)
+		if len(ids) != Cameras {
+			t.Fatalf("no pictures asked for: %v", ans)
+		}
+		must(http.Post(s.URL+"/v1/media/"+ids[0].(string), "image/jpeg", strings.NewReader(picture)))
+		mu.Lock()
+		defer mu.Unlock()
+		_, open := leaks[TestID]
+		return open
 	}
-	if ans, _ := checkIn(t, s, form("0")); ans["mode"] != float64(1) {
-		t.Errorf("a new leak check's change after the clear: no leak: mode %v", ans["mode"])
+	if round("first") || now != "" {
+		t.Fatal("a camera's first picture: judged or a leak")
+	}
+	if round("dry") || base != "first" || now != "dry" {
+		t.Fatalf("no water: a leak, or judged %q against %q", now, base)
+	}
+	verdict = `{"severity":0.6,"inop":0.99}`
+	if round("moved") || base != "dry" {
+		t.Fatalf("a moved camera: a leak, or judged against %q", base)
+	}
+	verdict = `{"severity":0.3,"inop":0.1}`
+	if !round("wet") || base != "moved" {
+		t.Fatalf("water: no leak, or judged against %q", base)
+	}
+	mu.Lock()
+	why, rec := leaks[TestID].Why, slices.ContainsFunc(captures[TestID], func(c Capture) bool { return c.Kind == "leak" })
+	mu.Unlock()
+	if ans, _ := checkIn(t, s, url.Values{"full": {"0.6+g1234567"}}); why != "camera change" || !rec || ans["mode"] != float64(1) {
+		t.Errorf("water: leak %q, its record asked %v, mode %v", why, rec, ans["mode"])
+	}
+	must(http.Post(s.URL+"/v1/devices/"+TestID+"/clear?not_leak=1", "", nil))
+	if ans, _ := checkIn(t, s, url.Values{"full": {"0.6+g1234567"}}); ans["rearm"] != float64(1) {
+		t.Errorf("after Not a leak: no rearm for the board: %v", ans)
+	}
+	verdict = `{"severity":0.01,"inop":0.02}`
+	if round("after") || base != "wet" {
+		t.Errorf("after Not a leak: a leak, or judged against %q, want the wet picture", base)
+	}
+	judgeURL = ""
+	if round("nojudge") {
+		t.Error("no judge: a leak")
 	}
 }
 
@@ -486,3 +578,5 @@ func TestFocusAlerts(t *testing.T) {
 		}
 	}
 }
+
+const TestPhone = "0123456789abcdef"

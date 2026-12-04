@@ -2,6 +2,15 @@
 
 Earlier runs, superseded findings and obstacles, newest first. Current state: README.md.
 
+## Superseded (2026-11-17, DESIGN.md 5.3.30): board-side design superseded
+
+DESIGN.md 5.3.30 (2026-11-17): the leak job uploads both pictures and waits for the server's answer before `DONE`,
+so the job's time is no longer the board-side comparison's. Superseded figures (measured, kept here):
+
+- 2026-11-08, run.py on the product pair: a leak check on USB (CHECK to the running K230 -> DONE) 109-110 ms, 0.11 s
+  median of 3 (the board-side job: simulated / real capture + imgdiff, no upload). The cold session figures of that
+  run (3V3 in 1.7 ms, first heartbeat 834 ms, READY 836 ms) still hold and stay in README.md.
+
 ## Superseded (2026-11-07, DESIGN.md 5.3.8, 5.3.12)
 
 The first plan and the 2026-10-30 result measured a session of the first product's K230 agent (`leakcam_agent`,

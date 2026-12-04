@@ -13,5 +13,8 @@ void usb_setup_begin(void);
 /* the cable pulled, or the network saved: the K230 off */
 void usb_setup_end(const char *why);
 bool usb_setup_active(void);
+/* a phone gave the PIN on the cable and its session still runs: it is setting the board up (switch_to_full.c's way
+ * back waits for it) */
+bool usb_setup_authed(void);
 
 #endif

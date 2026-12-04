@@ -37,8 +37,12 @@ not_leak. Tools: phone.py ready.
 5. **Photo and video:** queued, their buttons off, the pending list in the server's order (Wi-Fi, photo, video); the
    check-ins deliver them one by one in that order; the action row never moves.
 6. **Leak alert:** a wet probe -> the alert with "probe", no signal; the first picture's upload -> embedded; the camera
-   inference -> "Possible leak" and "inference".
-7. **Leak panel:** Not a leak -> cleared at the server, the note "watches again from its next check-in (…)".
+   inference -> "Possible leak" and "inference". **Planned (5.3.30), not run:** the fake board no longer reports
+   `job=changed`; it posts check uploads (`POST /v1/devices/<id>/check`): a dry floor, then the same floor wet, then
+   the follow-ups the answers ask for (`next`); the server's chain (long net, follow-ups, series net, judge) opens the
+   leak -> "Possible leak", "inference"; the answers' `checkin` 15 s while it is open.
+7. **Leak panel:** Not a leak -> cleared at the server, the note "watches again from its next check-in (…)"; the
+   next check-in answer back at the normal `checkin` (not 15 s: 5.3.13, 5.3.30).
 8. **Links:** the uploaded files listed; a tap opens the file alone in the phone's viewer.
 9. **The last board deleted -> Setup.**
 

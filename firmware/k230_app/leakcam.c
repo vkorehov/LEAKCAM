@@ -3,9 +3,10 @@
  *
  * One program, the same on every power-up (user, 2026-11-06, DESIGN.md 5.3.8): the K230 knows nothing of the BL616's
  * firmwares or why it was powered. It says READY, takes the WAKE's data (clock, sensors, the last battery), then runs
- * the USB relay as a service that always runs, and the leak detection in parallel (job.c: one check at the start and
- * one per CHECK, its result sent as DONE). The BL616 owns the power: on USB power it keeps the K230 on, on battery it
- * cuts it once DONE came; it also gives the cable's lines their meaning (provisioning in the setup firmware,
+ * the USB relay as a service that always runs, and the leak check in parallel (job.c: one per CHECK, the pictures
+ * uploaded and the server's answer waited for, sent as DONE with the next wake and check-in interval, DESIGN.md
+ * 5.3.30). The BL616 owns the power: on USB power it keeps the K230 on, on battery it cuts it once DONE came (not
+ * while a follow-up within a minute is due); it also gives the cable's lines their meaning (provisioning in the setup firmware,
  * ID/PIN/SETUP in the full firmware).
  *
  *  - K230_ALIVE (GPIO2 -> BL616 IO01) toggles every 500 ms while the program runs: the BL616 keeps the K230 powered
@@ -84,8 +85,9 @@ void logmsg(const char *fmt, ...)
 static uint64_t now_ms(void);
 
 /* fail fast (product application standard): one line naming it, then the program ends; the heartbeat stops with it
- * and the BL616 cuts the power. The K230 crash recorder (DESIGN.md 5.3.3) is to come */
-static void fatal(const char *fmt, ...)
+ * and the BL616 cuts the power (its crash record keeps the line: k230_session.c). Also job.c's failed grab (DESIGN.md
+ * 5.3.30: a fresh K230 instead of reopening the cameras). The K230 crash recorder (DESIGN.md 5.3.3) is to come */
+void fatal(const char *fmt, ...)
 {
     va_list ap;
     va_start(ap, fmt);
@@ -430,7 +432,7 @@ static void usb_relay(void)
         while (next_cmd(&f, 0)) {               /* the BL616's answers to the phone */
             if (!strcmp(f.cmd, "STATUS"))       /* asked now (the unplug): the battery read and sent at once */
                 status_tick(true);
-            else if (!strcmp(f.cmd, "CHECK"))   /* a leak check now (a wet probe, the RTC) */
+            else if (!strcmp(f.cmd, "CHECK"))   /* a leak check now (the RTC, a wet probe): where to upload with it */
                 job_request(f.arg);
             else if (!strcmp(f.cmd, "SHOOT"))   /* pictures for the server (media.c) */
                 media_request(f.arg);

@@ -1,49 +1,60 @@
 # test149: a camera that sees nothing reads dark; ignored or tuned from the status screen (whole product flow, product firmware)
 
-Status: **pass, 22/22** (2026-11-13 20:30 UTC, run.py, on USB power, the server on the PC, the bench phone).
+Status: **planned (5.3.30), not run** (2026-11-17): `dark` and the ignore mask move to the server (DESIGN.md 5.3.18,
+5.3.30). The board-side version (the K230's `dark` test, the mask in its flash, the `ignore` capture kind) passed
+22/22 on 2026-11-13; that run is in HISTORY.md.
 
-DESIGN.md 5.3.18 (user, 2026-11-13: "dark frame should also be triggering unreliable capture and give user option
-either to ignore camera completely or tune its focus in focus screen", "store ignored camera somewhere and skip it.
-store in flash of k230"). A camera whose kept frame is nearly black (mean below 16 of 255) reads `dark` in the leak
-job: not compared, the history kept, no leak. The server tells the phones once and flags the camera; the status screen
-offers Tune focus and Ignore camera. An ignored camera goes to the board at its next check-in (a capture of kind
-`ignore`), the K230 keeps the mask in `/sdcard/leakcam/ignore` and reads that camera as `ignored`.
+DESIGN.md 5.3.18 / 5.3.30 (user, 2026-11-13: "dark frame should also be triggering unreliable capture and give user
+option either to ignore camera completely or tune its focus in focus screen"; 2026-11-17: everything that judges on
+the server). The board sends every camera's picture with its settings in EXIF. The server reads a picture as `dark`
+when its mean grey is below 16 of 255 with the exposure at its end (from the EXIF): not compared, the slot's "before"
+kept, no leak; it tells the phones once and flags the camera; the status screen offers Tune focus and Ignore camera.
+An ignored camera stays ignored **on the server only**: the board still takes and sends it, the server skips it.
 
 ## Setup
 
-Product BL616 pair + product K230 image, the full firmware with a network stored, on USB power at the bench (no
-hand), the server on the PC, the bench phone with the app (adb). The dark camera is simulated on the K230 console
-(`echo cam0=dark /sdcard/leakcam/sim`), so the run does not depend on the bench's light.
-
-## Steps
-
-1. **Both cameras dark:** `leak check` reads `dark,dark`; the two history files untouched; the server has it and
-   opens no leak.
-2. **The status screen:** "Bottom camera sees nothing", with Tune focus and Ignore camera.
-3. **Ignore camera:** the tap asks first; confirmed: the server has the bottom camera (0) ignored within 10 s; the flag moves on
-   to the top camera; the board takes it at its next check-in and the K230's file holds mask 1.
-4. **Not judged:** both ignored, an object simulated in both views (it would read `changed`): `ignored,ignored`, no
-   leak, nothing left waiting for the board, the check not slower than the dark one.
-5. **Used again:** "Use the bottom camera again" in the ⋮ menu; both in use: the K230's file 0, the next check `new,new`.
-6. **After it:** no TCP connection left on the BL616, its heap not smaller.
-
-## Pass
-
-A dark camera never raises a leak, the person can ignore a camera or use it again from the app, and the K230 keeps
-that choice and follows it.
-
-## Result
-
-2026-11-13 20:30 UTC: 22/22. `dark,dark` in 410 ms with no leak; Ignore camera from the status screen at the
-server within ~11 s of the first tap (the dialog between), on the K230 at the next check-in (5 s with `presence now`);
-`ignored,ignored` with objects in both views, no leak; Use the bottom camera again from the ⋮ menu; no TCP
-connection left, the BL616's heap not smaller.
+- Part A (no board): the server on this host or the PC, a fake board posting check uploads (`POST
+  /v1/devices/<id>/check`) with a recorded dark JPEG and a recorded lit one (EXIF filled as the K230 writes it), the
+  bench phone with the app (adb) as a throwaway phone (test135's fake-board way). Go: the server's own tests (test152).
+- Part B (the board): product BL616 pair + product K230 image built for 5.3.30, on USB power, the server on the PC,
+  the bench phone. The dark camera is real: the lens cap / a cloth over the bottom camera (hand step,
+  `phone.hand()` word `covered`), so the run does not depend on the room's light.
 
 ## Needs (build features and dependencies)
 
-K230: job.c (`dark`, `ignored`, the `cam<N>=dark` test token, job_ignore), media.c (capture kind `ignore`). BL616:
-capture.c (kind `ignore`). Server: alert.go (focusAlerts `dark`, reconcileIgnore, the capture), main.go (setIgnore).
-App: MainActivity (the flag row, Ignore camera, Use camera again).
+Server: the check route (usable: `dark` from mean grey + EXIF exposure), alert.go (focusAlerts `dark`), main.go
+setIgnore (the mask kept on the server only, no capture of kind `ignore`). App: MainActivity (the flag row, Ignore
+camera, Use camera again). K230: job.c EXIF (ExposureTime, gain, LEDs). Removed from the board: job.c `dark` /
+`ignored`, the `cam<N>=dark` token, job_ignore, media.c / capture.c kind `ignore`.
+
+## Steps
+
+1. **A: dark upload:** the fake board's check with both pictures dark -> the server flags both cameras `dark`, the
+   answer's `next` is the next slot (no follow-up), the slot's "before" untouched, no leak.
+2. **A: dark needs the exposure at its end:** the same dark picture with an EXIF exposure far from its limit -> not
+   `dark` (a dim scene the exposure can still reach is judged as usual).
+3. **A: the status screen:** "Bottom camera sees nothing", with Tune focus and Ignore camera.
+4. **A: Ignore camera:** the tap asks first; confirmed: the server has camera 0 ignored within 10 s; nothing queued for
+   the board (no `ignore` capture in the next check-in answer).
+5. **A: not judged:** camera 0 ignored, a changed picture uploaded for it: no candidate, no follow-up asked for it, no
+   leak; camera 1 judged as usual.
+6. **A: used again:** "Use the bottom camera again" in the ⋮ menu: the next upload of camera 0 is judged again
+   (against its slot's "before").
+7. **B: the real board, covered:** cloth over the bottom camera, `leak check`: `DONE,sent,sent,n=<next>,c=<checkin>`
+   (the board does not know it is dark), the server flags camera 0 `dark`, one quiet notification, no leak; the cloth
+   off: the next check not flagged.
+8. **B: ignored, still sent:** camera 0 ignored from the app: the board's next checks still upload both pictures, the
+   server skips camera 0; no file `/sdcard/leakcam/ignore` on the K230.
+9. **After it:** no TCP connection left on the BL616, its heap not smaller; the phone clean.
+
+## Pass
+
+A dark camera never raises a leak, `dark` only with the exposure at its end, the person can ignore a camera or use it
+again from the app, the mask lives on the server alone and the board keeps sending every camera.
+
+## Result
+
+Not run under 5.3.30. Earlier (board-side `dark` / `ignored`, 22/22 on 2026-11-13): HISTORY.md.
 
 ## Metrics (skill leakcam-test-metrics)
 
@@ -51,15 +62,23 @@ App: MainActivity (the flag row, Ignore camera, Use camera again).
 |---|---|---|---|
 | Boot, reset release -> app init | n/a: test021 | test021 | |
 | This part's boot share | n/a | - | |
-| Test run time | 98 s automated (run.py, 2026-11-13), no setup | - | |
+| Test run time | **MISSING** | - | |
+| Speed / rate against the top | **MISSING**: dark upload -> flag at the server; Ignore tap -> the server | the answer within 5 s (DESIGN.md 5.3.30); a person waits <= 15 s | |
 | Current idle / during | n/a: no meter | floor (test031) | |
-| Memory BL616 / K230 (start / min / end), leak | BL616 free (155264, 125644) -> (155264, 125644) (free, min); lwip: heap used 60 max 3916 avail 6144 err 0, tcp seg used 0 max 3 err 0, pbuf used 0 err 0 | no leak | |
-| Image (sizes) | n/a | minimal image (rule) | |
-| Speed / rate against the top | check: dark,dark 410 ms, ignored,ignored 411 ms | a judged check (test137) | |
 | Voltage under load (min) | n/a: no meter | cutoff 3.10 V (bug-004) | |
 | Power, energy per operation | n/a: no meter | - | |
 | Per day | n/a: no meter | ENERGY.txt line | |
 | Temperature die / board (start / peak / end) | n/a: test140 | K230 limit (datasheet) | |
-| Compile flags | BL616 -Os -g, K230 app -O2 | smallest code (rule) | |
-| Features over the minimal image | job.c dark / ignore | test008 floor | |
+| Memory BL616 / K230 (start / min / end), leak | **MISSING** (part B) | no leak | |
+| Image (sizes) | n/a | minimal image (rule) | |
+| Compile flags | n/a | smallest code (rule) | |
+| Features over the minimal image | none on the board (dark / ignore removed from job.c) | test008 floor | |
 | Optimised build (-O3, LTO, -march) | n/a: not an optimisation test | the faster one stays | |
+
+## Boot time
+
+n/a: the board is on (USB power).
+
+## Battery energy
+
+n/a: no meter; a dark camera costs the same upload as any check (test102).

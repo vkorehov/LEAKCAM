@@ -4,6 +4,21 @@ Earlier runs, superseded findings and obstacles, newest first. Current state: RE
 
 ## Runs
 
+### Automated run 2026-11-20 (run.py, 103 s): pass
+
+18/18 checks pass.
+
+
+### Automated run 2026-11-14 (run.py, 115 s): pass
+
+16/16 checks pass.
+
+
+### Automated run 2026-11-14 (run.py, 107 s): pass
+
+16/16 checks pass.
+
+
 ### Automated run 2026-11-14 (run.py, 0 s): **FAIL**
 
 not run: no Android phone on adb: neither /home/vkorehovs/.leakcam_phone nor the relay app's /adb answered.

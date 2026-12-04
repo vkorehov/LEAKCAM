@@ -60,7 +60,9 @@ def k_clock():
 
 def bl616_frame():
     """a BL616 frame to the K230 now (CHECK: `leak check`), its ;t= with it; the K230's lines meanwhile kept"""
-    bl("leak check", 5, r"leak: DONE [^\n]*\n")
+    # until its DONE (a check ~14 s with the mocked answer): a 5 s wait left the check running, the next step's
+    # `leak check` found "one running" and sent no frame, its clock line came a step late (2026-11-20)
+    bl("leak check", 40, r"leak: DONE [^\n]*\n")
     r.console += cmd(r.fd, None, 3)              # the K230's lines reach the bench after the BL616's DONE: >1 s seen
 
 

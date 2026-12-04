@@ -22,7 +22,10 @@
 #include "wall_clock.h"
 
 #define BOOT_TOGGLE_MS   400u    /* K230_ALIVE is JTAG_TCK during the K230's boot: edges before this are not ours */
-#define FIRST_EDGE_MS    5000u   /* the program starts ~0.36 s after the run (test113): no heartbeat by then = failed */
+#define FIRST_EDGE_MS    5000u   /* the program starts ~0.36 s after the run (test113): no heartbeat by then = failed.
+                                  * The first start after a NAND flash never runs the program at all: 20 s gave no
+                                  * heartbeat either (2026-11-19 06:23 UTC, tests/test157), the retry started in 788 ms;
+                                  * a longer wait does not help, so 5 s (a failed start found fast). Open: why */
 #define HEARTBEAT_STOP_MS 2000u  /* the program toggles every 500 ms */
 #define WAKE_FIELDS      ",-1,0,-1,-1"    /* after the clock: no AHT20/probe/battery reading yet: "none" */
 #define QUEUE            6
@@ -51,7 +54,7 @@ static unsigned q_head, q_count;
 static bool q_sending;
 static volatile bool battery_ask;          /* k230_session_battery(): a STATUS to ask for */
 static volatile uint32_t statuses;        /* STATUS frames taken: k230_session_battery() waits for the next */
-static char check_reason[16];
+static char check_reason[72];             /* CHECK's argument: <why>,<device>,<host>,<port>,<slot> (leak_check.c) */
 static volatile bool check_ask;            /* k230_session_check(): a CHECK to send */
 static char shoot_arg[LINK_MAX_LINE - 16];
 static volatile bool shoot_ask;            /* k230_session_shoot(): a SHOOT to send */
@@ -230,6 +233,11 @@ static void heartbeat(void)
         stop_why = "heartbeat stopped: the program ended";
 }
 
+bool k230_session_fatal(void)
+{
+    return fatal_seen;
+}
+
 static void session_task(void *arg)
 {
     (void)arg;
@@ -322,7 +330,7 @@ void k230_session_start(const char *why, void (*fn)(const struct link_msg *m))
     t_ready = 0;
     q_head = q_count = 0;
     q_sending = false;
-    check_ask = false;                      /* the program's job checks once at its start anyway */
+    check_ask = false;                      /* a check only when asked (leak_check.c): never for USB or a capture alone */
     /* shoot_ask stays: a capture asked before the session started goes out once the K230 has its WAKE */
     log_mem("session start");
     t_on = bflb_mtimer_get_time_ms();

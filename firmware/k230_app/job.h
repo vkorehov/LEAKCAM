@@ -1,7 +1,7 @@
 /*
- * The leak detection job (DESIGN.md 5.3.8, 5.3.12): its own thread beside the USB relay. One check at the start and one
- * per CHECK from the BL616: both cameras captured, each compared with its history. The relay owns the link: it takes
- * the result here and sends DONE,<cam0>,<cam1>,<foc0>,<foc1> (k230_link.h).
+ * The leak check (DESIGN.md 5.3.30): its own thread beside the USB relay. One check per CHECK from the BL616: both
+ * cameras taken and uploaded, the server's answer waited for. The relay owns the link: it takes the result here and
+ * sends DONE,<cam0>,<cam1>,n=<next s>,c=<checkin s> (k230_link.h).
  */
 #ifndef LEAKCAM_JOB_H
 #define LEAKCAM_JOB_H
@@ -17,12 +17,12 @@
 #define JOB_W    2592                   /* the cameras' frame (vicap_cap.c: the OV5647's native mode) */
 #define JOB_H    1936                   /* 1944 cropped to whole 16-row blocks (the JPEG encoder, vicap_cap.c) */
 
-/* the thread, its first check at once */
+/* the thread; it checks only when asked */
 void job_start(void);
-/* one more check (the BL616's CHECK,<reason>: a probe or the RTC while the K230 runs) */
-void job_request(const char *reason);
-/* a finished check's result for DONE ("<cam0>,<cam1>,<foc0>,<foc1>": each camera same / light / changed / new / nocam /
- * unfocused, then its sharpness in % of its focus reference, -1 none; DESIGN.md 5.3.17); true once per check */
+/* a check (the BL616's CHECK,<why>,<device>,<host>,<port>,<slot>: the RTC, the probe, humidity, asked) */
+void job_request(const char *arg);
+/* a finished check's result for DONE ("<cam0>,<cam1>,n=<next s>,c=<checkin s>": each camera sent / failed / noserver,
+ * the server's answer, -1 none); true once per check (a follow-up kept on gives one more) */
 bool job_result(char *buf, size_t len);
 
 /* one shot of every camera for the pictures (media.c): fn gets each camera's frame mapped (cap.h cap_frame_fn: native
@@ -39,11 +39,13 @@ int job_video(unsigned more, unsigned more_ms, cap_frame_fn fn, void *ctx, struc
  * no camera or one failed */
 int job_focus(cap_frame_fn fn, void *ctx, bool (*go)(void *ctx), int (*mapped)(void *ctx));
 /* the cameras to ignore from now on, bit n = camera n (the person's choice, DESIGN.md 5.3.18): kept in flash
- * (/sdcard/leakcam/ignore), written only when it changes; an ignored camera reads "ignored" in a check (not compared,
- * no history), one used again starts with "new". false: not written */
+ * (/sdcard/leakcam/ignore), written only when it changes. false: not written */
 bool job_ignore(unsigned mask);
-/* camera cam's histories deleted (its focus moved: the next check stores new ones, "new") */
-void job_forget(int cam);
+/* the cameras opened if they are not (the number open, 0 or -1: none): before any encoder pool, since the video
+ * buffers' pool table is set up by the cameras' open (vicap_cap.c cap_open_all). A video or focus session right after
+ * the K230's start made its H.265 pools first and got "too many pools!" (the table not set up: no pools allowed),
+ * test150 2026-11-19 */
+int job_cams(void);
 /* the last shot's moment (CLOCK_REALTIME), set before the frames go to fn: for fn itself */
 void job_shot_time(struct timespec *t);
 

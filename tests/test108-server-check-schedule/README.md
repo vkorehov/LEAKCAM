@@ -28,6 +28,10 @@ Product BL616 pair + product K230 image, USB-C 1 on the bench (USB power: the K2
    within ~60 s a leak check runs by itself (`leak`: checks +1; the K230 console `job: CHECK rtc`), DONE back, the
    K230 still on (USB).
 4. **Again, on its interval:** the next one 60 s +- 5 s later.
+4b. **The answer's `next` (planned (5.3.30), not run):** a leak check's answer with `next` 120 (the server's test
+    switch): the BL616's next leak check 120 s after that `DONE`, not on the interval; `next` -1: back on the
+    interval (the next slot, DESIGN.md 5.3.23); the `checkin` in `DONE` taken at once, before the BL616's next
+    check-in. The BL616 side in depth (reset, battery, noserver): test153.
 5. **Back to the defaults:** `PUT {"checkin":0,"leakcheck":0}`: the board back on 60 s / 86400 s.
 
 ## Pass

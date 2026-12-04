@@ -5,7 +5,7 @@
  * to on_event().
  *
  * A wrong WPA2 key on hardware (tests/test106, 2026-10-30): the connect indication holds 0/0, the
- * SDK's firmware status 33 (no EAPOL 3/4) tells it: wchk_join_failure() reads all three.
+ * SDK's firmware status 33 (no EAPOL 3/4) tells it: wifi_chk_join_failure() reads all three.
  */
 #include "wifi_check.h"
 
@@ -36,7 +36,7 @@
 #include "wall_clock.h"
 #include "wifi_link.h"
 
-#define DBG_TAG "WCHK"
+#define DBG_TAG "WIFI_CHK"
 #include "log.h"
 
 #define EV_READY        (1u << 0)
@@ -57,7 +57,7 @@ static EventGroupHandle_t evg;
 static struct wifi_check_link run_link;      /* this run's AP and step times (metrics.c reports them) */
 static SemaphoreHandle_t one_run;        /* the BLE check and a presence check-in share the station */
 
-const struct wifi_check_target wifi_check_probe = { WCHK_PROBE_HOST, "80", WCHK_PROBE_PATH, 204, NULL, 0 };
+const struct wifi_check_target wifi_check_probe = { WIFI_CHK_PROBE_HOST, "80", WIFI_CHK_PROBE_PATH, 204, NULL, 0 };
 
 static void on_event(int code)
 {
@@ -218,16 +218,16 @@ static enum wifi_check_state internet(const struct wifi_check_target *t, uint16_
     hints.ai_family = AF_INET;
     hints.ai_socktype = SOCK_STREAM;
     if (lwip_getaddrinfo(t->host, t->port, &hints, &ai) != 0 || ai == NULL)
-        return WCHK_NO_DNS;
+        return WIFI_CHK_NO_DNS;
     int fd = probe_connect(ai);
     lwip_freeaddrinfo(ai);
     if (fd < 0)
-        return WCHK_NO_INTERNET;
+        return WIFI_CHK_NO_INTERNET;
     tls_on = tls_target(t);
     if (tls_on && !tls_link_start(fd)) {
         tls_on = false;
         (void)lwip_close(fd);            /* no session: nothing goes out plain to the server */
-        return WCHK_NO_INTERNET;
+        return WIFI_CHK_NO_INTERNET;
     }
     int sink_status = -1;
     bool streamed = false;
@@ -243,7 +243,7 @@ static enum wifi_check_state internet(const struct wifi_check_target *t, uint16_
             take_time(buf);              /* buf is static: only this answer's headers; verified sessions only */
         const char *b = t->sink && n > 0 ? strstr(buf, "\r\n\r\n") : NULL;
         if (b) {
-            sink_status = wchk_http_status(buf, (size_t)n);
+            sink_status = wifi_chk_http_status(buf, (size_t)n);
             if (sink_status == t->expect) {
                 b += 4;
                 streamed = t->sink((const uint8_t *)b, (size_t)(buf + n - b), t->sink_arg);
@@ -258,23 +258,23 @@ static enum wifi_check_state internet(const struct wifi_check_target *t, uint16_
     (void)lwip_close(fd);               /* the answer is read: a close error changes nothing */
     if (t->sink) {                       /* the sink checks the length and the checksum itself */
         if (sink_status == t->expect)
-            return streamed ? WCHK_INTERNET : WCHK_NO_INTERNET;
+            return streamed ? WIFI_CHK_INTERNET : WIFI_CHK_NO_INTERNET;
         *detail = sink_status < 0 ? 0 : (uint16_t)sink_status;
-        return n == 0 ? WCHK_NO_INTERNET : WCHK_CAPTIVE;
+        return n == 0 ? WIFI_CHK_NO_INTERNET : WIFI_CHK_CAPTIVE;
     }
     if (n == 0)
-        return WCHK_NO_INTERNET;
-    int status = wchk_http_status(buf, (size_t)n);
+        return WIFI_CHK_NO_INTERNET;
+    int status = wifi_chk_http_status(buf, (size_t)n);
     if (status == t->expect) {
         if (t->body) {
             buf[n] = 0;
             const char *b = strstr(buf, "\r\n\r\n");
             snprintf(t->body, t->body_cap, "%s", b ? b + 4 : "");
         }
-        return WCHK_INTERNET;
+        return WIFI_CHK_INTERNET;
     }
     *detail = status < 0 ? 0 : (uint16_t)status;
-    return WCHK_CAPTIVE;
+    return WIFI_CHK_CAPTIVE;
 }
 
 /* a kept crash record to the server, while the link is up; cleared only on the server's 200 (a lost answer: sent
@@ -286,7 +286,7 @@ static void send_crash(void)
     uint32_t count;
     uint16_t d;
 
-    if (api_crash_target(&c, path, form, &count) && internet(&c, &d) == WCHK_INTERNET)
+    if (api_crash_target(&c, path, form, &count) && internet(&c, &d) == WIFI_CHK_INTERNET)
         crash_rec_sent(count);
 }
 
@@ -353,20 +353,20 @@ enum wifi_check_state wifi_check_run(const char *ssid, size_t ssid_len, const ch
     (void)xEventGroupClearBits(evg, 0xFF);   /* the old bits, not an error */
     memset(&run_link, 0, sizeof(run_link));
     uint32_t t0 = (uint32_t)xTaskGetTickCount();
-    progress(WCHK_JOINING, 0);
+    progress(WIFI_CHK_JOINING, 0);
     wifi_link_local_begin(on_event);
     if (!wait(EV_READY, READY_MS)) {
-        st = WCHK_JOIN_FAILED;
+        st = WIFI_CHK_JOIN_FAILED;
         goto out;
     }
     if (!leave()) {                        /* a K230 session may have left it joined, or retrying a network */
-        st = WCHK_BUSY;
+        st = WIFI_CHK_BUSY;
         goto out;
     }
 
     struct seen s = { ssid, ssid_len, false, 0, 0, { 0 } };
     if (!ssid_seen(&s, FAST_TU) && !ssid_seen(&s, 0)) {   /* the full dwell before "not seen" */
-        st = WCHK_NOT_FOUND;
+        st = WIFI_CHK_NOT_FOUND;
         goto out;
     }
     run_link.rssi = s.rssi;
@@ -388,7 +388,7 @@ enum wifi_check_state wifi_check_run(const char *ssid, size_t ssid_len, const ch
     p.quick_connect = 1;
     (void)xEventGroupClearBits(evg, EV_CONNECTED | EV_DISCONNECTED | EV_GOT_IP | EV_IP_TIMEOUT);   /* the old bits */
     if (wifi_mgmr_sta_connect(&p) != 0) {
-        st = WCHK_JOIN_FAILED;
+        st = WIFI_CHK_JOIN_FAILED;
         goto out;
     }
     EventBits_t b = wait(EV_CONNECTED | EV_DISCONNECTED, JOIN_MS);
@@ -398,29 +398,29 @@ enum wifi_check_state wifi_check_run(const char *ssid, size_t ssid_len, const ch
         memset(&info, 0, sizeof(info));
         (void)wifi_mgmr_sta_connect_ind_stat_get(&info);   /* zeroed above: a failed read gives 0/0 */
         uint16_t fw = wifi_mgmr_sta_info_status_code_get();
-        st = wchk_join_failure(fw, info.status_code, info.reason_code, detail);
+        st = wifi_chk_join_failure(fw, info.status_code, info.reason_code, detail);
         LOG_I("join failed: fw %u status %u reason %u\r\n", fw, info.status_code, info.reason_code);
         goto out;
     }
 
-    progress(WCHK_ADDRESS, 0);
+    progress(WIFI_CHK_ADDRESS, 0);
     if (!got_address()) {
-        st = WCHK_NO_ADDRESS;
+        st = WIFI_CHK_NO_ADDRESS;
         goto out;
     }
     run_link.dhcp_ms = (uint32_t)xTaskGetTickCount() - t0 - run_link.scan_ms - run_link.join_ms;
-    progress(WCHK_INTERNET, 0);
+    progress(WIFI_CHK_INTERNET, 0);
     st = internet(t, detail);
-    if (st == WCHK_INTERNET && api != NULL && internet(api, detail) != WCHK_INTERNET)
-        st = WCHK_NO_API;                  /* the internet works: the API's own failure (detail its status, 0 none) */
-    if (st == WCHK_INTERNET && (api != NULL || t->api))
+    if (st == WIFI_CHK_INTERNET && api != NULL && internet(api, detail) != WIFI_CHK_INTERNET)
+        st = WIFI_CHK_NO_API;                  /* the internet works: the API's own failure (detail its status, 0 none) */
+    if (st == WIFI_CHK_INTERNET && (api != NULL || t->api))
         send_crash();                      /* the first contact with the API sends a kept record (DESIGN.md 5.3.3) */
 
 out:
     if (api != NULL || t->api)
-        metrics_checkin(st == WCHK_INTERNET);   /* the counters it reported start again, or a failure counts */
+        metrics_checkin(st == WIFI_CHK_INTERNET);   /* the counters it reported start again, or a failure counts */
     LOG_I("check of \"%.*s\": state 0x%02x detail %u\r\n", (int)ssid_len, ssid, st, *detail);
-    if (!leave())                          /* the next check answers WCHK_BUSY, a K230 join reports FAILED */
+    if (!leave())                          /* the next check answers WIFI_CHK_BUSY, a K230 join reports FAILED */
         LOG_W("station stayed busy after the check\r\n");
     wifi_link_local_end();
     wifi_link_release(WIFI_OWNER_CHECK);

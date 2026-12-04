@@ -1,3 +1,15 @@
-10:45:13 test129-app-power-signal-icons: 4 metric rows MISSING: each change -> its icon, Current idle / during (min / avg / peak), Power, energy per operation, Temperature die / board (start / peak / end)
-10:45:14 OBSTACLE no Android phone on adb: neither /home/vkorehovs/.leakcam_phone nor the relay app's /adb answered (phone off Wi-Fi?)
-10:45:14 test129-app-power-signal-icons: FAIL; filled 0: -; still MISSING 4: each change -> its icon, Current idle / during (min / avg / peak), Power, energy per operation, Temperature die / board (start / peak / end); run in HISTORY.md - README Status/Result by hand
+08:43:23 test129-app-power-signal-icons: 4 metric rows MISSING: each change -> its icon, Current idle / during (min / avg / peak), Power, energy per operation, Temperature die / board (start / peak / end)
+08:43:33 CHECK pass no network: the setup firmware on USB 5 s
+08:43:38 CHECK pass USB power: the plug icon 2 s, row ('plug', 4, -33)
+08:43:38 CHECK pass signal as bars, matching the dB value 4 bars at -33 dBm
+08:43:44 CHECK pass long press on the bars: the dB value -38 dBm
+08:43:44 phone: relay 0.2 s (http)
+08:43:44 relay box: unplugged (unplug USB-C 1 (the cell stays in))
+08:43:53 CHECK pass on battery: the battery icon 8 s, row ('battery', 4, -27)
+08:43:53 phone: relay 0.4 s (http)
+08:43:53 relay box: plugged (plug USB-C 1 back in)
+08:44:00 sample after the checks {'board': None, 'bl_mem': (130568, 117316, 121432, 103, 76820, 18, 0)}
+08:44:14 phone: app 12.7 s
+08:44:20 CHECK pass end: the real network set again, the full firmware full
+clean_media: removed 0 files (0 MB), kept 6 ids
+08:44:23 test129-app-power-signal-icons: PASS; filled 0: -; still MISSING 4: each change -> its icon, Current idle / during (min / avg / peak), Power, energy per operation, Temperature die / board (start / peak / end); run in HISTORY.md - README Status/Result by hand

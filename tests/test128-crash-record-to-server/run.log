@@ -1,15 +1,15 @@
-08:26:48 step 1: `crash test`, console back in 11.0 s
-08:26:52 PASS step 1: exception at the server, cleared on the board 4.0 s after the console was back; full 0.6+gfcb2d5b-dirty-202611131953 #1; decoded mepc: cmd_crash
-08:27:07 step 2: `crash hang`, console back in 14.7 s
-08:27:08 PASS step 2: watchdog hang at the server, cleared on the board 0.6 s after the console was back; full 0.6+gfcb2d5b-dirty-202611131953 #1; decoded mepc: cmd_crash
-08:27:10 step 3: server stopped
-08:28:02 FAIL step 3: kept on the board while the server is down 
-08:28:03 step 3: server started
-08:28:05 PASS step 3: sent at the check-in once the server is back, one copy 0.2 s after the server was back; 1 new on the server
-08:28:28 step 5: crashed in the full firmware; in the setup firmware after 7.9 s; switch_to_full: no check (7.9 s)
-08:28:28 step 5: the setup firmware holds None
-08:28:37 FAIL step 5: the setup firmware's check sent the full firmware's record 0.1 s; full 0.6+gfcb2d5b-dirty-202611131953 #1, decoded mepc: cmd_crash
-08:28:37 PASS step 5: then the hand-over to the full firmware 0 s
-08:29:04 step 7: two crashes, board: crash #2 (full 0.6+gfcb2d5b-dirty-202611131953): exception in task 'shell_task' at 7216 ms; mcause 0x38000002 mepc 0xa00f2076 mtval 0x00000000 ra 0xa00f2076 sp 0x62fddb24
-08:29:08 PASS step 7: one record with count 2 [('full 0.6+gfcb2d5b-dirty-202611131953', 2)]
-08:29:08 FAIL (2): ['step 3: kept on the board while the server is down', "step 5: the setup firmware's check sent the full firmware's record"]
+20:58:55 step 1: `crash test`, console back in 11.8 s
+20:58:59 PASS step 1: exception at the server, cleared on the board 3.9 s after the console was back; full 0.6+g28466a3-dirty-202611192041 #1; decoded mepc: cmd_crash
+20:59:11 step 2: `crash hang`, console back in 11.4 s
+20:59:15 PASS step 2: watchdog hang at the server, cleared on the board 3.8 s after the console was back; full 0.6+g28466a3-dirty-202611192041 #1; decoded mepc: cmd_crash
+20:59:17 step 3: server stopped
+20:59:41 PASS step 3: kept on the board while the server is down crash #1 (full 0.6+g28466a3-dirty-202611192041): exception in task 'shell_task' at 9649 ms; mcause 0x38000002 mepc 0xa00f23dc mtval 0x00000000 ra 0xa00f23dc sp 0x62fddc64
+20:59:44 step 3: server started
+20:59:46 PASS step 3: sent at the check-in once the server is back, one copy 0.8 s after the server was back; 1 new on the server
+21:00:06 step 5: crashed in the full firmware; in the setup firmware after 7.9 s; switch_to_full: no check (8.0 s)
+21:00:07 step 5: the setup firmware holds crash #1 (full 0.6+g28466a3-dirty-202611192041): exception in task 'shell_task' at 23181 ms; mcause 0x38000002 mepc 0xa00f23dc mtval 0x00000000 ra 0xa00f23dc sp 0x62fddc64
+21:00:20 PASS step 5: the setup firmware's check sent the full firmware's record 0.1 s; full 0.6+g28466a3-dirty-202611192041 #1, decoded mepc: cmd_crash
+21:00:20 PASS step 5: then the hand-over to the full firmware 0 s
+21:00:47 step 7: two crashes, board: crash #2 (full 0.6+g28466a3-dirty-202611192041): exception in task 'shell_task' at 3959 ms; mcause 0x38000002 mepc 0xa00f23dc mtval 0x00000000 ra 0xa00f23dc sp 0x62fddc64
+21:00:51 PASS step 7: one record with count 2 [('full 0.6+g28466a3-dirty-202611192041', 2)]
+21:00:51 PASS

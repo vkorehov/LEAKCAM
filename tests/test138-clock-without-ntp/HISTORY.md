@@ -4,6 +4,41 @@ Earlier runs, superseded findings and obstacles, newest first. Current state: RE
 
 ## Runs
 
+### Automated run 2026-11-20 (run.py, 39 s): pass
+
+11/11 checks pass.
+
+
+### Automated run 2026-11-20 (run.py, 55 s): **FAIL**
+
+9/11 checks pass. Failed: the BL616 30 s ahead: the K230 steps to its next frame (logged about -30 s off) (no clock line); the K230 follows back (about +30 s off before) (clock: 1795158938 from the BL616 (was -31 s off)).
+
+
+### Automated run 2026-11-19 (run.py, 100 s): **FAIL**
+
+9/11 checks pass. Failed: the BL616 30 s ahead: the K230 steps to its next frame (logged about -30 s off) (no clock line); the K230 follows back (about +30 s off before) (clock: 1795119884 from the BL616 (was -30 s off)).
+
+
+### Automated run 2026-11-14 (run.py, 36 s): pass
+
+11/11 checks pass.
+
+
+### Automated run 2026-11-14 (run.py, 50 s): pass
+
+11/11 checks pass.
+
+
+### Automated run 2026-11-14 (run.py, 49 s): pass
+
+11/11 checks pass.
+
+
+### Automated run 2026-11-14 (run.py, 53 s): **FAIL**
+
+9/11 checks pass. Failed: the BL616 30 s ahead: the K230 steps to its next frame (logged about -30 s off) (no clock line); the K230 follows back (about +30 s off before) (clock: 1794649288 from the BL616 (was -58959688 s off)).
+
+
 ### Automated run 2026-11-14 (run.py, 46 s): **FAIL**
 
 10/11 checks pass. Failed: the K230 follows back (about +30 s off before) (clock: 1794645047 from the BL616 (was -58955447 s off)).
@@ -141,6 +176,10 @@ Earlier runs, superseded findings and obstacles, newest first. Current state: RE
 
 ## Obstacles
 
+- 2026-11-20 07:15 UTC: step 6 "no clock line", step 7 got step 6's line (was -31 s off), the same pattern since
+  2026-11-1x -> bl616_frame() waited 5 s for the check's DONE, a check takes ~14 s (mocked answer): the next
+  `leak check` found one running and sent no frame -> it waits up to 40 s for the DONE. (The earlier
+  "late clock line from the slow real net" reading was only part of it.)
 - **2026-11-07, the K230 shell's `date` is not the program's clock:** set there 30 s behind, `date` read -31 s but the
   running program saw no difference and stepped nothing (step 6 FAIL). The rule is driven from the BL616's clock
   instead (`clock <unix s>`).

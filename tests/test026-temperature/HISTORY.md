@@ -2,6 +2,12 @@
 
 Earlier runs, superseded findings and obstacles, newest first. Current state: README.md.
 
+## Superseded (2026-11-17, DESIGN.md 5.3.30): board-side design superseded
+
+DESIGN.md 5.3.30 (2026-11-17): no change net runs on the K230 (test013 retired), so the planned "under the KPU change
+net in a loop" load left the open steps. Measured figures with the KPU busy stay where they are (Status, Runs); they
+describe the chip, not the product's load.
+
 ## Runs
 
 ### Automated run 2026-11-11 (run.py, 1343 s): pass

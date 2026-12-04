@@ -22,6 +22,9 @@
         <!-- the service (and its remote port) again after a phone restart -->
         <!-- LOCKED_BOOT_COMPLETED: at boot before the first unlock (BOOT_COMPLETED waits for the PIN; Wi-Fi is already up),
              so the port and Wireless debugging come back with no hand on the phone (the harness unlocks it itself) -->
+        <!-- RelayService.Keeper's watch: starts the service if it is not running (Wi-Fi up, at most a minute apart) -->
+        <service android:name=".WatchJob" android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />

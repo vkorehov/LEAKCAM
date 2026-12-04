@@ -1,6 +1,7 @@
 #include "leak_check.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "FreeRTOS.h"
@@ -11,7 +12,9 @@
 #include "bl616_common.h"   /* ENABLE */
 #include "shell.h"
 
+#include "api.h"
 #include "board_pins.h"
+#include "device_id.h"
 #include "capture.h"
 #include "hbn_sleep.h"
 #include "k230_session.h"
@@ -21,6 +24,7 @@
 #include "thresholds.h"
 #include "usb_full.h"
 #include "usb_power.h"
+#include "wall_clock.h"
 
 /* the reference is vio_sel x 50 mV, the scaling factor has no effect (tests/test034): the server's probe threshold,
  * 1100 mV by default (thresholds.h); dry the node sits at 1.65 V */
@@ -29,14 +33,20 @@
 #define CHECK_S       86400     /* until the server says otherwise (DESIGN.md 5.3.12) */
 #define CHECK_MIN_S   10        /* the bench's shortest (tests run at it: test108); a check takes a few s */
 #define CHECK_MAX_S   (7 * 86400)
-#define JOB_MAX_MS    60000     /* on battery: no DONE by then = the check failed, the K230 off */
+#define JOB_MAX_MS    75000     /* no DONE by then = the check failed (on battery also the K230 off) (per check: a
+                                 * follow-up kept on starts it anew, DESIGN.md 5.3.30); capture + upload + the
+                                 * K230's 45 s wait for the answer on the bench PC (user, 2026-11-18) */
+#define KEEP_ON_S     60        /* a follow-up this soon: the K230 stays on and takes it itself (a boot costs more) */
+#define SLOT_S        1800      /* an RTC check's slot: its time of day to the nearest 30 min (the server's "before") */
 
 static volatile uint32_t check_s = CHECK_S;
 static volatile bool busy;
 static uint64_t busy_since;                /* core timer ms: within this boot (a check never spans a sleep) */
 static unsigned checks, wet_edges;
-static char last[48];                    /* "unfocused,unfocused,100,100" and room */
+static char last[48];                    /* "noserver,noserver,n=-1,c=-1" and room */
 static int armed_mv;                       /* the comparator's reference as armed (`leak`, tests/test142) */
+static char asked[12];                     /* the running check's reason: asked again after a K230 FATAL */
+static bool retried;                       /* this check was asked again once */
 
 bool leak_check_wet(void)
 {
@@ -75,29 +85,66 @@ static void request(const char *why)
 {
     busy = true;
     busy_since = bflb_mtimer_get_time_ms();
-    checks++;
+    if (why != asked) {                          /* a new check (not the retry below) */
+        checks++;
+        retried = false;
+        snprintf(asked, sizeof(asked), "%s", why);
+    }
+    /* CHECK <why>,<device>,<host>,<port>,<slot>: where the K230 uploads the pictures (POST /v1/devices/<id>/check,
+     * DESIGN.md 5.3.30); the slot (HHMM UTC) only for the RTC's checks, "-" for the probe's, humidity's, asked ones */
+    char arg[72], slot[8] = "-";
+    uint32_t now = wall_clock_now();
+    if (!strcmp(why, "rtc") && now) {
+        uint32_t day = (now + SLOT_S / 2) % 86400 / SLOT_S * SLOT_S;
+        snprintf(slot, sizeof(slot), "%02lu%02lu", (unsigned long)(day / 3600), (unsigned long)(day % 3600 / 60));
+    }
+    snprintf(arg, sizeof(arg), "%s,%s,%s,%s,%s", why, device_id(), API_HOST, API_MEDIA_PORT, slot);
     if (k230_session_active()) {
-        printf("leak: check %s: CHECK to the running K230\r\n", why);
-        k230_session_check(why);
+        printf("leak: check %s: CHECK to the running K230\r\n", arg);
     } else {
-        printf("leak: check %s: K230 session\r\n", why);
+        printf("leak: check %s: K230 session\r\n", arg);
         k230_session_start(why, usb_full_cmd);   /* the cable's commands too, should a phone be plugged meanwhile */
     }
+    k230_session_check(arg);                     /* sent once the K230 runs (after its WAKE) */
 }
 
+/* a DONE field "<key>=<n>": its value, or `none` without it */
+static long field(const char *args, const char *key, long none)
+{
+    char k[8];
+    snprintf(k, sizeof(k), ",%s=", key);
+    const char *p = strstr(args, k);
+    return p ? strtol(p + strlen(k), NULL, 10) : none;
+}
+
+/* DONE,<cam0>,<cam1>,n=<next s>,c=<checkin s> (DESIGN.md 5.3.30, 5.4): each camera's upload (sent / failed /
+ * noserver) and the server's answer: the next pictures in n s (-1: none, the next slot), check-ins every c s (-1: the
+ * BL616's own). Untagged fields are ignored (a K230 of the old format sent focus percentages there) */
 void leak_check_done(const struct link_msg *m)
 {
     snprintf(last, sizeof(last), "%s", m->args);
-    bool changed = strstr(m->args, "changed") != NULL, w = leak_check_wet();
+    long next = field(m->args, "n", -1), every = field(m->args, "c", -1);
+    bool w = leak_check_wet();
     printf("leak: DONE %s %lu ms after the ask, probe %s\r\n", m->args,
            busy ? (unsigned long)(bflb_mtimer_get_time_ms() - busy_since) : 0UL, w ? "wet" : "dry");
     metrics_job(m->args);
+    if (every > 0)
+        presence_checkin((uint32_t)every);       /* at once: a leak just opened answers c=15 */
+    if (next > KEEP_ON_S) {
+        hbn_sleep_leak_set(rtc_clock_s() + (uint32_t)next);   /* the follow-up's RTC wake, kept in HBN RAM */
+        printf("leak: follow-up in %ld s (RTC)\r\n", next);
+    } else if (next > 0) {
+        /* the K230 stays on and takes it itself; its DONE comes after it: the job's time cap starts anew then */
+        busy_since = bflb_mtimer_get_time_ms() + (uint64_t)next * 1000;
+        printf("leak: follow-up in %ld s, the K230 kept on\r\n", next);
+        return;
+    }
     busy = false;
-    if (changed || w)
-        presence_now();                          /* the server sees it at once, with the job in the check-in */
-    /* on battery the K230 only for the check (DESIGN.md 5.3.12); kept on for pictures being taken, and after a change
-     * or a wet probe for the check-in's answer, whose leak record it takes at once (capture.c ends it otherwise) */
-    if (!usb_present() && !capture_busy() && !changed && !w)
+    if (w)
+        presence_now();                          /* the server sees the probe at once */
+    /* on battery the K230 only for the check (DESIGN.md 5.3.12); kept on for pictures being taken and a wet probe's
+     * check-in answer (its leak record: capture.c ends it otherwise) */
+    if (!usb_present() && !capture_busy() && !w)
         k230_session_stop("leak check done");
 }
 
@@ -158,10 +205,23 @@ static void watch_task(void *arg)
             if (!busy)
                 request("rtc");
         }
-        if (busy && !usb_present() && bflb_mtimer_get_time_ms() - busy_since > JOB_MAX_MS) {
+        /* the K230's program ended with a FATAL (a failed allocation or grab: it never reopens the cameras, DESIGN.md
+         * 5.3.30) while the check ran: asked again once on a fresh K230 (user 2026-11-19, tests/test161); the crash
+         * record keeps the FATAL line. A second failure: the check failed (the time cap below) */
+        if (busy && !retried && !k230_session_active() && k230_session_fatal()) {
+            retried = true;
+            printf("leak: the K230 ended with a FATAL during the check: asked again on a fresh K230\r\n");
+            request(asked);
+        }
+        /* no DONE in time: the check failed, on USB too (2026-11-18: the first check after a K230 NAND flash never got
+         * its DONE and, on USB without this end, every later `leak check` answered "a check is running" for good);
+         * only on battery the K230 goes off, on USB it stays on (DESIGN.md 5.3.11). Signed: a kept-on follow-up
+         * starts in the future */
+        if (busy && (int64_t)(bflb_mtimer_get_time_ms() - busy_since) > JOB_MAX_MS) {
             printf("leak: no DONE %u s after the ask: the check failed\r\n", JOB_MAX_MS / 1000);
             busy = false;
-            k230_session_stop("leak check: no DONE");
+            if (!usb_present())
+                k230_session_stop("leak check: no DONE");
         }
         vTaskDelay(pdMS_TO_TICKS(POLL_MS));
     }

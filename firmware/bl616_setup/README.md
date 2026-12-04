@@ -8,6 +8,10 @@ setup (to come: the K230 powered with a relay image only while a phone is plugge
 mode needs.
 Rules and obstacles: skill bl616-ble-low-power.
 
+**Every fix or change here is made in the cat feeder's setup firmware too, in the same piece of work** (user,
+2026-11-26: "setup firmware always fix in two projects"): `~/cat-feeder/firmware/bl616_setup` and `bl616_common`, a
+copy of this one without the K230 parts; both built.
+
 | File | Does |
 |---|---|
 | main.c | the start, then the sleep (or the switch to the full firmware when USB power is present) |

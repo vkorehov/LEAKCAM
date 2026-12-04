@@ -174,3 +174,8 @@ bool usb_setup_active(void)
 {
     return k230_session_active();
 }
+
+bool usb_setup_authed(void)
+{
+    return authed && k230_session_active();
+}

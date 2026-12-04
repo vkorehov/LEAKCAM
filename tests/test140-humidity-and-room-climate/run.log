@@ -1,33 +1,26 @@
-10:45:44 test140-humidity-and-room-climate: 0 metric rows MISSING: none
-10:45:58 CHECK pass USB: a reading, the board warm, not the room climate now
+09:32:16 test140-humidity-and-room-climate: 0 metric rows MISSING: none
+09:32:30 CHECK pass USB: a reading, the board warm, not the room climate now
 bouffalolab />
-bouffalolab />climate: now: 45.2 C 25.3 %RH, warm 0 s
-10:46:08 CHECK pass USB: the check-in carries t/rh and quiet ~0 t 457, rh 252, quiet 0
-10:46:44 phone: adb logcat timed out: reconnecting
-Traceback (most recent call last):
-  File "/home/vkorehovs/k230d-hw/LEAKCAM/tests/test140-humidity-and-room-climate/run.py", line 117, in <module>
-    if hand("USB-C 1 out (the board on its battery)", "battery") is None:
-       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/vkorehovs/k230d-hw/LEAKCAM/tools/test-runner/phone.py", line 473, in hand
-    if relay(RELAY_STEPS[word], RELAY_GAPS.get(word)):
-       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/vkorehovs/k230d-hw/LEAKCAM/tools/test-runner/phone.py", line 409, in relay
-    res = _relay_once(cmds, gaps)     # dropped by the app: the second request connects anew; the end state is
-          ^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/vkorehovs/k230d-hw/LEAKCAM/tools/test-runner/phone.py", line 453, in _relay_once
-    m = re.search(rf"RESULT {re.escape(rid)} (\{{.*\}})", adb("logcat", "-d", "-s", "LeakcamRelay:I", secs=15))
-                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/vkorehovs/k230d-hw/LEAKCAM/tools/test-runner/phone.py", line 157, in adb
-    return subprocess.run(["adb", *a], capture_output=True, text=True, timeout=secs).stdout
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/usr/lib/python3.12/subprocess.py", line 550, in run
-    stdout, stderr = process.communicate(input, timeout=timeout)
-                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/usr/lib/python3.12/subprocess.py", line 1209, in communicate
-    stdout, stderr = self._communicate(input, endtime, timeout)
-                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/usr/lib/python3.12/subprocess.py", line 2116, in _communicate
-    self._check_timeout(endtime, orig_timeout, stdout, stderr)
-  File "/usr/lib/python3.12/subprocess.py", line 1253, in _check_timeout
-    raise TimeoutExpired(
-subprocess.TimeoutExpired: Command '['adb', 'logcat', '-d', '-s', 'LeakcamRelay:I']' timed out after 15 seconds
+bouffalolab />climate: now: 45.4 C 22.9 %RH, warm 0 s
+09:32:32 CHECK pass USB: the check-in carries t/rh and quiet ~0 t 455, rh 229, quiet 0
+09:32:34 phone: relay 0.3 s (http), error write failed
+09:32:36 phone: relay 1.6 s (http)
+09:32:36 relay box: battery (USB-C 1 out (the board on its battery))
+09:32:39 CHECK pass battery: cool once the K230 is off 4 s after the unplug
+09:32:52 CHECK pass battery, cool >= 10 s: the reading is the room's climate now
+bouffalolab />
+bouffalolab />climate: now: 44.9 C 22.8 %RH, cool 14 s: the roo
+09:32:53 CHECK pass battery: the check-in carries troom/rhroom (that reading), roomago, quiet >= window troom 447, rhroom 228, roomago 1, quiet 16 (reading (449, 228))
+09:33:01 CHECK pass battery: the leak check's K230 session ran and ended leak: DONE sent,sent,n=-1,c=60 5854 ms after the ask, probe dry
+09:33:03 CHECK pass right after the K230 session: cool < window, no room reading climate now
+bouffalolab />
+bouffalolab />climate: now: 43.8 C 23.3 %RH, cool 0 s
+09:33:04 CHECK pass 84 %RH: no alarm climate now
+bouffalolab />
+bouffalolab />climate: now: 43.6 C 84.0 %RH, cool 3 s
+09:33:27 CHECK pass 90 %RH: the alarm and a K230 leak check `humid` seen
+09:33:28 CHECK pass 90 %RH: the server's leak `humidity high` at once 24.4 s after the reading
+09:33:32 phone: relay 0.2 s (http)
+09:33:32 relay box: usb (USB-C 1 back (the bench))
+09:33:33 CHECK pass USB back: warm again 
+09:34:44 CHECK pass USB back: the K230 up (its WAKE usb) 46 s

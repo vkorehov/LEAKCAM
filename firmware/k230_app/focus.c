@@ -60,7 +60,7 @@ static double area(const uint8_t *y, unsigned stride, unsigned w, unsigned h, in
     return m < 4 ? 0 : (double)e / n / (m * m);
 }
 
-/* the tile grid: AREA squares side by side, centred, every one whole inside the image circle (imgdiff's 0.62 of the
+/* the tile grid: AREA squares side by side, centred, every one whole inside the image circle (0.62 of the
  * width: 10 x 7 = 70 at 2592x1936, only the frame's very corners left out) */
 static unsigned grid(unsigned w, unsigned h, int *x0, int *y0, unsigned *nx)
 {
@@ -140,40 +140,6 @@ static void save(void)                  /* fmu held */
     }
     fprintf(f, "%f %f %d %d %d %d\n", ref[0], ref[1], bad[0], bad[1], pct[0], pct[1]);
     fclose(f);
-}
-
-void focus_judge(int cam, double score)
-{
-    if (cam < 0 || cam >= JOB_CAMS)
-        return;
-    pthread_mutex_lock(&fmu);
-    load();
-    if (ref[cam] > 0) {
-        long p = lround(100 * score / ref[cam]);
-        pct[cam] = p > 999 ? 999 : (int)p;      /* DONE fits the BL616's 32-byte job field (metrics.c) */
-        bad[cam] = pct[cam] < FOCUS_BAD_PCT ? bad[cam] + 1 : 0;
-        save();                         /* the count across power-offs: on battery every check is a new boot */
-    }
-    logmsg("focus: cam%d score %.3f, reference %.3f: %d %%, %d low in a row", cam, score, ref[cam], pct[cam], bad[cam]);
-    pthread_mutex_unlock(&fmu);
-}
-
-int focus_pct(int cam)
-{
-    pthread_mutex_lock(&fmu);
-    load();
-    int p = ref[cam] > 0 ? pct[cam] : -1;
-    pthread_mutex_unlock(&fmu);
-    return p;
-}
-
-bool focus_bad(int cam)
-{
-    pthread_mutex_lock(&fmu);
-    load();
-    bool b = ref[cam] > 0 && bad[cam] >= FOCUS_BAD_N;
-    pthread_mutex_unlock(&fmu);
-    return b;
 }
 
 /* ---------------- the session ---------------- */
@@ -394,8 +360,7 @@ static void frame(const struct cap_cam *c, const uint8_t *y, const uint8_t *uv, 
     seq++;
 }
 
-/* the reference kept: the person's Done (the best score FocusGuide saw); that camera's histories go (its picture
- * moved: the next check stores new ones, "new", not a leak) */
+/* the reference kept: the person's Done (the best score FocusGuide saw) */
 static void keep_reference(int cam, double score)
 {
     pthread_mutex_lock(&fmu);
@@ -405,8 +370,7 @@ static void keep_reference(int cam, double score)
     pct[cam] = 100;
     save();
     pthread_mutex_unlock(&fmu);
-    job_forget(cam);
-    logmsg("focus: cam%d reference %.3f, its histories deleted", cam, score);
+    logmsg("focus: cam%d reference %.3f", cam, score);
 }
 
 struct where {
@@ -463,6 +427,7 @@ int focus_run(const char *host, const char *port, const char *dev, int secs, uns
     shown = -1;
     skipping = false;
     sent = dropped = 0;
+    job_cams();                         /* the cameras first: their open sets up the pool table (media.c videos) */
     jpeg_hw_close();                    /* its VPU pages and pool for the H.265 channel (as media.c's videos) */
     if (h265_open(VENC, JOB_W, JOB_H, 15) != 0) {
         logmsg("focus: no H.265 channel");

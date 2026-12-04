@@ -41,7 +41,7 @@ TIMEOUT_S = 3600
 # test132 (the leak probe wet/dry has no relay), the 0xx link tests.
 ESSENTIAL = ["test135", "test133", "test134", "test108", "test128", "test126", "test138", "test106", "test111",
              "test117", "test129", "test106 --battery", "test117 --battery", "test129 --battery", "test116",
-             "test113", "test140", "test141", "test142", "test109"]
+             "test113", "test140", "test141", "test142", "test109", "test161"]
 
 
 def reset_bl616():
@@ -80,13 +80,18 @@ def product_start():
             time.sleep(0.2)
         print("suite start state: USB-C 1 plugged back by the relay box", flush=True)
     # no simulated leak left on the K230 (test137's cam0=object stayed: every check a leak, 2026-11-09): the scene
-    # and the histories removed (the next check writes them new), then no open leak at the server (its 1-min wake mode
-    # overrides every interval a test sets)
+    # and the histories removed, then no open leak at the server (its wake mode overrides every interval a test sets).
+    # Both cameras on `store` (every check writes its history new, never "changed"): the bench is in the cameras' view
+    # and moves (2026-11-14: test138's own `leak check` read cam1 changed, 8859 of 19602 blocks, as the phone was
+    # picked up; the leak's pictures restarted the K230 and its clock check failed; test142 the same way). The tests
+    # that judge the cameras (test137, test149, test132) remove the file and write their own scene
     from board import K230_PORT, cmd, openp
     if os.path.exists(K230_PORT):
         fd = openp(K230_PORT)
         for f in ("sim", "cam0.hist", "cam1.hist"):
             cmd(fd, f"rm /sdcard/leakcam/{f}", 1, r"msh />")
+        for cam in (0, 1):
+            cmd(fd, f"echo cam{cam}=store /sdcard/leakcam/sim", 1, r"msh />")
         os.close(fd)
     clear_leak(board_id())
     # the bench phone a user of the board: a delete test (test111, test117) left it with none, and the server sent the
@@ -290,6 +295,8 @@ def main():
         if not wedge_check(f"after {name}") or (probe and pr.returncode):
             summary.append(f"{name:40s} BLE CORE WEDGE after this test: batch stopped (see above)")
             break
+    from phone import media_cleanup
+    summary.append(media_cleanup())     # also after tests that do not use harness.Run (user 2026-11-19: "always cleanup")
     print("\n===== summary =====")
     print("\n".join(summary))
 

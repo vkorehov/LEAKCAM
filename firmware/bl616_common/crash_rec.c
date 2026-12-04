@@ -8,8 +8,9 @@
 #include "wdg_guard.h"
 #include "leakcam_version.h"
 
-#define CRASH_MAGIC 0x32415243u    /* "CRA2": the record names its build (an older "CRAS" record reads as none) */
-#define BT_N        24             /* return-address candidates from the stack */
+#define CRASH_MAGIC 0x33415243u    /* "CRA3": msg 72, 16 return addresses (an older "CRA2"/"CRAS" record reads as none) */
+#define BT_N        16             /* return-address candidates from the stack: the 16 the upload sends (api.c); 24
+                                    * until 2026-11-19, the 8 never sent made room for the message (HBN RAM 1 KB) */
 #define SCAN_WORDS  256            /* stack words scanned for them (1 KB) */
 /* the hang detector fires this long after the last feed, before the hardware watchdog resets at WDG_GUARD_MS */
 #define HANG_MS     (WDG_GUARD_MS - 2000u)
@@ -27,7 +28,8 @@ static struct {
      * address (DESIGN.md 5.3.1), and addresses decoded with another build's ELF name wrong but plausible code
      * (tests/test126: cmd_crash in one image, cmd_ble in the other) */
     char image[12], version[36];
-    char msg[40];                           /* a fatal error's own words (crash_rec_fatal, crash_rec_k230) */
+    char msg[72];                           /* a fatal error's own words (crash_rec_fatal, crash_rec_k230): 40 cut the
+                                             * K230's "out of memory: <call>(<size>) from <caller>" (2026-11-19) */
     uint32_t n_bt, bt[BT_N];
 } rec __attribute__((section(".hbn_noinit")));
 

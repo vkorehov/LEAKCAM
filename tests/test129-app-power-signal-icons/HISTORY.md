@@ -4,6 +4,46 @@ Earlier runs, superseded findings and obstacles, newest first. Current state: RE
 
 ## Runs
 
+### Automated run 2026-11-20 (run.py, 60 s): pass
+
+6/6 checks pass.
+
+
+### Automated run 2026-11-19 (run.py, 444 s): **FAIL**
+
+4/6 checks pass. Failed: on battery: the battery icon (not within 90 s, row None); end: the real network set again, the full firmware (None).
+
+
+### Automated run 2026-11-19 (run.py, 55 s): pass
+
+5/5 checks pass.
+
+
+### Automated run 2026-11-14 (run.py, 63 s): pass
+
+6/6 checks pass.
+
+
+### Automated run 2026-11-14 (run.py, 50 s): pass
+
+5/5 checks pass.
+
+
+### Automated run 2026-11-14 (run.py, 48 s): pass
+
+5/5 checks pass.
+
+
+### Automated run 2026-11-14 (run.py, 58 s): pass
+
+6/6 checks pass.
+
+
+### Automated run 2026-11-14 (run.py, 48 s): pass
+
+5/5 checks pass.
+
+
 ### Automated run 2026-11-14 (run.py, 1 s): **FAIL**
 
 not run: no Android phone on adb: neither /home/vkorehovs/.leakcam_phone nor the relay app's /adb answered.
@@ -255,6 +295,8 @@ the full firmware 9 s after). phone.awake() now collapses the shade after unlock
 
 ## Obstacles
 
+- 2026-11-20 06:32 UTC: the battery "not found" of 2026-11-19 21:16-22:07 = bugs/bug-009, RESOLVED: the bench phone's Bluetooth stack (an off/on cleared it; test106 --battery passed after); phone.session_start() now restarts it once per session. The entries below that call it OPEN or a wedge are superseded.
+- 2026-11-19 22:02-22:07 UTC: --battery: the battery icon not within 90 s, the real network not set again at the end -> the runner's wedge check then stopped the batch: a false alarm (the core ticks at 00:18, no WEDGE in the evlog); the battery adverts not received by the phone (OPEN, test106 HISTORY).
 - no Android phone on adb: neither /home/vkorehovs/.leakcam_phone nor the relay app's /adb answered (phone off Wi-Fi?) (2026-11-14, automated run)
 
 - no Android phone on adb: neither /home/vkorehovs/.leakcam_phone nor the relay app's /adb answered (phone off Wi-Fi?) (2026-11-14, automated run)

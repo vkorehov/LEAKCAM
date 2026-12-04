@@ -57,7 +57,7 @@ MILESTONES = [("SPL", b"U-Boot SPL"), ("OpenSBI", b"OpenSBI"), ("RT-Smart", b"Th
 
 
 class Run:
-    def __init__(self, run_py):
+    def __init__(self, run_py, real_net=False):
         self.dir = os.path.dirname(os.path.abspath(run_py))
         self.name = os.path.basename(self.dir)
         self.readme = os.path.join(self.dir, "README.md")
@@ -85,6 +85,20 @@ class Run:
             self.obstacle(why)
             self.finish(f"not run: {why.split(' (')[0]}.", False, switch_off=False)
             sys.exit(1)
+        # the server's answer to the bench board's leak checks mocked in every test (user 2026-11-18: "use mock
+        # answers", "only few tests do real net"): the real net takes ~15.5 s a new picture on the bench PC, so a test
+        # asking checks waited past its windows (2026-11-19: test108's 42 s check, test138's late clock line). next -1,
+        # checkin 0: no follow-up, the check-in interval the real answer gives (server/check.go). real_net=True: judged
+        self.mock_dev = None
+        if not real_net:
+            try:
+                from phone import board_id, check_answer
+                dev = board_id()
+                if dev:
+                    check_answer(dev, -1, 0)
+                    self.mock_dev = dev
+            except Exception as e:
+                log(f"the check answer not mocked: {e}")
 
     # --- which row a key means ---------------------------------------------------------------------------------
     def row(self, key):
@@ -356,6 +370,14 @@ class Run:
             phone_clean()               # the leak cleared, every alert acked, no LEAKCAM notification left
         except Exception:
             pass
+        if getattr(self, "mock_dev", None):
+            try:
+                from phone import check_answer
+                check_answer(self.mock_dev)     # the real judging again after the test
+            except Exception:
+                pass
+        from phone import media_cleanup
+        print(media_cleanup())          # nothing left on the PC: the test's pictures and videos removed, a few newest kept
         if not result.startswith("not run"):
             from phone import wedge
             why = wedge()

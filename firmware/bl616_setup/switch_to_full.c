@@ -68,7 +68,7 @@ static void usb_task(void *arg)
         api_poll_target(&api, path, ssid, sl, NULL, 0);
         enum wifi_check_state st = wifi_check_run(ssid, sl, psk, ps ? pl : 0, &wifi_check_probe, &api, no_progress,
                                                   &detail);
-        if (st == WCHK_INTERNET)
+        if (st == WIFI_CHK_INTERNET)
             switch_now();                   /* never returns on success */
         else {
             usb_check_state = (uint8_t)st;
@@ -151,7 +151,10 @@ static void back_task(void *arg)
     uint32_t s = (uint32_t)(uintptr_t)arg;
     for (;;) {
         vTaskDelay((TickType_t)s * configTICK_RATE_HZ);   /* pdMS_TO_TICKS overflows 32 bits at 6 h */
-        while (ble_pairing_connected() || running)
+        /* a phone in the middle of a setup, over BLE or the cable: the old network is still stored, so the full
+         * firmware's check-in would pass and the phone's setup would end in a reset under it (the cat feeder's
+         * test104, 2026-12-03: its setup firmware switched back 1.7 s into the phone's new setup) */
+        while (ble_pairing_connected() || usb_setup_authed() || running)
             vTaskDelay(pdMS_TO_TICKS(1000));
         printf("switch_to_full: %lu s in setup: back to the full firmware\r\n", (unsigned long)s);
         switch_now();                       /* returns only on a failed partition-table write: try again later */

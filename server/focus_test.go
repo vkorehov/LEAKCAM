@@ -178,6 +178,10 @@ func TestFocusCmd(t *testing.T) {
 	if m := poll(); m["stop"] != true {
 		t.Errorf("no session: %v, want stop", m)
 	}
+	// a Stop with no session running (the person left the screen before the board joined): not kept for the next one
+	must(http.Post(s.URL+"/v1/focus/"+TestID+"/cmd", "application/json", strings.NewReader(`{"stop":true}`)))
+	must(http.Post(s.URL+"/v1/devices/"+TestID+"/focus", "application/json", strings.NewReader(`{"cam":1}`)))
+	must(http.Post(s.URL+"/v1/focus/"+TestID+"/cmd", "application/json", strings.NewReader(`{"stop":true}`)))
 	must(http.Post(s.URL+"/v1/devices/"+TestID+"/focus", "application/json", strings.NewReader(`{"cam":1}`)))
 	r, err := http.Get(s.URL + "/v1/focus/" + TestID + "/live") // the app watches (waits for the board)
 	if err != nil {
@@ -291,12 +295,12 @@ func TestDarkAndIgnoredCamera(t *testing.T) {
 		t.Errorf("used again: told %v, want dark again", flagged())
 	}
 	job("same,changed,100,100")
-	if !open() {
-		t.Error("the other camera's change opened no leak")
+	if !taken() {
+		t.Error("the other camera's change: no pictures asked for the judge")
 	}
 }
 
-// an open leak's check-ins: every 30 s, slower each day without a response, fast again when the person asks the board
+// an open leak's check-ins: every 15 s, slower each day without a response, fast again when the person asks the board
 // for something (LeakSteps; DESIGN.md 5.3.13)
 func TestLeakCheckinBackoff(t *testing.T) {
 	s := testServer(t)
@@ -313,18 +317,18 @@ func TestLeakCheckinBackoff(t *testing.T) {
 	for _, c := range []struct {
 		age  time.Duration
 		want int
-	}{{time.Minute, 30}, {23 * time.Hour, 30}, {25 * time.Hour, 60}, {49 * time.Hour, 300}} {
+	}{{time.Minute, 15}, {23 * time.Hour, 15}, {25 * time.Hour, 60}, {49 * time.Hour, 300}} {
 		if got := pace(c.age); got != float64(c.want) {
 			t.Errorf("a leak open for %v: check-in %v, want %d s", c.age, got, c.want)
 		}
 	}
-	if got := pace(73 * time.Hour); got == float64(300) || got == float64(60) || got == float64(30) {
+	if got := pace(73 * time.Hour); got == float64(300) || got == float64(60) || got == float64(15) {
 		t.Errorf("a leak open for 73 h: still %v s, want the normal check-in", got)
 	}
 	// a response: live video asked two days in
 	must(http.Post(s.URL+"/v1/devices/"+TestID+"/focus", "application/json", strings.NewReader(`{"cam":0}`)))
-	if got := pace(49 * time.Hour); got != float64(30) {
-		t.Errorf("after the person's ask: check-in %v, want 30 s again", got)
+	if got := pace(49 * time.Hour); got != float64(15) {
+		t.Errorf("after the person's ask: check-in %v, want 15 s again", got)
 	}
 }
 
@@ -339,8 +343,8 @@ func TestNoCameraLeakDuringFocus(t *testing.T) {
 	}
 	must(http.Post(s.URL+"/v1/devices/"+TestID+"/focus", "application/json", strings.NewReader(`{"cam":1}`)))
 	checkIn(t, s, url.Values{"full": {"0.6+g1234567"}, "job": {"changed,changed,100,100"}, "jago": {"5"}})
-	if open() {
-		t.Fatal("a camera change with a focus session asked for opened a leak")
+	if taken() {
+		t.Fatal("a camera change with a focus session asked for: pictures asked for the judge")
 	}
 	checkIn(t, s, url.Values{"full": {"0.6+g1234567"}, "job": {"dark,same,-1,100"}, "jago": {"5"}})
 	mu.Lock()
@@ -354,8 +358,8 @@ func TestNoCameraLeakDuringFocus(t *testing.T) {
 	focusEnded[TestID] = time.Now().Add(-time.Minute) // the session over a minute ago
 	mu.Unlock()
 	checkIn(t, s, url.Values{"full": {"0.6+g1234567"}, "job": {"changed,same,100,100"}, "jago": {"5"}})
-	if open() {
-		t.Fatal("a camera change a minute after the session opened a leak")
+	if taken() {
+		t.Fatal("a camera change a minute after the session: pictures asked for the judge")
 	}
 	checkIn(t, s, url.Values{"full": {"0.6+g1234567"}, "probe": {"100"}})
 	if !open() {
@@ -366,8 +370,8 @@ func TestNoCameraLeakDuringFocus(t *testing.T) {
 	focusEnded[TestID] = time.Now().Add(-time.Hour)
 	mu.Unlock()
 	checkIn(t, s, url.Values{"full": {"0.6+g1234567"}, "probe": {"3000"}, "job": {"changed,same,100,100"}, "jago": {"5"}})
-	if !open() {
-		t.Fatal("a camera change an hour after the session opened no leak")
+	if !taken() {
+		t.Fatal("a camera change an hour after the session: no pictures asked for the judge")
 	}
 }
 
@@ -378,4 +382,21 @@ func doReq(method, u, body string) (*http.Response, error) {
 	}
 	req.Header.Set("Content-Type", "application/json")
 	return http.DefaultClient.Do(req)
+}
+
+// an all-clear with no leak open: a job result from before it, on its way with the next check-in, opens none
+func TestClearBeforeResultArrives(t *testing.T) {
+	s := testServer(t)
+	must(http.Post(s.URL+"/v1/devices/"+TestID+"/clear", "", nil))
+	checkIn(t, s, url.Values{"full": {"0.6+g1234567"}, "job": {"changed,same,100,100"}, "jago": {"5"}})
+	if taken() {
+		t.Fatal("a job result from before the all-clear: pictures asked for the judge")
+	}
+	mu.Lock()
+	clearedAt[TestID] = time.Now().Add(-10 * time.Second)
+	mu.Unlock()
+	checkIn(t, s, url.Values{"full": {"0.6+g1234567"}, "job": {"changed,same,100,100"}, "jago": {"5"}})
+	if !taken() {
+		t.Fatal("a job result after the all-clear: no pictures asked for the judge")
+	}
 }

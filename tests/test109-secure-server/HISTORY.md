@@ -2,6 +2,17 @@
 
 Earlier runs, superseded findings and obstacles, newest first. Current state: README.md.
 
+## Superseded (2026-11-17, DESIGN.md 5.3.30): board-side design superseded
+
+DESIGN.md 5.3.30 (2026-11-17): the change nets run on the server, no model is downloaded to the board. Removed from
+README.md (never run):
+
+- Title: "secure server (TLS, device identity, pinned certificate, signed change net)".
+- Intro: TLS for "the per-device change net (`GET /v1/devices/{id}/model`)"; "the change net checked against a signed
+  value".
+- Step 5: "Signed change net: a net with the right SHA-256 but a bad signature is refused (the per-device model
+  download, `GET /v1/devices/{id}/model`, test130 steps 9-11)." Replaced by the K230's check upload over mTLS.
+
 ## Superseded (2026-11-07, DESIGN.md 5.3.12)
 
 The first plan named the first product's requests (`/v1/check` from leakcam_wake, the change net by CRC from
@@ -21,6 +32,16 @@ after a battery loss the first TLS connection trusts the pinned server key. The 
        defined behaviour, no plain fallback.
 
 ## Runs
+
+### Automated run 2026-11-20 (run.py, 46 s): **FAIL**
+
+8/9 checks pass. Failed: provisioned: tls_ca, tls_crt, tls_key in flash match .secrets/pki (length + CRC only) ({'ca': (441, '20f00fcb'), 'crt': (458, 'aba5a9c4')}).
+
+
+### Automated run 2026-11-14 (run.py, 44 s): pass
+
+9/9 checks pass.
+
 
 ### Automated run 2026-11-14 (run.py, 59 s): pass
 
@@ -105,6 +126,9 @@ No run yet.
 
 ## Obstacles
 
+- 2026-11-20 07:19 UTC: "provisioned ... match .secrets/pki" FAIL with only ca + crt read (both matching) -> the
+  board's `provision` read by hand: tls_key len 121 crc 6d896327 = .secrets/pki -> the test's single 3 s read ended
+  before the key line (the first check-in's Wi-Fi log after the runner's reset) -> read again until all three, 5 s each.
 - **2026-11-10 23:45 UTC, the date steps raced the check-in's answer (test side).** session() stopped at the `tls:` line,
   printed at the handshake; the answer with its X-Time comes after it. The clock was read too early (0 after the no-clock
   session) and the late X-Time overwrote the 2049 clock the test set next, so the "2049" session ran with the real clock

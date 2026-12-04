@@ -689,9 +689,9 @@
     #define DEFAULT_KI_LIST {   1.72,   1.72 }
     #define DEFAULT_KD_LIST {  73.96,  73.96 }
   #else
-    #define DEFAULT_KP  31.66   // M303 E0 S230 C8: bi-metal heat break, silicone sock, new heatsink fan, Kapton baffle removed (2026-10-26)
-    #define DEFAULT_KI   3.00
-    #define DEFAULT_KD  83.64
+    #define DEFAULT_KP  27.25   // M303 E0 S240 C8 U1, part fan 50 %: 12 V 40 W heater (2026-11-23; was ~29 W)
+    #define DEFAULT_KI   3.39
+    #define DEFAULT_KD  54.69
   #endif
 #else
   #define BANG_MAX 255    // Limit hotend current while in bang-bang mode; 255=full current
@@ -1513,7 +1513,7 @@
  *     |    [-]    |
  *     O-- FRONT --+
  */
-#define NOZZLE_TO_PROBE_OFFSET { -47, -3, -2.15 }   // X/Y from the old firmware (G28/M114/G30); Z by a paper test on the 80 C bed after a fresh G29, bi-metal heat break (2026-10-19)
+#define NOZZLE_TO_PROBE_OFFSET { -47, -3, -2.35 }   // X/Y from the old firmware (G28/M114/G30); Z by a paper test on the 100 C bed, nozzle 240 C (2026-11-21; -2.15 left holes in the ABS first layer)
 
 // Most probes should stay away from the edges of the bed, but
 // with NOZZLE_AS_PROBE this can be negative for a wider probing area.

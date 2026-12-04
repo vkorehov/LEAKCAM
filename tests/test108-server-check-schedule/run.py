@@ -7,14 +7,13 @@ CHECK lines.
 import json
 import os
 import re
-import subprocess
 import sys
 import time
 import urllib.request
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "test-runner"))
 from harness import Run, bl   # noqa: E402
 from board import K230_PORT, bl_back, cmd, log, openp   # noqa: E402
-from phone import SERVER, board_checkin, board_id, clear_leak, firmware, intervals, server_up   # noqa: E402
+from phone import SERVER, board_checkin, board_id, clear_leak, firmware, intervals, server_start, server_stop, server_up   # noqa: E402
 
 checks = []
 
@@ -103,8 +102,7 @@ if took is not None:
     r.set("Interval taken", f"check-in 5 s taken {took:.1f} s after the PUT; check-ins then {gaps} s apart")
 
 # 2b. kept across a reset (HBN RAM): the server down meanwhile, the board still on 20 s, not the 3600 s default
-pi = ["ssh", "-o", "BatchMode=yes", "pi@192.168.1.159"]
-subprocess.run(pi + ["sudo systemctl stop leakcam-server"], timeout=30)
+server_stop()
 try:
     bl("reboot", 1)
     bl_back(30)                              # the console answering again
@@ -113,7 +111,7 @@ try:
     while not kept and time.time() - t < 30:    # the console back after the reset (its first answer can be lost)
         kept = board_checkin()
 finally:
-    subprocess.run(pi + ["sudo systemctl start leakcam-server"], timeout=30)
+    server_start()
     server_up()
     intervals(dev, checkin=5)                # the server keeps per-device intervals in memory only
 r.fd = openp(K230_PORT)                      # the BL616's ports came back with the reset: the old one is dead
@@ -153,6 +151,9 @@ clear_leak(dev)
 intervals(dev)
 took = wait(lambda: board_checkin() == 60 and leak_state()[0] == 86400, 15)
 check("PUT 0: back on 60 s / 86400 s", took is not None, f"{took:.0f} s" if took is not None else "not in 15 s")
+# a check-in under way holds ~25 KB (TLS) for its second: read once it is over (2026-11-14: 24640 B "lost", read
+# right after the interval change's own check-in began)
+wait(lambda: mem0 and (bl_free() or (0,))[0] >= mem0[0] - 1024, 10)
 mem1 = bl_free()
 check("the BL616's free heap kept", mem0 and mem1 and mem1[0] >= mem0[0] - 1024, f"{mem0} -> {mem1}")
 r.set("Memory BL616", f"BL616 free {mem0} -> {mem1} (free, min); the K230 job's heap: test137")

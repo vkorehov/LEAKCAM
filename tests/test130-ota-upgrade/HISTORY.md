@@ -2,6 +2,19 @@
 
 Earlier runs, superseded findings and obstacles, newest first. Current state: README.md.
 
+## Superseded (2026-11-17, DESIGN.md 5.3.30): board-side design superseded
+
+DESIGN.md 5.3.30 (2026-11-17): no model is downloaded to the board (the change nets run on the server). Steps 9-11
+(never run) removed from README.md; they read:
+
+    9. **The model, per device:** a model for this device ID on the server (and a different default): the check-in
+       answer names this device's model (version, SHA-256, size); `GET /v1/devices/{id}/model` gives that file, another
+       device ID gets the default; the board writes `<name>.new`, checks it, renames it in, keeps `.old`.
+    10. **The model and the image apart:** a model update leaves both slots and `ota_meta` untouched; an image update
+        leaves the model file untouched.
+    11. **A bad model:** one that fails to load or its known-output check: the board falls back to `.old` and reports it;
+        the server's next offer is not retried in a loop (one try per offered version).
+
 ## Runs
 
 ### Regression run 2026-11-07 09:26 (by hand, the server on the Pi): steps 1-2 pass

@@ -2,6 +2,16 @@
 
 ## Runs
 
+### Automated run 2026-11-20 (run.py, 107 s): pass
+
+7/7 checks pass.
+
+
+### Automated run 2026-11-14 (run.py, 102 s): pass
+
+7/7 checks pass.
+
+
 ### Automated run 2026-11-14 (run.py, 43 s): **FAIL**
 
 not run: the relay box did not unplug USB-C 1

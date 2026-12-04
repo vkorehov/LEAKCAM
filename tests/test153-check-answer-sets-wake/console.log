@@ -1,0 +1,425 @@
+    5.128 BL616 leak check
+    5.128   leak check
+    5.128   leak: check rtc,7C3E8262B149,192.168.1.131,8090,2030: CHECK to the running K230
+    5.128   bouffalolab />
+    5.128   bouffalolab />tls: TLSv1.3 TLS1-3-AES-128-GCM-SHA256 in 307 ms, session heap 15920 B
+    5.128   [I][WCHK] check of "VK": state 0x03 detail 0
+    5.128   Disable Auto Reconnect
+    5.128   ��==========================  Keyram Config ========================
+    5.128   ��  start 08 -->> end 11; nVAP 02; max 31
+    5.128   ==========================  Keyram Dump =========================
+    5.128   [id]   MAC Address     Key Len  VLan ID  Default      	Key Hexdump
+    5.128   ==========================  MAC Address =========================
+    5.128       MAC 7C:3E:82:62:B1:49 Mask 00:00:00:00:00:00
+    5.128     BSSID 84:D8:1B:24:0A:3C Mask 00:00:00:00:00:00
+    5.128   [FU]SEND DEAUTH DA: 84:D8:1B:24:0A:3C SA: 7C:3E:82:62:B1:49 BSSID: 84:D8:1B:24:0A:3C rea_code: 3 sn: 948
+    5.128   =================================================================
+    5.128   [AT][RX] Connection Status
+    5.128   [AT][RX]   status_code 19
+    5.128   [AT][RX]   reason_code 0
+    5.128   [AT][RX]   status detail: user disconnect and send deauth
+    5.128   [AT][RX]   state detail: 0x0
+    5.128   [AT][RX]   vif_idx 0
+    5.128   =================================================================
+    5.128   [lwip] default netif cleared
+    5.128   [lwip] netif status callback
+    5.128   �[WPA] CTRL-EVENT-DISCONNECTED bssid=84:D8:1B:24:0A:3C reason=3 locally_generated=1
+    5.128   wpa_supplicant_ctrl_iface_msg_cb: status event sent
+    5.128   �[WPA] CTRL-EVENT-DSCP-POLICY clear_all
+    5.128   �[WPA] CTRL-EVENT-DSCP-POLICY clear_all
+    5.128   �[WPA] CTRL-EVENT-NETWORK-REMOVED 0
+    5.128   �[WPA] CTRL-EVENT-BSS-REMOVED 0 84:D8:1B:24:0A:3C
+    5.128   �[WPA] CTRL-EVENT-DSCP-POLICY clear_all
+    5.128   WiFi disconnect
+    5.128   [I][WIFI] joining "VK"
+    5.128   Disable Auto Reconnect
+    5.128   Not connected
+    5.128   Enable Auto Reconnect
+    5.128   start connecting ... 
+    5.128   ----------------> ldpc_rx:1, ht40:0, vht80:0, he_mcs:1
+    5.128   wpa_supplicant_ctrl_iface_msg_cb: status event sent
+    5.128   wpa_supplicant_ctrl_iface_msg_cb: status event sent
+    5.128   �[WPA] CTRL-EVENT-NETWORK-ADDED 0
+    5.128   WPA network 0: created and configuredwpa_supplicant_ctrl_iface_msg_cb: status event sent
+    5.128   Starting AP scan for specific SSID: VK, ssid_len:2, BSSID: 84:d8:1b:24:0a:3c 
+    5.128   �[WPA] CTRL-EVENT-BSS-ADDED 0 84:D8:1B:24:0A:3C
+    5.128   �[WPA] CTRL-EVENT-SCAN-RESULTS 
+    5.128   �[WPA] Trying to associate with 84:D8:1B:24:0A:3C (SSID='VK' freq=2462 MHz)
+    5.128   wpa_supplicant_ctrl_iface_msg_cb: status event sent
+    5.128   sm_connect_req_handler sm_env.auth_retry_gap = 0
+    5.128   --- OPT rxu_mgmt_ind is detected
+    5.128   [802.11_MODE] Configured 802.11n @ 2.4GHz (mode: 3)
+    5.128   rc_init: station_id=0 format_mod=2 pre_type=0 short_gi=1 max_bw=0
+    5.128   rc_init: nss_max=0 mcs_max=7 r_idx_min=0 r_idx_max=3 no_samples=10
+    5.128   ��No handler found for msg:1d from tsk:0 to tsk:6
+    5.128   [FU]Set timer,state is 5,ongoing++, timeout:512000
+    5.128   [FU]Tx cfm ongoing--, value is 0
+    5.128   [FL]RECV AUTH,sn:1172
+    5.128   [FU]RECV AUTH,sn:1172
+    5.128   [FU]Rx handler,state:5,fctl:0xb0
+    5.128   [FU]Clear timer in auth handler
+    5.128   [FU]Set timer,state is 8,ongoing++, timeout:1024000
+    5.128   [FU]Tx cfm ongoing--, value is 0
+    5.128   [FL]RECV ASSOCRSP,sn:1173
+    5.128   [FU]RECV ASSOCRSP,sn:1173
+    5.128   [FU]Rx handler,state:8,fctl:0x10
+    5.128   [FU]Clear timer in assoc rsp handler
+    5.128   sm_connect_ind sm_env.auth_retry_gap = 0
+    5.128   [lwip] default netif: wl1
+    5.128   [lwip] netif status callback
+    5.128   [FH]fhost_tx_req_do relese this buf(Line:882)!
+    5.128   wpa_supplicant_ctrl_iface_msg_cb: status event sent
+    5.128   �[WPA] Associated with 84:D8:1B:24:0A:3C
+    5.128   �[WPA] CTRL-EVENT-SUBNET-STATUS-UPDATE status=0
+    5.128   �[WPA] STA-RX-EAPOL1
+    5.128   wpa_supplicant_ctrl_iface_msg_cb: status event sent
+    5.128   wpa_supplicant_ctrl_iface_msg_cb: status event sent
+    5.128   �[WPA] STA-TX-EAPOL2
+    5.128   wpa_supplicant_ctrl_iface_msg_cb: status event sent
+    5.128   �[WPA] STA-RX-EAPOL3
+    5.128   wpa_supplicant_ctrl_iface_msg_cb: status event sent
+    5.128   �[WPA] STA-TX-EAPOL4
+    5.128   wpa_supplicant_ctrl_iface_msg_cb: status event sent
+    5.128   wpa_supplicant_ctrl_iface_msg_cb: status event sent
+    5.128   �[WPA] WPA: Key negotiation completed with 84:D8:1B:24:0A:3C [PTK=CCMP GTK=CCMP]
+    5.128   �[WPA] CTRL-EVENT-CONNECTED - Connection to 84:D8:1B:24:0A:3C completed [id=0 id_str=]
+    5.128   wpa_supplicant_ctrl_iface_msg_cb: status event sent
+    5.128   wpa_supplicant_ctrl_iface_msg_cb: status event sent
+    5.128   =================================================================
+    5.128   [AT][RX] Connection Status
+    5.128   [AT][RX]   status_code 0
+    5.128   [AT][RX]   reason_code 0
+    5.128   [AT][RX]   status detail: sm connect ind ok
+    5.128   [AT][RX]   MAC 84:D8:1B:24:0A:3C
+    5.128   [AT][RX]   vif_idx 1
+    5.128   [AT][RX]   ap_idx 0
+    5.128   [AT][RX]   ch_idx 1
+    5.128   [AT][RX]   qos 1
+    5.128   [AT][RX]   aid 6
+    5.128   [AT][RX]   band 2.4G
+    5.128   [AT][RX]   channel 11
+    5.128   =================================================================
+    5.128   Connected
+    5.128   ssid:            VK
+    5.128   passphr:         ********
+    5.128   bssid:           84:D8:1B:24:0A:3C
+    5.128   aid:             6
+    5.128   channel:         11
+    5.128   band:            2.4G
+    5.128   security:        2
+    5.128   Connected
+    5.128   ssid:            VK
+    5.128   passphr:         ********
+    5.128   bssid:           84:D8:1B:24:0A:3C
+    5.128   aid:             6
+    5.128   channel:         11
+    5.128   band:            2.4G
+    5.128   security:        2
+    5.128   Connected
+    5.128   ssid:            VK
+    5.128   passphr:         ********
+    5.128   bssid:           84:D8:1B:24:0A:3C
+    5.128   aid:             6
+    5.128   channel:         11
+    5.128   band:            2.4G
+    5.128   security:        2
+    5.128   leak: DONE sent,sent,n=-1,c=20 1515 ms after the ask, probe dry
+    5.128   [FU]Reject by dup check,sn:1213
+    5.128   [FU]Reject by dup check,sn:1213
+    7.147 K230
+    7.147   [I/bl616.wifi] link 2 -> 1 (, channel 0, 0 dBm)
+    7.147   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,2030
+    7.147   leakcam: job: check: t 1154002 ms, heap +1474560 B
+    7.147   dump dev(0)chn(1) failed.
+    7.147   dump dev(1)chn(1) failed.
+    7.147   leakcam: wb: LEDs on: preset kept (gains r 1056 b 2331); the AWB's last r/b cam0 1093/2324 (0 rounds) cam1 1049/2151 (0 rounds)
+    7.147   [I/bl616.wifi] link 1 -> 2 (VK, channel 11, -48 dBm)
+    7.147   [I/WLAN.mgnt] wifi connect success ssid:
+    7.147   [I/WLAN.lwip] Got IP address : 192.168.1.224
+    7.147   leakcam: wb: LEDs off: preset kept (gains r 1041 b 2475); the AWB's last r/b cam0 1489/1518 (0 rounds) cam1 1551/1542 (0 rounds)
+    7.147   leakcam: job: captured, LEDs, frames 15 / 13, 528.0 / 321.2 ms, LEDs 924 ms, JPEG 412711 / 305557 B, 1183 ms: t 1155187 ms, heap +1474560 B
+    7.147   leakcam: job: sent,sent,n=-1,c=20 (rtc, slot 2030): status 200, upload + answer 231 ms, total 1435 ms: {"cams":["mock","mock"],"checkin":20,"next":-1}
+    7.147   : t 1155437 ms, heap +1474560 B
+    7.147   leakcam: job: done: t 1155438 ms, heap +1474560 B
+   10.429 BL616 leak check
+   10.429   leak check
+   10.429   leak: check rtc,7C3E8262B149,192.168.1.131,8090,2030: CHECK to the running K230
+   10.429   bouffalolab />
+   10.429   bouffalolab />leak: DONE sent,sent,n=120,c=20 1013 ms after the ask, probe dry
+   10.429   leak: follow-up in 120 s (RTC)
+   29.592 BL616 follow-up
+   29.592   leak check
+   29.592   leak: check rtc,7C3E8262B149,192.168.1.131,8090,2030: CHECK to the running K230
+   29.592   bouffalolab />
+   29.592   bouffalolab />leak: DONE sent,sent,n=15,c=20 913 ms after the ask, probe dry
+   29.592   leak: follow-up in 15 s, the K230 kept on
+   29.592   leak: DONE sent,sent,n=-1,c=20 1011 ms after the ask, probe dry
+   31.640 K230
+   31.640   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,2030
+   31.640   leakcam: job: check: t 1161861 ms, heap +1474560 B
+   31.640   dump dev(0)chn(1) failed.
+   31.640   dump dev(1)chn(1) failed.
+   31.640   leakcam: wb: LEDs on: preset kept (gains r 1056 b 2331); the AWB's last r/b cam0 1489/1518 (0 rounds) cam1 1551/1542 (0 rounds)
+   31.640   leakcam: wb: LEDs off: preset kept (gains r 1041 b 2475); the AWB's last r/b cam0 1487/1517 (0 rounds) cam1 1551/1542 (0 rounds)
+   31.640   leakcam: job: captured, LEDs, frames 7 / 5, 528.0 / 321.2 ms, LEDs 390 ms, JPEG 412614 / 304643 B, 641 ms: t 1162502 ms, heap +1474560 B
+   31.640   leakcam: job: sent,sent,n=120,c=20 (rtc, slot 2030): status 200, upload + answer 209 ms, total 912 ms: {"cams":["mock","mock"],"checkin":20,"next":120}
+   31.640   : t 1162773 ms, heap +1474560 B
+   31.640   leakcam: job: done: t 1162774 ms, heap +1474560 B
+   31.640   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,2030
+   31.640   leakcam: job: check: t 1165103 ms, heap +1474560 B
+   31.640   dump dev(0)chn(1) failed.
+   31.640   dump dev(1)chn(1) failed.
+   31.640   leakcam: wb: LEDs on: preset kept (gains r 1056 b 2331); the AWB's last r/b cam0 1487/1517 (0 rounds) cam1 1551/1542 (0 rounds)
+   31.640   leakcam: wb: LEDs off: preset kept (gains r 1041 b 2475); the AWB's last r/b cam0 1479/1515 (0 rounds) cam1 1551/1542 (0 rounds)
+   31.640   leakcam: job: captured, LEDs, frames 7 / 5, 528.0 / 321.2 ms, LEDs 390 ms, JPEG 413213 / 305447 B, 597 ms: t 1165701 ms, heap +1474560 B
+   31.640   leakcam: job: sent,sent,n=15,c=20 (rtc, slot 2030): status 200, upload + answer 261 ms, total 864 ms: {"cams":["mock","mock"],"checkin":20,"next":15}
+   31.640   : t 1165968 ms, heap +1474560 B
+   31.640   leakcam: job: check: t 1180979 ms, heap +1474560 B
+   31.640   dump dev(0)chn(1) failed.
+   31.640   dump dev(1)chn(1) failed.
+   31.640   leakcam: wb: LEDs on: preset kept (gains r 1056 b 2331); the AWB's last r/b cam0 1479/1515 (0 rounds) cam1 1551/1542 (0 rounds)
+   31.640   leakcam: wb: LEDs off: preset kept (gains r 1041 b 2475); the AWB's last r/b cam0 1481/1516 (0 rounds) cam1 1551/1543 (0 rounds)
+   31.640   leakcam: job: captured, LEDs, frames 7 / 5, 528.0 / 321.2 ms, LEDs 391 ms, JPEG 413446 / 305582 B, 589 ms: t 1181568 ms, heap +1474560 B
+   31.640   leakcam: job: sent,sent,n=-1,c=20 (follow, slot -): status 200, upload + answer 311 ms, total 951 ms: {"cams":["mock","mock"],"checkin":20,"next":-1}
+   31.640   : t 1181929 ms, heap +1474560 B
+   31.640   leakcam: job: done: t 1181930 ms, heap +1474560 B
+   31.640   [I/bl616.wifi] link 2 -> 1 (, channel 0, 0 dBm)
+   31.640   [I/bl616.wifi] link 1 -> 2 (VK, channel 11, 0 dBm)
+   31.640   [I/WLAN.mgnt] wifi connect success ssid:
+   31.640   [I/WLAN.lwip] Got IP address : 192.168.1.224
+   62.843 BL616 leak check
+   62.843   =====================================
+   62.843   start dhcping on vif 0 ... 
+   62.843   LwIP DHCP ack (wl 1): 
+   62.843     IP:192.168.1.224
+   62.843     MASK: 255.255.255.0
+   62.843     Gateway: 192.168.1.1
+   62.843   [quick_connect] dhcp bind ip callback
+   62.843     IP: 192.168.1.224
+   62.843     MK: 255.255.255.0
+   62.843     GW: 192.168.1.1
+   62.843   {FVIF-0} ip=I4 gw=I4[0] wl1: MAC=7c:3e:82:62:b1:49 ip=192.168.1.224/24 UP,CONNECTED
+   62.843   tls: TLSv1.3 TLS1-3-AES-128-GCM-SHA256 in 298 ms, session heap 15948 B
+   62.843   [I][WCHK] check of "VK": state 0x03 detail 0
+   62.843   Disable Auto Reconnect
+   62.843   ��===========leak check
+   62.843   leak: check rtc,7C3E8262B149,192.168.1.131,8090,2030: CHECK to the running K230
+   62.843   bouffalolab />
+   62.843   bouffalolab />Connected
+   62.843   ssid:            VK
+   62.843   passphr:         ********
+   62.843   bssid:           84:D8:1B:24:0A:3C
+   62.843   aid:             6
+   62.843   channel:         11
+   62.843   band:            2.4G
+   62.843   security:        2
+   62.843   climate: timer: 46.9 C 21.9 %RH, warm 0 s
+   62.843   k230: STATUS 1202,0.6+g28466a3-dirty-202611181951,610,1219968,1130176,19390464, battery 4029 mV kept
+   62.843   leak: DONE sent,sent,n=-1,c=20 30946 ms after the ask, probe dry
+   62.843   climate: check-in: 46.8 C 21.7 %RH, warm 0 s
+   90.820 BL616 leak check
+   90.820   leak check
+   90.820   leak: check rtc,7C3E8262B149,192.168.1.131,8090,2030: CHECK to the running K230
+   90.820   bouffalolab />
+   90.820   bouffalolab />Connected
+   90.820   ssid:            VK
+   90.820   passphr:         ********
+   90.820   bssid:           84:D8:1B:24:0A:3C
+   90.820   aid:             6
+   90.820   channel:         11
+   90.820   band:            2.4G
+   90.820   security:        2
+   90.820   leak: DONE noserver,noserver,n=-1,c=-1 26331 ms after the ask, probe dry
+   90.820   climate: check-in: 46.9 C 21.9 %RH, warm 0 s
+   97.977 BL616 leak check
+   97.977   leak check
+   97.977   leak: check rtc,7C3E8262B149,192.168.1.131,8090,2030: CHECK to the running K230
+   97.977   bouffalolab />
+   97.977   bouffalolab />leak: DONE sent,sent,n=-1,c=20 818 ms after the ask, probe dry
+   97.977   presence: check-in every 20 s (leak check answer)
+   99.025 K230
+   99.025   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,2030
+   99.025   leakcam: job: check: t 1184234 ms, heap +1474560 B
+   99.025   dump dev(0)chn(1) failed.
+   99.025   dump dev(1)chn(1) failed.
+   99.025   leakcam: wb: LEDs on: preset kept (gains r 1056 b 2331); the AWB's last r/b cam0 1481/1516 (0 rounds) cam1 1551/1543 (0 rounds)
+   99.025   leakcam: wb: LEDs off: preset kept (gains r 1041 b 2475); the AWB's last r/b cam0 1511/1521 (0 rounds) cam1 1551/1540 (0 rounds)
+   99.025   leakcam: job: captured, LEDs, frames 7 / 5, 528.0 / 321.2 ms, LEDs 389 ms, JPEG 415459 / 305593 B, 598 ms: t 1184833 ms, heap +1474560 B
+   99.025   leakcam: job: sent,sent,n=-1,c=20 (rtc, slot 2030): status 200, upload + answer 30247 ms, total 30850 ms: {"cams":["mock","mock"],"checkin":20,"next":-1}
+   99.025   : t 1215084 ms, heap +1474560 B
+   99.025   leakcam: job: done: t 1215085 ms, heap +1474560 B
+   99.025   [I/bl616.wifi] link 2 -> 1 (, channel 0, 0 dBm)
+   99.025   [I/bl616.wifi] link 1 -> 2 (VK, channel 11, 0 dBm)
+   99.025   [I/WLAN.mgnt] wifi connect success ssid:
+   99.025   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,2030
+   99.025   leakcam: job: check: t 1216849 ms, heap +1474560 B
+   99.025   dump dev(0)chn(1) failed.
+   99.025   [I/WLAN.lwip] Got IP address : 192.168.1.224
+   99.025   dump dev(1)chn(1) failed.
+   99.025   leakcam: wb: LEDs on: preset kept (gains r 1056 b 2331); the AWB's last r/b cam0 1294/1697 (0 rounds) cam1 1209/1392 (0 rounds)
+   99.025   leakcam: wb: LEDs off: preset kept (gains r 1041 b 2475); the AWB's last r/b cam0 1414/1503 (0 rounds) cam1 1551/1568 (0 rounds)
+   99.025   leakcam: job: captured, LEDs, frames 4 / 5, 528.0 / 321.2 ms, LEDs 269 ms, JPEG 426323 / 315016 B, 465 ms: t 1217313 ms, heap +1474560 B
+   99.025   leakcam: job: noserver,noserver,n=-1,c=-1 (rtc, slot 2030): status -1, upload + answer 25738 ms, total 26240 ms: : t 1243088 ms, heap +1474560 B
+   99.025   leakcam: job: done: t 1243089 ms, heap +1474560 B
+   99.025   [I/bl616.wifi] link 2 -> 1 (, channel 0, 0 dBm)
+   99.025   [I/bl616.wifi] link 1 -> 2 (VK, channel 11, 0 dBm)
+   99.025   [I/WLAN.mgnt] wifi connect success ssid:
+   99.025   [I/WLAN.lwip] Got IP address : 192.168.1.224
+   99.025   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,2030
+   99.025   leakcam: job: check: t 1249611 ms, heap +1474560 B
+   99.025   dump dev(0)chn(1) failed.
+   99.025   dump dev(1)chn(1) failed.
+   99.025   leakcam: wb: LEDs on: preset kept (gains r 1056 b 2331); the AWB's last r/b cam0 1494/1516 (0 rounds) cam1 1551/1543 (0 rounds)
+   99.025   leakcam: wb: LEDs off: preset kept (gains r 1041 b 2475); the AWB's last r/b cam0 1409/1502 (0 rounds) cam1 1551/1527 (0 rounds)
+   99.025   leakcam: job: captured, LEDs, frames 4 / 5, 528.0 / 321.2 ms, LEDs 271 ms, JPEG 426115 / 314923 B, 501 ms: t 1250111 ms, heap +1474560 B
+   99.025   leakcam: job: sent,sent,n=-1,c=20 (rtc, slot 2030): status 200, upload + answer 262 ms, total 770 ms: {"cams":["mock","mock"],"checkin":20,"next":-1}
+   99.025   : t 1250381 ms, heap +1474560 B
+   99.025   leakcam: job: done: t 1250383 ms, heap +1474560 B
+   99.025   [I/bl616.wifi] link 2 -> 1 (, channel 0, 0 dBm)
+  101.585 BL616 leak check
+  101.585   leak check
+  101.585   leak: check rtc,7C3E8262B149,192.168.1.131,8090,2030: CHECK to the running K230
+  101.585   bouffalolab />
+  101.585   bouffalolab />leak: DONE sent,sent,n=-1,c=20 913 ms after the ask, probe dry
+  101.585   presence: check-in every 20 s (leak check answer)
+  102.598 K230
+  102.598   [I/bl616.wifi] link 1 -> 2 (VK, channel 11, 0 dBm)
+  102.598   [I/WLAN.mgnt] wifi connect success ssid:
+  102.598   [I/WLAN.lwip] Got IP address : 192.168.1.224
+  102.598   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,2030
+  102.598   leakcam: job: check: t 1253123 ms, heap +1474560 B
+  102.598   dump dev(0)chn(1) failed.
+  102.598   dump dev(1)chn(1) failed.
+  102.598   leakcam: wb: LEDs on: preset kept (gains r 1056 b 2331); the AWB's last r/b cam0 1490/1512 (0 rounds) cam1 1551/1541 (0 rounds)
+  102.598   leakcam: wb: LEDs off: preset kept (gains r 1042 b 2474); the AWB's last r/b cam0 1412/1502 (0 rounds) cam1 1551/1539 (0 rounds)
+  102.598   leakcam: job: captured, LEDs, frames 4 / 5, 528.0 / 321.2 ms, LEDs 270 ms, JPEG 425374 / 315102 B, 522 ms: t 1253645 ms, heap +1474560 B
+  102.598   leakcam: job: sent,sent,n=-1,c=20 (rtc, slot 2030): status 200, upload + answer 253 ms, total 856 ms: {"cams":["mock","mock"],"checkin":20,"next":-1}
+  102.598   : t 1253980 ms, heap +1474560 B
+  102.598   leakcam: job: done: t 1253981 ms, heap +1474560 B
+  102.598   [I/bl616.wifi] link 2 -> 1 (, channel 0, 0 dBm)
+  105.386 BL616 leak check
+  105.386   leak check
+  105.386   leak: check rtc,7C3E8262B149,192.168.1.131,8090,2030: CHECK to the running K230
+  105.386   bouffalolab />
+  105.386   bouffalolab />leak: DONE sent,sent,n=-1,c=20 1114 ms after the ask, probe dry
+  105.386   presence: check-in every 20 s (leak check answer)
+  106.428 K230
+  106.428   [I/bl616.wifi] link 1 -> 2 (VK, channel 11, -50 dBm)
+  106.428   [I/WLAN.mgnt] wifi connect success ssid:
+  106.428   [I/WLAN.lwip] Got IP address : 192.168.1.224
+  106.428   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,2030
+  106.428   leakcam: job: check: t 1256725 ms, heap +1474560 B
+  106.428   dump dev(0)chn(1) failed.
+  106.428   dump dev(1)chn(1) failed.
+  106.428   leakcam: wb: LEDs on: preset kept (gains r 1056 b 2331); the AWB's last r/b cam0 1527/1518 (0 rounds) cam1 1551/1539 (0 rounds)
+  106.428   leakcam: wb: LEDs off: preset kept (gains r 1043 b 2472); the AWB's last r/b cam0 1409/1502 (0 rounds) cam1 1551/1540 (0 rounds)
+  106.428   leakcam: job: captured, LEDs, frames 4 / 5, 528.0 / 321.2 ms, LEDs 271 ms, JPEG 424914 / 315995 B, 521 ms: t 1257245 ms, heap +1474560 B
+  106.428   leakcam: job: sent,sent,n=-1,c=20 (rtc, slot 2030): status 200, upload + answer 450 ms, total 1054 ms: {"cams":["mock","mock"],"checkin":20,"next":-1}
+  106.428   : t 1257779 ms, heap +1474560 B
+  106.428   leakcam: job: done: t 1257780 ms, heap +1474560 B
+  106.428   [I/bl616.wifi] link 2 -> 1 (, channel 0, 0 dBm)
+  108.910 BL616 leak check
+  108.910   leak check
+  108.910   leak: check rtc,7C3E8262B149,192.168.1.131,8090,2030: CHECK to the running K230
+  108.910   bouffalolab />
+  108.910   bouffalolab />leak: DONE sent,sent,n=-1,c=20 815 ms after the ask, probe dry
+  108.910   presence: check-in every 20 s (leak check answer)
+  109.952 K230
+  109.952   [I/bl616.wifi] link 1 -> 2 (VK, channel 11, 0 dBm)
+  109.952   [I/WLAN.mgnt] wifi connect success ssid:
+  109.952   [I/WLAN.lwip] Got IP address : 192.168.1.224
+  109.952   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,2030
+  109.952   leakcam: job: check: t 1260549 ms, heap +1474560 B
+  109.952   dump dev(0)chn(1) failed.
+  109.952   dump dev(1)chn(1) failed.
+  109.952   leakcam: wb: LEDs on: preset kept (gains r 1056 b 2331); the AWB's last r/b cam0 1512/1517 (0 rounds) cam1 1551/1541 (0 rounds)
+  109.952   leakcam: wb: LEDs off: preset kept (gains r 1044 b 2470); the AWB's last r/b cam0 1414/1502 (0 rounds) cam1 1551/1534 (0 rounds)
+  109.952   leakcam: job: captured, LEDs, frames 4 / 5, 528.0 / 321.2 ms, LEDs 271 ms, JPEG 425956 / 315681 B, 496 ms: t 1261045 ms, heap +1474560 B
+  109.952   leakcam: job: sent,sent,n=-1,c=20 (rtc, slot 2030): status 200, upload + answer 254 ms, total 759 ms: {"cams":["mock","mock"],"checkin":20,"next":-1}
+  109.952   : t 1261307 ms, heap +1474560 B
+  109.952   leakcam: job: done: t 1261308 ms, heap +1474560 B
+  109.952   [I/bl616.wifi] link 2 -> 1 (, channel 0, 0 dBm)
+  112.622 BL616 leak check
+  112.622   leak check
+  112.622   leak: check rtc,7C3E8262B149,192.168.1.131,8090,2030: CHECK to the running K230
+  112.622   bouffalolab />
+  112.622   bouffalolab />leak: DONE sent,sent,n=-1,c=20 1014 ms after the ask, probe dry
+  112.622   presence: check-in every 20 s (leak check answer)
+  113.670 K230
+  113.670   [I/bl616.wifi] link 1 -> 2 (VK, channel 11, 0 dBm)
+  113.670   [I/WLAN.mgnt] wifi connect success ssid:
+  113.670   [I/WLAN.lwip] Got IP address : 192.168.1.224
+  113.670   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,2030
+  113.670   leakcam: job: check: t 1264063 ms, heap +1474560 B
+  113.670   dump dev(0)chn(1) failed.
+  113.670   dump dev(1)chn(1) failed.
+  113.670   leakcam: wb: LEDs on: preset kept (gains r 1056 b 2331); the AWB's last r/b cam0 1486/1513 (0 rounds) cam1 1551/1540 (0 rounds)
+  113.670   leakcam: wb: LEDs off: preset kept (gains r 1045 b 2468); the AWB's last r/b cam0 1419/1504 (0 rounds) cam1 1551/1547 (0 rounds)
+  113.670   leakcam: job: captured, LEDs, frames 4 / 5, 528.0 / 321.2 ms, LEDs 270 ms, JPEG 425816 / 316190 B, 514 ms: t 1264578 ms, heap +1474560 B
+  113.670   leakcam: job: sent,sent,n=-1,c=20 (rtc, slot 2030): status 200, upload + answer 331 ms, total 934 ms: {"cams":["mock","mock"],"checkin":20,"next":-1}
+  113.670   : t 1264998 ms, heap +1474560 B
+  113.670   leakcam: job: done: t 1264999 ms, heap +1474560 B
+  113.670   [I/bl616.wifi] link 2 -> 1 (, channel 0, 0 dBm)
+  116.245 BL616 leak check
+  116.245   leak check
+  116.245   leak: check rtc,7C3E8262B149,192.168.1.131,8090,2030: CHECK to the running K230
+  116.245   bouffalolab />
+  116.245   bouffalolab />leak: DONE sent,sent,n=-1,c=20 915 ms after the ask, probe dry
+  116.245   presence: check-in every 20 s (leak check answer)
+  117.250 K230
+  117.250   [I/bl616.wifi] link 1 -> 2 (VK, channel 11, 0 dBm)
+  117.250   [I/WLAN.mgnt] wifi connect success ssid:
+  117.250   [I/WLAN.lwip] Got IP address : 192.168.1.224
+  117.250   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,2030
+  117.250   leakcam: job: check: t 1267780 ms, heap +1474560 B
+  117.250   dump dev(0)chn(1) failed.
+  117.250   dump dev(1)chn(1) failed.
+  117.250   leakcam: wb: LEDs on: preset kept (gains r 1056 b 2331); the AWB's last r/b cam0 1521/1518 (0 rounds) cam1 1551/1540 (0 rounds)
+  117.250   leakcam: wb: LEDs off: preset kept (gains r 1046 b 2466); the AWB's last r/b cam0 1412/1502 (0 rounds) cam1 1551/1545 (0 rounds)
+  117.250   leakcam: job: captured, LEDs, frames 4 / 5, 528.0 / 321.2 ms, LEDs 271 ms, JPEG 425096 / 315335 B, 531 ms: t 1268311 ms, heap +1474560 B
+  117.250   leakcam: job: sent,sent,n=-1,c=20 (rtc, slot 2030): status 200, upload + answer 213 ms, total 817 ms: {"cams":["mock","mock"],"checkin":20,"next":-1}
+  117.250   : t 1268596 ms, heap +1474560 B
+  117.250   leakcam: job: done: t 1268597 ms, heap +1474560 B
+  117.250   [I/bl616.wifi] link 2 -> 1 (, channel 0, 0 dBm)
+  119.704 BL616 leak check
+  119.704   leak check
+  119.704   leak: check rtc,7C3E8262B149,192.168.1.131,8090,2030: CHECK to the running K230
+  119.704   bouffalolab />
+  119.704   bouffalolab />leak: DONE sent,sent,n=-1,c=20 815 ms after the ask, probe dry
+  119.704   presence: check-in every 20 s (leak check answer)
+  120.712 K230
+  120.712   [I/bl616.wifi] link 1 -> 2 (VK, channel 11, 0 dBm)
+  120.712   [I/WLAN.mgnt] wifi connect success ssid:
+  120.712   [I/WLAN.lwip] Got IP address : 192.168.1.224
+  120.712   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,2030
+  120.712   leakcam: job: check: t 1271347 ms, heap +1474560 B
+  120.712   dump dev(0)chn(1) failed.
+  120.712   dump dev(1)chn(1) failed.
+  120.712   leakcam: wb: LEDs on: preset kept (gains r 1056 b 2331); the AWB's last r/b cam0 1437/1752 (0 rounds) cam1 1237/1967 (0 rounds)
+  120.712   leakcam: wb: LEDs off: preset kept (gains r 1052 b 2453); the AWB's last r/b cam0 1438/1545 (0 rounds) cam1 1551/1554 (0 rounds)
+  120.712   leakcam: job: captured, LEDs, frames 4 / 5, 528.0 / 321.2 ms, LEDs 270 ms, JPEG 421345 / 312637 B, 497 ms: t 1271844 ms, heap +1474560 B
+  120.712   leakcam: job: sent,sent,n=-1,c=20 (rtc, slot 2030): status 200, upload + answer 231 ms, total 734 ms: {"cams":["mock","mock"],"checkin":20,"next":-1}
+  120.712   : t 1272080 ms, heap +1474560 B
+  120.712   leakcam: job: done: t 1272082 ms, heap +1474560 B
+  120.712   [I/bl616.wifi] link 2 -> 1 (, channel 0, 0 dBm)
+  123.179 BL616 leak check
+  123.179   leak check
+  123.179   leak: check rtc,7C3E8262B149,192.168.1.131,8090,2030: CHECK to the running K230
+  123.179   bouffalolab />
+  123.179   bouffalolab />leak: DONE sent,sent,n=-1,c=20 817 ms after the ask, probe dry
+  123.179   presence: check-in every 20 s (leak check answer)
+  124.220 K230
+  124.220   [I/bl616.wifi] link 1 -> 2 (VK, channel 11, -47 dBm)
+  124.220   [I/WLAN.mgnt] wifi connect success ssid:
+  124.220   [I/WLAN.lwip] Got IP address : 192.168.1.224
+  124.220   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,2030
+  124.220   leakcam: job: check: t 1274810 ms, heap +1474560 B
+  124.220   dump dev(0)chn(1) failed.
+  124.220   dump dev(1)chn(1) failed.
+  124.220   leakcam: wb: LEDs on: preset kept (gains r 1056 b 2331); the AWB's last r/b cam0 1444/1702 (0 rounds) cam1 1238/1969 (0 rounds)
+  124.220   leakcam: wb: LEDs off: preset kept (gains r 1057 b 2440); the AWB's last r/b cam0 1431/1576 (0 rounds) cam1 1551/1553 (0 rounds)
+  124.220   leakcam: job: captured, LEDs, frames 4 / 5, 528.0 / 321.2 ms, LEDs 271 ms, JPEG 419998 / 312098 B, 501 ms: t 1275310 ms, heap +1474560 B
+  124.220   leakcam: job: sent,sent,n=-1,c=20 (rtc, slot 2030): status 200, upload + answer 233 ms, total 741 ms: {"cams":["mock","mock"],"checkin":20,"next":-1}
+  124.220   : t 1275550 ms, heap +1474560 B
+  124.220   leakcam: job: done: t 1275551 ms, heap +1474560 B
+  124.220   [I/bl616.wifi] link 2 -> 1 (, channel 0, 0 dBm)

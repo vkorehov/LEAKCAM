@@ -30,6 +30,22 @@ func devRoutes() *http.ServeMux {
 	return m
 }
 
+// ownDevice: as ownID for the K230's routes, whose {id} starts with the device ID (a media ID: <device>-<time>-<kind>)
+func ownDevice(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id := r.PathValue("id")
+		if len(id) > 12 {
+			id = id[:12]
+		}
+		if cn := peerCN(r); cn == "" || cn != id {
+			log.Printf("mtls: certificate %q asked for %q: refused", cn, r.PathValue("id"))
+			http.Error(w, "the certificate is not this device's", http.StatusForbidden)
+			return
+		}
+		h(w, r)
+	}
+}
+
 // ownID: the request's device ID (?id= or the path's {id}) must be the client certificate's CN: one board's key never
 // reports for another
 func ownID(h http.HandlerFunc) http.HandlerFunc {
@@ -73,12 +89,18 @@ func devTLS(dir string) (*tls.Config, error) {
 		ClientAuth: tls.RequireAndVerifyClientCert, MinVersion: TLSMin}, nil
 }
 
-// serveDevices: the mTLS listener; a missing certificate is fatal (no plain fallback for the boards)
-func serveDevices(addr, dir string) {
+// mustDevTLS: devTLS or the end; a missing certificate is fatal (no plain fallback for the boards)
+func mustDevTLS(dir string) *tls.Config {
 	cfg, err := devTLS(dir)
 	if err != nil {
 		log.Fatalf("mtls: %v (tools/pki/leakcam_pki.py, server/deploy.sh)", err)
 	}
+	return cfg
+}
+
+// serveDevices: the boards' own mTLS listener, when the app has its plain port (no LEAKCAM_DOMAIN)
+func serveDevices(addr, dir string) {
+	cfg := mustDevTLS(dir)
 	s := &http.Server{Addr: addr, Handler: withTime(devRoutes()), TLSConfig: cfg,
 		ErrorLog: log.New(os.Stderr, "mtls: ", log.LstdFlags)}
 	log.Printf("mtls: boards on %s", addr)

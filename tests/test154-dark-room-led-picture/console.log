@@ -1,0 +1,123 @@
+   13.268 K230
+   13.268   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,0530
+   13.268   leakcam: job: check: t 4999 ms, heap +0 B
+   13.268   leakcam: wb: dark preset read r 1758 b 1612, calibrated
+   13.268   leakcam: wb: dim preset read r 1735 b 1599, calibrated
+   13.268   leakcam: wb: daylight preset read r 1320 b 1955
+   13.268   leakcam: wb: warm preset none r 0 b 0
+   13.268   leakcam: wb: cold preset none r 0 b 0
+   13.268   vicap: 2592x1936 requested, the sensor mode gives 2592x1944
+   13.268   vicap: 2592x1936 requested, the sensor mode gives 2592x1944
+   13.268   kd_mpi_vicap_set_chn_attr: chn0 adjusted buffer_size: old=0x735800, new=0x72f000 (width=2592, height=1936, format=31)
+   13.268   kd_mpi_vicap_set_chn_attr: chn0 adjusted buffer_size: old=0x735800, new=0x72f000 (width=2592, height=1936, format=31)
+   13.268   audio i2s set clk freq is 1024000(1024000),ret:1
+   13.268   audio codec adc clk freq is 4096000(4096000)
+   13.268   dump dev(0)chn(1) failed.
+   13.268   dump dev(1)chn(1) failed.
+   13.268   leakcam: job: flicker: cam0 dark 0 Hz 0.0 % (mean 0, skipped: the probe was dark) in 0 ms
+   13.268   leakcam: job: flicker: cam1 dark 0 Hz 0.0 % (mean 0, skipped: the probe was dark) in 0 ms
+   13.268   leakcam: wb: daylight -> dark: preset kept (gains r 1758 b 1612); the AWB's last r/b cam0 1387/1479 (0 rounds) cam1 1387/1479 (0 rounds)
+   13.268   leakcam: job: white balance dark: 0 calibration rounds
+   13.268   leakcam: wb: dark -> daylight: preset kept (gains r 1320 b 1953); the AWB's last r/b cam0 1500/1769 (0 rounds) cam1 1551/1490 (0 rounds)
+   13.268   leakcam: audio: first packet 119 B, frame time 14745128 us, monotonic 14747703 us
+   13.268   leakcam: job: cam0 colour per block (main dark) in 348 ms
+   13.268   leakcam: job: cam1 colour per block (main dark) in 350 ms
+   13.268   leakcam: job: captured, LEDs, frames 5 / 5, 340.5 / 161.0 ms, LEDs 1124 ms, JPEG 127508 / 119932 B, 10272 ms: t 15271 ms, heap +1208320 B
+   13.268   [I/bl616.sdio] BL616 SDU ready: io port 0x10000, download 1536 B, ports 0/0
+   13.268   [I/bl616.sdio] bound SDIO 424c:0606
+   13.268   [E/sal.skt] not find network interface device by protocol family(2).
+   13.268   [E/sal.skt] SAL socket protocol family input failed, return error -3.
+   13.268   [I/bl616.msg] netdev: started, credit 23
+   13.268   [I/WLAN.dev] WLAN device sta registered as phy0-sta
+   13.268   [I/WLAN.dev] wlan init success
+   13.268   [I/WLAN.lwip] eth device init ok name:wlan0
+   13.268   [I/bl616.wifi] station 7c:3e:82:62:b1:49
+   13.268   [I/bl616.msg] vchan: started, credit 3
+   13.268   [I/bl616.wifi] link 0 -> 1 (, channel 0, 0 dBm)
+   13.268   [I/bl616.wifi] link 1 -> 2 (VK, channel 11, 0 dBm)
+   13.268   [I/WLAN.mgnt] wifi connect success ssid:
+   13.268   [I/WLAN.lwip] Got IP address : 192.168.1.224
+   13.268   leakcam: job: sent,sent,n=-1,c=60 (rtc, slot 0530): status 200, upload + answer 391 ms, total 10751 ms: {"cams":["mock","mock"],"checkin":60,"next":-1}
+   13.268   : t 15750 ms, heap +1208320 B
+   13.268   leakcam: job: done: t 15751 ms, heap +1208320 B
+   20.448 K230
+   20.448   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,0530
+   20.448   leakcam: job: check: t 20086 ms, heap +1208320 B
+   20.448   dump dev(0)chn(1) failed.
+   20.448   dump dev(1)chn(1) failed.
+   20.448   leakcam: job: flicker: cam0 dark 0 Hz 0.0 % (mean 0, skipped: the probe was dark) in 0 ms
+   20.448   leakcam: job: flicker: cam1 dark 0 Hz 0.0 % (mean 0, skipped: the probe was dark) in 0 ms
+   20.448   leakcam: wb: daylight -> dark: preset kept (gains r 1758 b 1612); the AWB's last r/b cam0 1547/1695 (0 rounds) cam1 1551/1490 (0 rounds)
+   20.448   leakcam: job: white balance dark: 0 calibration rounds
+   20.448   leakcam: wb: dark -> daylight: preset kept (gains r 1320 b 1953); the AWB's last r/b cam0 1551/1583 (0 rounds) cam1 1551/1491 (0 rounds)
+   20.448   leakcam: job: cam0 colour per block (main dark) in 349 ms
+   20.448   leakcam: job: cam1 colour per block (main dark) in 351 ms
+   20.448   leakcam: job: captured, LEDs, frames 5 / 4, 340.5 / 161.0 ms, LEDs 1197 ms, JPEG 127520 / 119864 B, 2665 ms: t 22752 ms, heap +1331200 B
+   20.448   leakcam: job: sent,sent,n=-1,c=60 (rtc, slot 0530): status 200, upload + answer 154 ms, total 2863 ms: {"cams":["mock","mock"],"checkin":60,"next":-1}
+   20.448   : t 22950 ms, heap +1331200 B
+   20.448   leakcam: job: done: t 22951 ms, heap +1331200 B
+   27.830 K230
+   27.830   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,0530
+   27.830   leakcam: job: check: t 27469 ms, heap +1331200 B
+   27.830   dump dev(0)chn(1) failed.
+   27.830   dump dev(1)chn(1) failed.
+   27.830   leakcam: job: flicker: cam0 dark 0 Hz 0.0 % (mean 0, skipped: the probe was dark) in 0 ms
+   27.830   leakcam: job: flicker: cam1 dark 0 Hz 0.0 % (mean 0, skipped: the probe was dark) in 0 ms
+   27.830   leakcam: wb: daylight -> dark: preset kept (gains r 1758 b 1612); the AWB's last r/b cam0 1523/1725 (0 rounds) cam1 1551/1491 (0 rounds)
+   27.830   leakcam: job: white balance dark: 0 calibration rounds
+   27.830   leakcam: wb: dark -> daylight: preset kept (gains r 1320 b 1953); the AWB's last r/b cam0 1470/1818 (0 rounds) cam1 1551/1492 (0 rounds)
+   27.830   leakcam: job: cam0 colour per block (main dark) in 351 ms
+   27.830   leakcam: job: cam1 colour per block (main dark) in 350 ms
+   27.830   leakcam: job: captured, LEDs, frames 5 / 5, 340.5 / 161.0 ms, LEDs 1117 ms, JPEG 127626 / 119881 B, 2787 ms: t 30256 ms, heap +1331200 B
+   27.830   leakcam: job: sent,sent,n=-1,c=60 (rtc, slot 0530): status 200, upload + answer 92 ms, total 2897 ms: {"cams":["mock","mock"],"checkin":60,"next":-1}
+   27.830   : t 30366 ms, heap +1331200 B
+   27.830   leakcam: job: done: t 30367 ms, heap +1331200 B
+   27.830   [I/ntp] Get local time from NTP server: Thu Nov 19 05:36:30 2026
+   35.036 K230
+   35.036   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,0530
+   35.036   leakcam: job: check: t 34769 ms, heap +1331200 B
+   35.036   dump dev(0)chn(1) failed.
+   35.036   dump dev(1)chn(1) failed.
+   35.036   leakcam: job: flicker: cam0 dark 0 Hz 0.0 % (mean 0, skipped: the probe was dark) in 0 ms
+   35.036   leakcam: job: flicker: cam1 dark 0 Hz 0.0 % (mean 0, skipped: the probe was dark) in 0 ms
+   35.036   leakcam: wb: daylight -> dark: preset kept (gains r 1758 b 1612); the AWB's last r/b cam0 1547/1695 (0 rounds) cam1 1551/1492 (0 rounds)
+   35.036   leakcam: job: white balance dark: 0 calibration rounds
+   35.036   leakcam: wb: dark -> daylight: preset kept (gains r 1320 b 1953); the AWB's last r/b cam0 1551/1618 (0 rounds) cam1 1551/1492 (0 rounds)
+   35.036   leakcam: job: cam0 colour per block (main dark) in 350 ms
+   35.036   leakcam: job: cam1 colour per block (main dark) in 349 ms
+   35.036   leakcam: job: captured, LEDs, frames 5 / 4, 340.5 / 161.0 ms, LEDs 1171 ms, JPEG 126959 / 119795 B, 2637 ms: t 37406 ms, heap +1331200 B
+   35.036   leakcam: job: sent,sent,n=-1,c=60 (rtc, slot 0530): status 200, upload + answer 80 ms, total 2794 ms: {"cams":["mock","mock"],"checkin":60,"next":-1}
+   35.036   : t 37563 ms, heap +1331200 B
+   35.036   leakcam: job: done: t 37564 ms, heap +1331200 B
+   42.482 K230
+   42.482   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,0530
+   42.482   leakcam: job: check: t 42123 ms, heap +1331200 B
+   42.482   dump dev(0)chn(1) failed.
+   42.482   dump dev(1)chn(1) failed.
+   42.482   leakcam: job: flicker: cam0 dark 0 Hz 0.0 % (mean 0, skipped: the probe was dark) in 0 ms
+   42.482   leakcam: job: flicker: cam1 dark 0 Hz 0.0 % (mean 0, skipped: the probe was dark) in 0 ms
+   42.482   leakcam: wb: daylight -> dark: preset kept (gains r 1758 b 1612); the AWB's last r/b cam0 1540/1714 (0 rounds) cam1 1551/1492 (0 rounds)
+   42.482   leakcam: job: white balance dark: 0 calibration rounds
+   42.482   leakcam: wb: dark -> daylight: preset kept (gains r 1320 b 1953); the AWB's last r/b cam0 1424/1898 (0 rounds) cam1 1551/1493 (0 rounds)
+   42.482   leakcam: job: cam0 colour per block (main dark) in 353 ms
+   42.482   leakcam: job: cam1 colour per block (main dark) in 349 ms
+   42.482   leakcam: job: captured, LEDs, frames 5 / 5, 340.5 / 161.0 ms, LEDs 1090 ms, JPEG 127411 / 119565 B, 2789 ms: t 44913 ms, heap +1331200 B
+   42.482   leakcam: job: sent,sent,n=-1,c=60 (rtc, slot 0530): status 200, upload + answer 83 ms, total 2889 ms: {"cams":["mock","mock"],"checkin":60,"next":-1}
+   42.482   : t 45012 ms, heap +1331200 B
+   42.482   leakcam: job: done: t 45013 ms, heap +1331200 B
+   49.820 K230
+   49.820   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,0530
+   49.820   leakcam: job: check: t 49556 ms, heap +1331200 B
+   49.820   dump dev(0)chn(1) failed.
+   49.820   dump dev(1)chn(1) failed.
+   49.820   leakcam: job: flicker: cam0 dark 0 Hz 0.0 % (mean 0, skipped: the probe was dark) in 0 ms
+   49.820   leakcam: job: flicker: cam1 dark 0 Hz 0.0 % (mean 0, skipped: the probe was dark) in 0 ms
+   49.820   leakcam: wb: daylight -> dark: preset kept (gains r 1758 b 1612); the AWB's last r/b cam0 1549/1704 (0 rounds) cam1 1551/1493 (0 rounds)
+   49.820   leakcam: job: white balance dark: 0 calibration rounds
+   49.820   leakcam: wb: dark -> daylight: preset kept (gains r 1320 b 1953); the AWB's last r/b cam0 1551/1666 (0 rounds) cam1 1551/1494 (0 rounds)
+   49.820   leakcam: job: cam0 colour per block (main dark) in 350 ms
+   49.820   leakcam: job: cam1 colour per block (main dark) in 350 ms
+   49.820   leakcam: job: captured, LEDs, frames 5 / 5, 340.5 / 161.0 ms, LEDs 1148 ms, JPEG 126727 / 119715 B, 2512 ms: t 52068 ms, heap +1331200 B
+   49.820   leakcam: job: sent,sent,n=-1,c=60 (rtc, slot 0530): status 200, upload + answer 165 ms, total 2775 ms: {"cams":["mock","mock"],"checkin":60,"next":-1}
+   49.820   : t 52331 ms, heap +1331200 B
+   49.820   leakcam: job: done: t 52332 ms, heap +1331200 B

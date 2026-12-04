@@ -47,11 +47,13 @@
  *                                     the program's version, the die temperature (-1000 = none) and the kernel's
  *                                     memory (/dev/sysstat, 0 = none): the BL616 keeps them for its check-in
  *                                     (DESIGN.md 5.3.10, tests/test136)
- *                 DONE,<cam0>,<cam1>,<foc0>,<foc1>
- *                                     a leak check finished (k230_app/job.c, DESIGN.md 5.3.12): each camera same, light,
- *                                     changed, new, nocam or unfocused (DESIGN.md 5.3.17), then each camera's sharpness
- *                                     in % of its focus reference (-1: none yet); the BL616 keeps it for the check-in
- *                                     (job=), checks in at once on a change and cuts the power on battery
+ *                 DONE,<cam0>,<cam1>,n=<next s>,c=<checkin s>
+ *                                     a leak check finished (k230_app/job.c, DESIGN.md 5.3.30): each camera's upload
+ *                                     (sent, failed: no picture, noserver), then the server's answer: the next
+ *                                     pictures in n s (-1: none) and the check-in interval (-1: none, the BL616's
+ *                                     own). The BL616 keeps it for the check-in (job=), sets its RTC wake (n > 60) and
+ *                                     interval at once, keeps the K230 on for a follow-up within 60 s (its DONE comes
+ *                                     after it), else cuts the power on battery
  * BL616 -> K230   USB,<line>          the USB relay: a line for the phone
  * BL616 -> K230   SHOOT,<kind>,<dev>-<unix s>,<cams>,<photos>,<gap_ms>,<secs>,<host>,<port>
  *                                     pictures / videos for the server (the check-in answer's capture, DESIGN.md
@@ -59,8 +61,11 @@
  *                                     from camera (n-1) % cams, the rounds gap_ms apart; each uploaded to
  *                                     http://<host>:<port>/v1/media/<dev>-<unix s>-p<n> with X-Taken (unix ms);
  *                                     answered by SENT
- * BL616 -> K230   CHECK,<reason>      a leak check now (leak = a wet probe, rtc = the daily check) while the K230 runs
- *                                     already (on USB); answered by a DONE when it is finished
+ * BL616 -> K230   CHECK,<why>,<dev>,<host>,<port>,<slot>
+ *                                     a leak check (why: rtc, leak = a wet probe, humid, ...; slot: the RTC check's
+ *                                     HHMM UTC, - for the others): both cameras uploaded to
+ *                                     http://<host>:<port>/v1/devices/<dev>/check; sent after every session's WAKE that
+ *                                     is for a check (the K230 never checks by itself); answered by a DONE
  * BL616 -> K230   STATUS              send your STATUS now (the unplug: DESIGN.md 5.3.11): the K230 reads its battery
  *                                     and sends its STATUS frame at once, the fresh reading as its ;b=
  * BL616 -> K230   WAKE,<reason>,<unix s>,<rh_x10>,<t_x10>,<probe_mv>,<bat_mv>

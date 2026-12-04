@@ -19,6 +19,8 @@
  * server's name in its certificate is checked (TLS_SERVER_NAME), whatever the address */
 #define API_HOST "192.168.1.131"
 #define API_PORT "8443"
+#define API_MEDIA_PORT "8090"   /* server/main.go Addr: the K230's uploads (media, the leak check's pictures); the
+                                 * mTLS port has no such routes */
 
 /* the check-in for this device (POST /v1/poll?id=<id>, the form ssid=<ssid>&<image>=<version>&<metrics.h's>: the
  * SSID for the app, never the passphrase), 200 expected; reads the sensors now (metrics_sample()); path (>=
@@ -30,7 +32,7 @@ void api_poll_target(struct wifi_check_target *t, char *path, const char *ssid, 
 /* the kept crash record for the server: POST /v1/devices/<id>/crash, the form image=..&ver=..&n=..&k=..&t=..&up=..&c=..
  * &pc=..&v=..&ra=..&sp=..&st=..&bt=<hex,...>; 200 expected; false with no record. path >= API_PATH_CAP, form >=
  * API_CRASH_FORM_CAP; *count: the record's count, for crash_rec_sent() (DESIGN.md 5.3.3) */
-#define API_CRASH_FORM_CAP 512   /* with a fatal error's message (m=, up to 120 encoded) */
+#define API_CRASH_FORM_CAP 768   /* with a fatal error's message (m=, up to 216 encoded) and 16 addresses */
 bool api_crash_target(struct wifi_check_target *t, char *path, char *form, uint32_t *count);
 
 #endif

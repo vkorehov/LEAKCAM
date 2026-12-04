@@ -2,6 +2,20 @@
 
 Earlier runs, superseded findings and obstacles, newest first. Current state: README.md.
 
+## Superseded (2026-11-17, DESIGN.md 5.3.30): board-side design superseded
+
+The check changes under DESIGN.md 5.3.30 (2026-11-17): no change net on the KPU, the upload of both pictures and the
+wait for the server's answer are part of every check. The lines replaced in README.md:
+
+- Intro: "The K230 rails' current through a leak check (READY, WAKE, the job: capture, change net, `DONE`) and, on a
+  leak, the encoder and Wi-Fi."
+- Step 2: "`pt_on` held in reset, booting, `/app/leakcam` idle after READY (the USB relay only), the job (cameras
+  simulated until they arrive; then capture with the LEDs at 100 %, white and IR, and the change net on the KPU), the
+  encoder (test027) for a clip."
+- Step 3: "Integrate over a leak check (test101: READY -> job -> `DONE` -> rails off) for the energy per leak check."
+- Pass: "energy per leak check against the ~0.3 mAh estimate (DESIGN.md 5.3.12)".
+- The KPU loop's current (220 mA, test013) stays in the Metrics row as a measured fact; no product check uses the KPU.
+
 ## Superseded (2026-11-07, DESIGN.md 5.3.12)
 
 The session the 2026-10-30 figures integrated was the first product's agent session (test101's old timeline:

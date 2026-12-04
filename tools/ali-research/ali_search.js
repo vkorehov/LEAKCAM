@@ -26,7 +26,15 @@ const matchRe = match ? new RegExp(match, "i") : null;
 const query = args.filter((a, i) => !a.startsWith("--") && !(i > 0 && args[i - 1].startsWith("--"))).join(" ");
 if (!query) { console.error('usage: ali_search.js "query" [--pages N] [--max N] [--json]'); process.exit(2); }
 
-const slug = query.trim().replace(/\s+/g, "-").toLowerCase();
+// The query goes in SearchText; the path slug is only cosmetic. A slug with "." ("m.2")
+// made AliExpress answer "did not match any products" (2026-11-13), so it is letters/digits only.
+const slug = query.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "search";
+const log = m => process.stderr.write(m + "\n");
+// Whole run and per page bounded: a captcha, an empty result or a stuck page used to hang
+// for minutes (60 s goto + 20 s polling per page, no output).
+const PAGE_MS = 20000;
+setTimeout(() => { log("ERR timeout: no answer in " + (pages * PAGE_MS / 1000 + 15) + " s"); process.exit(3); },
+  pages * PAGE_MS + 15000).unref();
 
 (async () => {
   const b = await p.connect({ browserURL: `http://127.0.0.1:${PORT}`, defaultViewport: null });
@@ -35,16 +43,27 @@ const slug = query.trim().replace(/\s+/g, "-").toLowerCase();
   const seen = new Map();
 
   for (let page = 1; page <= pages; page++) {
-    const url = `https://www.aliexpress.com/w/wholesale-${slug}.html?SortType=price_asc&page=${page}`
-      + (shipFrom ? `&shipFromCountry=${shipFrom}` : "");
-    await pg.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
-    for (let i = 0; i < 25; i++) {
-      const ok = await pg.evaluate(() => {
-        try { return !!window._dida_config_._init_data_.data.data.root.fields.mods.itemList; } catch (e) { return false; }
-      });
-      if (ok) break;
-      await new Promise(r => setTimeout(r, 800));
+    const url = `https://www.aliexpress.com/w/wholesale-${slug}.html?SearchText=${encodeURIComponent(query)}`
+      + `&SortType=price_asc&page=${page}` + (shipFrom ? `&shipFromCountry=${shipFrom}` : "");
+    log(`page ${page}: ${url}`);
+    await pg.goto(url, { waitUntil: "domcontentloaded", timeout: PAGE_MS }).catch(e => log(`page ${page}: load ${e.message}, reading what is there`));
+    // ready = result list, or the search answered with no results, or a captcha
+    let state = "wait";
+    for (let i = 0; i < 30 && state === "wait"; i++) {
+      state = await pg.evaluate(() => {
+        if (/punish|captcha/i.test(location.href) || document.querySelector("#nc_1_n1z, .baxia-dialog, iframe[src*=punish]")) return "captcha";
+        try {
+          const mods = window._dida_config_._init_data_.data.data.root.fields.mods;
+          if (mods.itemList?.content?.length) return "items";
+          if (mods) return "empty";
+        } catch (e) {}
+        if (/did not match any products/i.test(document.body?.innerText || "")) return "empty";
+        return "wait";
+      }).catch(() => "wait");
+      if (state === "wait") await new Promise(r => setTimeout(r, 500));
     }
+    if (state === "captcha") { log("ERR AliExpress shows a captcha: solve it in the browser window, then run again"); break; }
+    if (state !== "items") { log(`page ${page}: ${state === "empty" ? "no results" : "no result list after 15 s"}`); break; }
     const items = await pg.evaluate(() => {
       const mods = window._dida_config_._init_data_.data.data.root.fields.mods;
       const list = mods?.itemList?.content || [];
@@ -64,7 +83,7 @@ const slug = query.trim().replace(/\s+/g, "-").toLowerCase();
     for (const it of items) if (it.itemId && !seen.has(it.itemId)) seen.set(it.itemId, it);
     if (!items.length) break;
   }
-  await b.disconnect();
+  b.disconnect();
 
   const out0 = matchRe ? [...seen.values()].filter(r => matchRe.test(r.title)) : [...seen.values()];
   const out = out0.sort((a, c) => (a.minPriceNum ?? 1e9) - (c.minPriceNum ?? 1e9)).slice(0, max);
@@ -73,5 +92,6 @@ const slug = query.trim().replace(/\s+/g, "-").toLowerCase();
   for (const r of out) {
     console.log(`${String(r.minPrice).padEnd(10)} ${String(r.sold ?? "").padEnd(12)} ${r.itemId}`);
     console.log(`           ${r.title.slice(0, 110)}`);
+    console.log(`           https://www.aliexpress.com/item/${r.itemId}.html`);
   }
 })().catch(e => { console.error("ERR", e.message); process.exit(1); });

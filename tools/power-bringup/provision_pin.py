@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Pre-store the board's BLE pairing PIN, the last step of `make flash` (firmware/bl616_common/host.mk): the device ID from
-the board's USB serial number, the PIN derived here with the key in .secrets/pairing_secret (the flashing host is the
+the board's USB serial number, the PIN derived here with the key in .secrets/leakcam_pairing_secret (the flashing host is the
 manufacturing station; the presence server derives it with the same key for the app), written through the console
 (`provision pin` on the product, `pt_ble pin` on the test firmware), then a reboot so the board advertises with it. The
 PIN is never printed; a board that already holds a PIN is left alone (--force writes it again).
@@ -17,7 +17,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from board import BL_PORT, bl, store_open   # noqa: E402
 
-KEY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".secrets", "pairing_secret")
+KEY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".secrets", "leakcam_pairing_secret")
 
 
 def pin_for(dev_id, key):

@@ -50,6 +50,24 @@ def ca():
     print(f"leakcam_pki: CA in {ROOT}")
 
 
+def backdate(crt):
+    """the certificate valid from an hour before it was issued, signed again by the CA: a peer whose clock is a little
+    behind refused one used in the second it was made (2026-11-19 20:17 UTC, tests/test135: a new test ID's
+    certificate, the bench PC's clock ~1 s behind with no time sync -> "certificate expired" alert, Go's word for not
+    yet valid too). OpenSSL 3.0's x509 -req cannot set the start, so the cryptography package does."""
+    import datetime
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    c = x509.load_pem_x509_certificate(open(crt, "rb").read())
+    ca = serialization.load_pem_private_key(open(path("ca.key"), "rb").read(), None)
+    b = (x509.CertificateBuilder().subject_name(c.subject).issuer_name(c.issuer).public_key(c.public_key())
+         .serial_number(c.serial_number).not_valid_after(c.not_valid_after_utc)
+         .not_valid_before(c.not_valid_before_utc - datetime.timedelta(hours=1)))
+    for e in c.extensions:
+        b = b.add_extension(e.value, e.critical)
+    open(crt, "wb").write(b.sign(ca, hashes.SHA256()).public_bytes(serialization.Encoding.PEM))
+
+
 def issue(name, subj, ext, out_dir, keep_key=False):
     key, csr, crt = (os.path.join(out_dir, name + s) for s in (".key", ".csr", ".crt"))
     if keep_key and os.path.exists(key):   # a new certificate for the key in use (the server's address changed)
@@ -58,6 +76,7 @@ def issue(name, subj, ext, out_dir, keep_key=False):
         run("req", "-new", *CURVE, "-nodes", "-keyout", key, "-out", csr, "-subj", subj, "-sha256")
     run("x509", "-req", "-in", csr, "-CA", path("ca.crt"), "-CAkey", path("ca.key"), "-CAcreateserial",
         "-out", crt, "-days", DAYS, "-sha256", "-extfile", ext_file("ext.cnf", ext))
+    backdate(crt)
     os.remove(csr)
     os.remove(path("ext.cnf"))
     os.chmod(key, 0o600)

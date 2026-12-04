@@ -90,3 +90,8 @@ up across cold boots (tests/test039): the CH340 problems below are history, kept
 - **The K230 console (CH340) did not reach Linux** while the K230 ran on the cell -> the lockout was tested on the
   agent's own heartbeat stop; the VBAT cut decision stays open.
 - **bl616_isp.py --boot refused once** (the ROM's ISP session had timed out) -> new handshake built in (test002).
+
+## 2026-11-27: the bench-supply method recorded from the cat feeder's run
+
+A bench supply exists now; the sweep was run on the cat feeder (cat-feeder tests/test021, test129) and its method and
+traps are in this README's Setup. Nothing run on LEAKCAM.

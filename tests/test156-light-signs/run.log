@@ -1,0 +1,10 @@
+08:15:48 test156-light-signs: 1 metric rows MISSING: Light fields per lamp (hz, strength, blocks)
+08:15:58 check 1 cam0 steady 0 Hz 0.0 % (mean 33) [{'profile': 'dim', 'flk': 'steady', 'fhz': 0.0}, {'profile': 'dim', 'flk': 'steady', 'fhz': 0.0}]
+08:16:04 check 2 cam0 steady 0 Hz 0.0 % (mean 33) [{'profile': 'dim', 'flk': 'steady', 'fhz': 0.0}, {'profile': 'dim', 'flk': 'steady', 'fhz': 0.0}]
+08:16:10 check 3 cam0 steady 0 Hz 0.0 % (mean 33) [{'profile': 'dim', 'flk': 'steady', 'fhz': 0.0}, {'profile': 'dim', 'flk': 'steady', 'fhz': 0.0}]
+08:16:10 CHECK pass every check sent its pictures [2, 2, 2]
+08:16:10 CHECK pass every shot line carries the light fields (flk, fhz, blk, lvl, uv) 6 shot lines
+08:16:10 CHECK FAIL the dark room: the flicker probe says too dark to tell (flk=dark) [['steady', 'steady'], ['steady', 'steady'], ['steady', 'steady']]
+08:16:10 CHECK FAIL the flicker probe within 0.4 s [414, 414, 414]
+clean_media: removed 12 files (1 MB), kept 6 ids
+08:16:12 test156-light-signs: FAIL; filled 0: -; still MISSING 1: Light fields per lamp (hz, strength, blocks); run in HISTORY.md - README Status/Result by hand

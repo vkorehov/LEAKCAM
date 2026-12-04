@@ -17,6 +17,41 @@ lines:
 
 ## Runs
 
+### Automated run 2026-11-20 (run.py, 122 s): pass
+
+28/28 checks pass.
+
+
+### Automated run 2026-11-19 (run.py, 267 s): **FAIL**
+
+16/28 checks pass. Failed: setup Done (0.0 s); pairing: the app entered the PIN, no PIN prompt on the phone (dialog started 0x); the server lists the board for this phone, by its serial ([]); server: the board online after the setup (130 s); board: last check-in reached the server (0x03) (no answer); app: the board listed and online (None); app: the board's network shown (the SSID from its check-in) (None); app: the board still online next to it (None); app: the board online throughout (None); app: the board still listed after the delete (None); server: this phone registered as a user (when it was issued the PIN) (0); app: the board deleted ({'found': False, 'ms_total': 10145, 't0_epoch_ms': 1795125471453}).
+
+
+### Automated run 2026-11-19 (run.py, 225 s): **FAIL**
+
+14/27 checks pass. Failed: setup Done (19.1 s); pairing: the app entered the PIN, no PIN prompt on the phone (dialog started 0x); BLE advertisement = the device ID ([]); advertisement: a stored network flagged (?); the server lists the board for this phone, by its serial ([]); app: the board listed and online (None); app: the board's network shown (the SSID from its check-in) (None); app: the board still online next to it (None); app: the board online throughout (None); app: the board still listed after the delete (None); server: the delete reached it first, no user left (1); app: the board deleted ({'found': False, 'ms_total': 10134, 't0_epoch_ms': 1795122462564}); no user left: the board back in the setup firmware by itself (full).
+
+
+### Automated run 2026-11-19 (run.py, 221 s): **FAIL**
+
+14/27 checks pass. Failed: setup Done (18.6 s); pairing: the app entered the PIN, no PIN prompt on the phone (dialog started 0x); BLE advertisement = the device ID ([]); advertisement: a stored network flagged (?); the server lists the board for this phone, by its serial ([]); app: the board listed and online (None); app: the board's network shown (the SSID from its check-in) (None); app: the board still online next to it (None); app: the board online throughout (None); app: the board still listed after the delete (None); server: the delete reached it first, no user left (1); app: the board deleted ({'found': False, 'ms_total': 10124, 't0_epoch_ms': 1795120265293}); no user left: the board back in the setup firmware by itself (full).
+
+
+### Automated run 2026-11-14 (run.py, 120 s): pass
+
+27/27 checks pass.
+
+
+### Automated run 2026-11-14 (run.py, 123 s): pass
+
+27/27 checks pass.
+
+
+### Automated run 2026-11-14 (run.py, 121 s): pass
+
+27/27 checks pass.
+
+
 ### Automated run 2026-11-14 (run.py, 128 s): pass
 
 27/27 checks pass.
@@ -296,6 +331,7 @@ After four runs that failed on the test driver and one app bug (below), all chec
 
 ## Obstacles
 
+- 2026-11-19 22:30 and 23:07 UTC: "setup Done" failed and 14 checks after it (the app: "No LEAKCAM found yet", "Pick your board in the list first"; the end: the board still in the full firmware with "no user left") -> phones.json held a second phone for the bench board, 52fb643a148873dd: a throwaway ID of test135 left by a run killed before its `finally` -> the board was never without a user, the server never sent it to setup -> the leftover removed (DELETE .../phones/52fb643a148873dd); test135 now uses one fixed test phone ID and clears it first; run.py stops with "not run" naming other users after only_boards().
 - 2026-11-01, status screen: the driver's scrolling find() lost the enabled "set up" button for 40 s while the list
   redrew (now UiAutomator's own wait for it); the phone moved the app to the background a second after pairing (now
   brought back to the front); a second Find after the status screen missed the board once (no longer tapped); a fixed

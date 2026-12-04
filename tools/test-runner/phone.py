@@ -12,6 +12,7 @@ import tempfile
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import zlib
 from pathlib import Path
@@ -51,6 +52,43 @@ def as_board(dev, path, form=b"", method="POST"):
         c.close()
 
 
+PC = "home"   # the Windows PC the server runs on, over ssh (~/.ssh/config: Host home; server/windows/install_ssh.ps1)
+
+
+def _server(args, secs):
+    out = subprocess.run(["ssh", "-o", "BatchMode=yes", PC, "powershell -NoProfile -ExecutionPolicy Bypass -File "
+                          "C:\\hw\\leakcam-server\\restart.ps1" + args], capture_output=True, text=True, timeout=secs).stdout
+    if "OK:" not in out:
+        raise OSError(f"the server on the PC: {out.strip()[-200:] or 'no answer over ssh'}")
+
+
+def media_cleanup(keep=2):
+    """what the tests left in the server's media folder on the PC removed (server/windows/clean_media.ps1: the newest
+    `keep` checks, photo pairs and video pairs stay, media/base whole; user 2026-11-19: "always cleanup"); the summary
+    line, or why it could not run (never raises: a test's verdict does not depend on it)"""
+    try:
+        r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", PC, "powershell -NoProfile "
+                            "-ExecutionPolicy Bypass -File C:\\hw\\leakcam-server\\clean_media.ps1 -Keep " + str(keep)],
+                           capture_output=True, text=True, timeout=60)
+        return (r.stdout.strip().splitlines() or [r.stderr.strip()[-120:] or "clean_media: no answer"])[-1]
+    except Exception as e:
+        return f"clean_media: not run ({e})"
+
+
+def server_stop():
+    """the server on the PC down (its scheduled task stopped, restart.ps1 -Down), for a test's step without it"""
+    _server(" -Down", 30)
+
+
+def server_start():
+    """the server on the PC started again and answering (restart.ps1). It keeps per-device intervals in memory only:
+    set them again. The mocked check answers (check_answer) are memory only too: set again here (test108 2026-11-20:
+    its restart dropped the harness's mock, every later check waited ~29 s for the real judge and missed its deadline)"""
+    _server("", 60)
+    for dev, a in list(_answers.items()):
+        check_answer(dev, *a)
+
+
 def server_up(secs=15):
     """seconds until the server answers again (after `systemctl start`), None if not in secs; in place of a fixed
     sleep (user 2026-11-09: "no need to wait")"""
@@ -85,6 +123,26 @@ def intervals(dev, checkin=0, leakcheck=0):
     if dev == board_id():
         bl("presence now", 1)                # the bench board takes them at once, not after its old interval
     return ans
+
+
+def check_answer(dev, next_s=None, checkin=60, delay_ms=0):
+    """the server's answer to the board's leak checks fixed (PUT /v1/devices/<id>/check-answer, server/check.go): no
+    judging, answered at once (or after delay_ms) with next / checkin, so a board test does not wait for the real net
+    (user 2026-11-18: "use mock answers", "only few tests do real net"); next_s None: back to the real judging;
+    checkin 0: the interval a real answer gives (the device's, or its wake mode's). harness.Run mocks (-1, 0) for the
+    bench board in every test (real_net=True: not)"""
+    url = f"{SERVER}/v1/devices/{dev}/check-answer"
+    if next_s is None:
+        _answers.pop(dev, None)
+        urllib.request.urlopen(urllib.request.Request(url, method="DELETE"), timeout=10)
+        return
+    req = urllib.request.Request(url, method="PUT", data=json.dumps(
+        {"next": next_s, "checkin": checkin, "delay_ms": delay_ms}).encode())
+    urllib.request.urlopen(req, timeout=10)
+    _answers[dev] = (next_s, checkin, delay_ms)
+
+
+_answers = {}       # dev -> the mocked answer set, for server_start()
 
 
 def board_checkin():
@@ -156,14 +214,18 @@ def adb(*a, secs=180):
     try:
         return subprocess.run(["adb", *a], capture_output=True, text=True, timeout=secs).stdout
     except subprocess.TimeoutExpired:
-        if secs > 30 or _reconnecting:
+        if secs > 30:
             raise
+        if _reconnecting:
+            # the phone is not there at all (taken away, 2026-11-14: `adb connect` timed out inside the reconnect and
+            # stopped a test that needs no phone): no answer; what needs the phone fails on its own check
+            return ""
         _reconnecting.append(1)
         try:
             from board import log
             log(f"phone: adb {a[0]} timed out: reconnecting")
             if not adb_up():
-                raise
+                return ""
         finally:
             _reconnecting.clear()
         return subprocess.run(["adb", *a], capture_output=True, text=True, timeout=secs).stdout
@@ -528,21 +590,23 @@ def phone_id():
 
 
 def phone_boards():
-    """the boards the server lists for this phone (GET /v1/phones/<phone>/devices): the app's list"""
-    with urllib.request.urlopen(f"{SERVER}/v1/phones/{phone_id()}/devices", timeout=5) as f:
+    """the boards the server lists (GET /v1/devices: every phone sees them all, user 2026-12-04): the app's list"""
+    with urllib.request.urlopen(f"{SERVER}/v1/devices", timeout=5) as f:
         return [d["id"] for d in json.loads(f.read())]
 
 
 def register(dev):
     """this phone a user of dev at the server, as a setup does (the server registers it when it issues the PIN; the PIN
     itself is dropped, never logged)"""
-    with urllib.request.urlopen(f"{SERVER}/v1/devices/{dev}/pin?phone={phone_id()}", timeout=5) as f:
+    q = urllib.parse.urlencode({"phone": phone_id()})
+    with urllib.request.urlopen(f"{SERVER}/v1/devices/{dev}/pin?{q}", timeout=5) as f:
         f.read()
 
 
 def unregister(dev):
-    """this phone no longer a user of dev (the app's delete); True when the server confirmed"""
-    req = urllib.request.Request(f"{SERVER}/v1/devices/{dev}/phones/{phone_id()}", method="DELETE")
+    """dev off the server's list for every phone (the app's delete, DELETE /v1/devices/<id>): its check-ins get 410;
+    True when the server confirmed (404: not on the list)"""
+    req = urllib.request.Request(f"{SERVER}/v1/devices/{dev}", method="DELETE")
     try:
         with urllib.request.urlopen(req, timeout=5) as f:
             return f.status == 200
@@ -551,7 +615,10 @@ def unregister(dev):
 
 
 def only_boards(*devs):
-    """the app's list (the server's, for this phone) holds just these: the run's starting state"""
+    """the app's list (the server's, every phone's) holds just these: the run's starting state. It deletes every other
+    board on SERVER, so it runs only against the bench's server: never the family's public one"""
+    if not SERVER.startswith("http://"):
+        raise RuntimeError(f"only_boards would delete every LEAKCAM on {SERVER}: bench tests need the bench server")
     for d in phone_boards():
         if d not in devs:
             unregister(d)
@@ -797,6 +864,17 @@ def session_start():
         adb_up()                                # a moved port: the relay app tells the new one
     wifi = open(PHONE_FILE).read().strip() if os.path.exists(PHONE_FILE) else "?"
     up = "device" in adb("get-state", secs=10)
+    if up:
+        # the phone's Bluetooth restarted once per session (bugs/bug-009, 2026-11-20): overnight its stack stopped
+        # delivering scan results for the board's 2 s battery adverts (the board advertised: 42 wakes in its evlog), a
+        # USB board took 5 s to find instead of <1 s; an off/on cleared it (found on battery in 5.3 s). The relay app
+        # reconnects to the box by itself (its first switch ~1.7 s)
+        adb("shell", "cmd", "bluetooth_manager", "disable", secs=15)
+        time.sleep(3)                           # the stack's off; no event to wait for over adb
+        adb("shell", "cmd", "bluetooth_manager", "enable", secs=15)
+        t0 = time.time()
+        while time.time() - t0 < 15 and adb("shell", "settings", "get", "global", "bluetooth_on", secs=10).strip() != "1":
+            time.sleep(0.3)
     os.environ["LEAKCAM_PHONE_SESSION"] = "1"     # done for this process and the tests it starts (harness.Run)
     log(f"session start: phone on {'USB ' + usb if usb else 'Wi-Fi ' + wifi}, adb {'up' if up else 'DOWN'}"
         + ("" if up else f" (the relay app at {wifi.rpartition(':')[0]}:{RELAY_PORT} gave no live port: phone off "

@@ -16,8 +16,8 @@
 
 /* the probe: Android's own connectivity check, a 204 with an empty body; anything else is a
  * captive portal or a filtering proxy */
-#define WCHK_PROBE_HOST "connectivitycheck.gstatic.com"
-#define WCHK_PROBE_PATH "/generate_204"
+#define WIFI_CHK_PROBE_HOST "connectivitycheck.gstatic.com"
+#define WIFI_CHK_PROBE_PATH "/generate_204"
 
 typedef void (*wifi_check_progress_cb)(enum wifi_check_state state, uint16_t detail);
 
@@ -37,7 +37,7 @@ struct wifi_check_target {
     bool (*sink)(const uint8_t *data, size_t n, void *arg);
     void *sink_arg;
 };
-extern const struct wifi_check_target wifi_check_probe;   /* WCHK_PROBE_HOST / PATH, 204 */
+extern const struct wifi_check_target wifi_check_probe;   /* WIFI_CHK_PROBE_HOST / PATH, 204 */
 
 /* the link of the running (or last) check: the AP the scan picked and the time of each step, 0 = not reached */
 struct wifi_check_link {
@@ -49,9 +49,9 @@ const struct wifi_check_link *wifi_check_last_link(void);
 
 /* Blocking, from a task of its own; claims the radio (WIFI_OWNER_CHECK) for the run. One run at a time:
  * a second caller waits for the first (the BLE check and a presence check-in). Reports each step
- * through progress and returns the last state: WCHK_INTERNET when the target answered with its
- * status and then api (when not NULL) with its own, else a failure (with *detail): WCHK_NO_API when only the API
- * failed (no new progress state: an app treats every state from WCHK_SAVED up as final). The station is disconnected and its DHCP client stopped
+ * through progress and returns the last state: WIFI_CHK_INTERNET when the target answered with its
+ * status and then api (when not NULL) with its own, else a failure (with *detail): WIFI_CHK_NO_API when only the API
+ * failed (no new progress state: an app treats every state from WIFI_CHK_SAVED up as final). The station is disconnected and its DHCP client stopped
  * on return. Takes up to about a minute. */
 enum wifi_check_state wifi_check_run(const char *ssid, size_t ssid_len, const char *psk, size_t psk_len,
                                      const struct wifi_check_target *t, const struct wifi_check_target *api,

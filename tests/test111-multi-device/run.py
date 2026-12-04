@@ -109,6 +109,13 @@ try:
     # starting state: no boards - Setup lists new devices only (DESIGN.md 5.3.4, user 2026-11-07); with no user left
     # the board's next check-in sends it to the setup firmware, which advertises
     only_boards()
+    # no other user of the board (another phone's registration kept it "in use": no switch to setup, the app saw
+    # no board and 15 checks failed on it, 2026-11-19: a killed test135 run's throwaway phone)
+    users = server(f"/v1/devices/{dev}").get("phones", -1)
+    if users:
+        r.obstacle(f"the board has {users} other user(s) at the server: remove them (phones.json)")
+        r.finish(f"not run: the board has {users} other user(s) at the server.", False, switch_off=False)
+        sys.exit(1)
     to_firmware("setup", secs=CHECKIN_S + 60)
     adb("logcat", "-c")
     res = op("app", ssid=ssid.encode().hex(), psk=psk.encode().hex(), anyway="", secs=90)

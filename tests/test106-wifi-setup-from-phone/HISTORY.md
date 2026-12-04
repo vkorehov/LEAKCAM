@@ -4,6 +4,61 @@ Earlier runs, superseded findings and obstacles, newest first. Current state: RE
 
 ## Runs
 
+### Automated run 2026-11-20 (run.py, 44 s): pass
+
+6/6 checks pass (on battery).
+
+
+### Automated run 2026-11-19 (run.py, 358 s): **FAIL**
+
+2/5 checks pass (on battery). Failed: battery setup 1: found (not within 60 s); 1 setups on battery: every one found and Done (0/1, found after - s); on battery: the network stored.
+
+
+### Automated run 2026-11-19 (run.py, 223 s): pass
+
+27/27 checks pass. First setup (app opened -> Done) 8.3 s; repeats 8.2-8.2 s.
+
+
+### Automated run 2026-11-19 (run.py, 214 s): pass
+
+27/27 checks pass. First setup (app opened -> Done) 8.3 s; repeats 8.2-8.2 s.
+
+
+### Automated run 2026-11-14 (run.py, 44 s): pass
+
+5/5 checks pass (on battery).
+
+
+### Automated run 2026-11-14 (run.py, 211 s): pass
+
+22/22 checks pass. First setup (app opened -> Done) 7.9 s; repeats 7.5-7.5 s.
+
+
+### Automated run 2026-11-14 (run.py, 52 s): pass
+
+5/5 checks pass (on battery).
+
+
+### Automated run 2026-11-14 (run.py, 218 s): pass
+
+22/22 checks pass. First setup (app opened -> Done) 8.2 s; repeats 8.1-8.1 s.
+
+
+### Automated run 2026-11-14 (run.py, 57 s): pass
+
+5/5 checks pass (on battery).
+
+
+### Automated run 2026-11-14 (run.py, 225 s): pass
+
+22/22 checks pass. First setup (app opened -> Done) 7.8 s; repeats 9.0-9.0 s.
+
+
+### Automated run 2026-11-14 (run.py, 232 s): pass
+
+22/22 checks pass. First setup (app opened -> Done) 8.3 s; repeats 8.1-8.1 s.
+
+
 ### Automated run 2026-11-14 (run.py, 3 s): **FAIL**
 
 not run: no Android phone on adb: neither /home/vkorehovs/.leakcam_phone nor the relay app's /adb answered.
@@ -393,6 +448,8 @@ No run yet. Status before the step 6 rewrite: **planned** (2026-10-27).
 
 ## Obstacles
 
+- 2026-11-20 06:32 UTC: the battery "not found" of 2026-11-19 21:16-22:07 = bugs/bug-009, RESOLVED: the bench phone's Bluetooth stack (an off/on cleared it; test106 --battery passed after); phone.session_start() now restarts it once per session. The entries below that call it OPEN or a wedge are superseded.
+- 2026-11-19 21:16-21:52 UTC, OPEN: on battery the setup firmware is not seen by the phone at all (3 x 20 s scans find nothing; on USB the same image is found in 5 s) -> test106 --battery, test117 --battery failed ("not found within 60 s / 195 s") -> bisected on the bench (`switch_to_setup lost` with USB-C 1 out, phone scans): the setup firmware built from today's sources, with the old 512-byte crash form, and from the 2026-11-14 commit's bl616_common (28466a3, the last --battery pass) all fail the same -> not tonight's change; the cause lies in what else changed since 2026-11-14 (SDK, board, phone) and in the sleeping setup firmware's advertising path; to debug (skill bl616-ble-low-power). NOT a wedge (corrected 2026-11-19 22:20 UTC): the runner's 00:07 "wedged" was a false alarm (blecore read 0 for 2 s right after the replug; at 00:18 the core ticks: 05a6a30d -> 05a6ca21 -> 05a6efdb); the setup firmware's own detector logged no WEDGE, its evlog shows "adv on, 2000 ms" and "sleep ends, 42 advertising wakes": the board advertises by its own account, the phone receives nothing on battery. Collected: battery-not-seen-2026-11-20.txt (test106). OPEN.
 - no Android phone on adb: neither /home/vkorehovs/.leakcam_phone nor the relay app's /adb answered (phone off Wi-Fi?) (2026-11-14, automated run)
 
 - 2026-11-10 05:09 UTC+2, --battery in the essential suite: "no setup screen" (an empty screen dump, the phone dozing): the bench phone at 2 % on no charger (adb over Wi-Fi; it started the night at 14 %). Not the board: the run stopped, the board left in the setup firmware with no network (only the phone can store one). The rest queued until the phone is charged (>= 40 %).

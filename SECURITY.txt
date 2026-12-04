@@ -29,7 +29,7 @@ them.
       tells nothing about another board's PIN. A board without a stored PIN does not advertise.
     - How a PIN is derived (HMAC-SHA256 of the device ID under a 256-bit key, first 4 bytes mod 10^6) is known only to
       the flashing host and the presence server (server/: LEAKCAM_PIN_KEY in its env file, mode 600; the key's master
-      copy .secrets/pairing_secret, outside git). The app holds no secret: it asks the server for the board's PIN
+      copy .secrets/leakcam_pairing_secret, outside git). The app holds no secret: it asks the server for the board's PIN
       (GET /v1/devices/<id>/pin) right before it pairs and enters it itself.
     - The provisioning service's characteristics need an authenticated link (passkey), so Just Works is refused: a
       phone without the app has no PIN and cannot pair or write (tests/test040).
@@ -102,8 +102,13 @@ them.
       unverified exchange.
     - Built 2026-11-10 for the BL616's requests (DESIGN.md 5.3.12 "Built"): one CA (tools/pki/leakcam_pki.py, P-256,
       20 years) for the server and every device; the CA certificate, the device certificate and its key in the
-      board's flash (provision_tls.py at make flash); server :8443 mTLS only, CN = the device ID. Still plain: the
-      app and the K230 on :8090 (the phone's TLS to the same CA and the K230's are next).
+      board's flash (provision_tls.py at make flash); server :8443 mTLS only, CN = the device ID. Still plain on the
+      LAN: the app and the K230 on :8090.
+    - Public name (2026-12-04, user as the feeder's; server/public.go, auth.go, README "Public name"): with
+      LEAKCAM_DOMAIN one TLS port only. The app: Let's Encrypt certificate, each phone's own Keystore key as its
+      client certificate, the server's allowlist (LEAKCAM_ALLOWED) for reads and writes alike; no plain HTTP in the
+      release app. The K230's uploads on the boards' mTLS side with the board's device certificate (firmware: open,
+      the K230 does not have it yet).
     - The change net ("nn") and thresholds from the server: check the CRC against a signed value, not only the
       transport.
   The presence server (server/, the Pi, plain HTTP on the LAN, use case 2): check-ins carry the device ID and the

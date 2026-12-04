@@ -13,16 +13,14 @@ never began its sleep).
 """
 import fcntl
 import os
-import subprocess
 import sys
 import time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "test-runner"))
 from harness import Run, bl   # noqa: E402
 from board import BL_PORT, log, wifi_credentials   # noqa: E402
-from phone import board_checkin, board_id, firmware, hand, intervals, online, only_boards, op, product, ready, seen, server_up, to_firmware, usb_seen   # noqa: E402
+from phone import board_checkin, board_id, firmware, hand, intervals, online, only_boards, op, product, ready, seen, server_start, server_stop, server_up, to_firmware, usb_seen   # noqa: E402
 
 SERVER = "http://192.168.1.131:8090"
-PI = "pi@192.168.1.159"
 MISSED = 3                       # presence lost after 3 failed check-ins in a row (presence.c MISSED_MAX)
 CHECKIN_S = 5                       # for the run (the firmware's minimum): no test step waits long; the bench default is 60
 GONE = "t117-gone"               # a network that is not there
@@ -41,10 +39,6 @@ checks = []
 def check(name, ok, detail=""):
     checks.append((name, bool(ok), detail))
     log("CHECK", "pass" if ok else "FAIL", name, detail)
-
-
-def pi(cmd):
-    subprocess.run(["ssh", "-o", "BatchMode=yes", PI, cmd], check=True, timeout=30)
 
 
 def checkin_interval(s):
@@ -148,13 +142,13 @@ try:
 
     # 1. the server down: the next check-in fails -> the setup firmware at once; it stays with the server back; the
     #    phone sets the network -> the full firmware, present
-    pi("sudo systemctl stop leakcam-server")
+    server_stop()
     try:
         t = lost("server down: the setup firmware (presence lost)", MISSED * (CHECKIN_S + 60))
         if t is not None:
             t_lost.append(t)
     finally:
-        pi("sudo systemctl start leakcam-server")
+        server_start()
         server_up()
         checkin_interval(CHECKIN_S)          # the server keeps per-device intervals in memory: set again after a restart
     time.sleep(2 * CHECKIN_S)

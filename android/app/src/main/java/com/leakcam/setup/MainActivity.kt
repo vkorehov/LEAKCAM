@@ -63,10 +63,11 @@ import java.util.UUID
  * The screen walks through four steps (plug in, find, Wi-Fi, pair and save); the box under them
  * says what to do now, and for pairing what the phone will show.
  *
- * More than one LEAKCAM (use case 2, tests/test111): the app opens on a status screen, this phone's LEAKCAMs online or
- * offline as the server sees them (BuildConfig.SERVER, GET /v1/phones/<Android ID>/devices, every 10 s). The server is
- * the one source of truth (DESIGN.md 5.3.5): the app stores no list; the server registers the phone as a board's user
- * when it issues the PIN, and a delete goes to the server (the board back in setup when no user is left). Setup opens for a LEAKCAM found nearby (a new one advertises a minute every 5 minutes
+ * More than one LEAKCAM (use case 2, tests/test111): the app opens on a status screen, every LEAKCAM on the server
+ * online or offline as the server sees them (BuildConfig.SERVER, GET /v1/devices, every 10 s; each allowed phone sees
+ * them all, user 2026-12-04). The server is the one source of truth (DESIGN.md 5.3.5): the app stores no list; the
+ * server registers the phone as a board's user when it issues the PIN, and a delete goes to the server (off every
+ * phone's list, the board back in setup). Setup opens for a LEAKCAM found nearby (a new one advertises a minute every 5 minutes
  * on its battery, one set up only on USB power) or when the list is empty. Each LEAKCAM advertises its device ID and a flags byte (scan response, manufacturer data,
  * company 0xFFFF: the BL616's factory MAC, bit 0 a stored network, bit 1 USB power, then the battery in 20 mV steps,
  * DESIGN.md 5.3.9): a known one gets the short "change its Wi-Fi"
@@ -108,21 +109,21 @@ class MainActivity : Activity() {
         const val COMMIT_CHECK: Byte = 1
         const val COMMIT_UNCHECKED: Byte = 2
         // STATUS states, as in firmware/bl616_common/wifi_check_calc.h
-        const val WCHK_IDLE = 0x00
-        const val WCHK_JOINING = 0x01
-        const val WCHK_ADDRESS = 0x02
-        const val WCHK_INTERNET = 0x03
-        const val WCHK_SAVED = 0x04
-        const val WCHK_NOT_FOUND = 0x10
-        const val WCHK_WRONG_PASSWORD = 0x11
-        const val WCHK_JOIN_FAILED = 0x12
-        const val WCHK_NO_ADDRESS = 0x13
-        const val WCHK_NO_DNS = 0x14
-        const val WCHK_NO_INTERNET = 0x15
-        const val WCHK_CAPTIVE = 0x16
-        const val WCHK_BUSY = 0x17
-        const val WCHK_SAVE_FAILED = 0x18
-        const val WCHK_NO_API = 0x19     // the internet works, the LEAKCAM server does not answer (detail: HTTP status)
+        const val WIFI_CHK_IDLE = 0x00
+        const val WIFI_CHK_JOINING = 0x01
+        const val WIFI_CHK_ADDRESS = 0x02
+        const val WIFI_CHK_INTERNET = 0x03
+        const val WIFI_CHK_SAVED = 0x04
+        const val WIFI_CHK_NOT_FOUND = 0x10
+        const val WIFI_CHK_WRONG_PASSWORD = 0x11
+        const val WIFI_CHK_JOIN_FAILED = 0x12
+        const val WIFI_CHK_NO_ADDRESS = 0x13
+        const val WIFI_CHK_NO_DNS = 0x14
+        const val WIFI_CHK_NO_INTERNET = 0x15
+        const val WIFI_CHK_CAPTIVE = 0x16
+        const val WIFI_CHK_BUSY = 0x17
+        const val WIFI_CHK_SAVE_FAILED = 0x18
+        const val WIFI_CHK_NO_API = 0x19     // the internet works, the LEAKCAM server does not answer (detail: HTTP status)
         const val TAG = "LeakcamSetup"
         const val MTU = 247              // the longest value, a 63-byte passphrase, in one write
         const val SCAN_MS = 10_000L           // no board by then: the setup screen says how to bring one
@@ -130,6 +131,10 @@ class MainActivity : Activity() {
         const val POLL_MS = 1_000L            // STATUS read while the check runs: a notification can be lost (test106)
         const val SWAP_DB = 6                 // a new board this much stronger replaces the shown one (one setup at a time)
         const val CONNECT_TRIES = 3           // connects before a failure is shown: Android's GATT 133 is common (test110)
+        // a board on battery: its setup firmware sleeps between 2 s adverts and the phone's 5 s direct connect missed it
+        // three times in a row (status 133 x 3, 27.6 s, then the failure; tests/test117 --battery 2026-11-20): two more
+        // tries, inside DESIGN.md 5.3.4's battery exception to the 15 s rule
+        const val CONNECT_TRIES_BATTERY = 5
         const val RETRY_MS = 500L
         const val RECONCILE_MS = 20_000L      // reconnecting after a lost link to read what the board did
         const val REQUEST_PERMISSIONS = 1
@@ -430,7 +435,7 @@ class MainActivity : Activity() {
         mainStatus.busy(getString(R.string.busy_sending))
         Thread {
             val ok = try {
-                val c = URL("${BuildConfig.SERVER}/v1/devices/$id/clear?not_leak=1").openConnection() as HttpURLConnection
+                val c = Api.open("/v1/devices/$id/clear?not_leak=1")
                 c.requestMethod = "POST"
                 c.connectTimeout = 5000
                 c.readTimeout = 5000
@@ -567,7 +572,7 @@ class MainActivity : Activity() {
         mainStatus.busy(getString(R.string.busy_sending))
         Thread {
             val (within, at) = try {
-                val c = URL("${BuildConfig.SERVER}/v1/devices/$id/capture").openConnection() as HttpURLConnection
+                val c = Api.open("/v1/devices/$id/capture")
                 c.requestMethod = "POST"
                 c.doOutput = true
                 c.connectTimeout = 5000
@@ -635,6 +640,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        Update.check(this)                   // a newer app on our server: offered once per version (Update.kt)
         if (settingsOpened) {                // back from the settings link: go on when it was allowed there
             settingsOpened = false
             if (Build.VERSION.SDK_INT >= 33 &&
@@ -1176,7 +1182,7 @@ class MainActivity : Activity() {
         show(STEP_SAVE, R.string.help_server_sending, id)
         Thread {
             val (code, at) = try {
-                val c = URL("${BuildConfig.SERVER}/v1/devices/$id/wifi").openConnection() as HttpURLConnection
+                val c = Api.open("/v1/devices/$id/wifi")
                 c.requestMethod = "PUT"
                 c.doOutput = true
                 c.connectTimeout = 5000
@@ -1266,7 +1272,7 @@ class MainActivity : Activity() {
         Thread {
             val got = try {
                 if (id.isEmpty()) throw IllegalStateException("no device ID advertised")
-                val c = URL("${BuildConfig.SERVER}/v1/devices/$id/pin?phone=$phoneId").openConnection() as HttpURLConnection
+                val c = Api.open("/v1/devices/$id/pin?phone=$phoneId")
                 c.connectTimeout = 3000
                 c.readTimeout = 3000
                 val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
@@ -1396,7 +1402,7 @@ class MainActivity : Activity() {
         if (id.isNotEmpty())
             Thread {
                 try {
-                    val c = URL("${BuildConfig.SERVER}/v1/devices/$id/phones/$phoneId").openConnection() as HttpURLConnection
+                    val c = Api.open("/v1/devices/$id")     // a new board: nobody else had it on the list
                     c.requestMethod = "DELETE"
                     c.connectTimeout = 3000
                     c.readTimeout = 3000
@@ -1429,6 +1435,9 @@ class MainActivity : Activity() {
         if (d.bondState == BluetoothDevice.BOND_NONE)
             d.createBond()
     }
+
+    private fun connectTries() =
+        if (device?.address?.let { usbPower[it] } == true) CONNECT_TRIES else CONNECT_TRIES_BATTERY
 
     /** a connect that failed or dropped before the commit: nothing reached the board, connect again */
     private fun retryConnect() {
@@ -1490,7 +1499,7 @@ class MainActivity : Activity() {
                 if (!(reconciling && sending))   // read off the main thread: a stale read costs one more poll
                     return@Thread
                 try {
-                    val c = URL("${BuildConfig.SERVER}/v1/devices/$id").openConnection() as HttpURLConnection
+                    val c = Api.open("/v1/devices/$id")
                     c.connectTimeout = 3000
                     c.readTimeout = 3000
                     val j = if (c.responseCode == 200) JSONObject(c.inputStream.bufferedReader().readText()) else null
@@ -1548,7 +1557,7 @@ class MainActivity : Activity() {
                     when {
                         committed -> lostAfterCommit()
                         bondReceiver != null -> pairingFailed()                  // dropped while pairing
-                        tries < CONNECT_TRIES -> retryConnect()
+                        tries < connectTries() -> retryConnect()
                         else -> fail(R.string.err_disconnected, st)
                     }
                 }
@@ -1695,7 +1704,7 @@ class MainActivity : Activity() {
         val id = if (v.size >= 7) (3..6).fold(0) { a, i -> a or ((v[i].toInt() and 0xff) shl (8 * (i - 3))) } else 0
         if (id != attempt) {
             if (reconciling && firstRead)        // after a lost link: the board never took this commit, or restarted
-                fail(if (id == 0 && state == WCHK_IDLE) R.string.err_unconfirmed else R.string.err_not_sent, boardName)
+                fail(if (id == 0 && state == WIFI_CHK_IDLE) R.string.err_unconfirmed else R.string.err_not_sent, boardName)
             return
         }
         if (reconciling) {                       // reconnected: the board answers for this attempt
@@ -1704,30 +1713,30 @@ class MainActivity : Activity() {
             lastState = -1
         }
         firstRead = false
-        if (state == WCHK_IDLE || state == lastState) return
+        if (state == WIFI_CHK_IDLE || state == lastState) return
         lastState = state
         armTimeout()
         when (state) {
-            WCHK_JOINING -> show(STEP_SAVE, R.string.help_check_join, ssidText)
-            WCHK_ADDRESS -> show(STEP_SAVE, R.string.help_check_address)
-            WCHK_INTERNET -> show(STEP_SAVE, R.string.help_check_internet)
-            WCHK_SAVED -> saved()
+            WIFI_CHK_JOINING -> show(STEP_SAVE, R.string.help_check_join, ssidText)
+            WIFI_CHK_ADDRESS -> show(STEP_SAVE, R.string.help_check_address)
+            WIFI_CHK_INTERNET -> show(STEP_SAVE, R.string.help_check_internet)
+            WIFI_CHK_SAVED -> saved()
             else -> {
                 // where the board is now may be the only problem: offer to store unchecked
-                val placeOnly = state in setOf(WCHK_NOT_FOUND, WCHK_NO_ADDRESS, WCHK_NO_DNS, WCHK_NO_INTERNET, WCHK_CAPTIVE, WCHK_NO_API)
+                val placeOnly = state in setOf(WIFI_CHK_NOT_FOUND, WIFI_CHK_NO_ADDRESS, WIFI_CHK_NO_DNS, WIFI_CHK_NO_INTERNET, WIFI_CHK_CAPTIVE, WIFI_CHK_NO_API)
                 takeBack()                // nothing stored: the board stays new
                 finishSend {
                     when (state) {
-                        WCHK_NOT_FOUND -> problem(STEP_WIFI, R.string.chk_not_found, ssidText)
-                        WCHK_WRONG_PASSWORD -> problem(STEP_WIFI, R.string.chk_wrong_password, ssidText, detail)
-                        WCHK_JOIN_FAILED -> problem(STEP_SAVE, R.string.chk_join_failed, detail)
-                        WCHK_NO_ADDRESS -> problem(STEP_SAVE, R.string.chk_no_address)
-                        WCHK_NO_DNS -> problem(STEP_SAVE, R.string.chk_no_dns)
-                        WCHK_NO_INTERNET -> problem(STEP_SAVE, R.string.chk_no_internet)
-                        WCHK_CAPTIVE -> problem(STEP_WIFI, R.string.chk_captive, detail)
-                        WCHK_BUSY -> problem(STEP_SAVE, R.string.chk_busy)
-                        WCHK_SAVE_FAILED -> problem(STEP_SAVE, R.string.chk_save_failed)
-                        WCHK_NO_API -> problem(STEP_SAVE, R.string.chk_no_api, detail)
+                        WIFI_CHK_NOT_FOUND -> problem(STEP_WIFI, R.string.chk_not_found, ssidText)
+                        WIFI_CHK_WRONG_PASSWORD -> problem(STEP_WIFI, R.string.chk_wrong_password, ssidText, detail)
+                        WIFI_CHK_JOIN_FAILED -> problem(STEP_SAVE, R.string.chk_join_failed, detail)
+                        WIFI_CHK_NO_ADDRESS -> problem(STEP_SAVE, R.string.chk_no_address)
+                        WIFI_CHK_NO_DNS -> problem(STEP_SAVE, R.string.chk_no_dns)
+                        WIFI_CHK_NO_INTERNET -> problem(STEP_SAVE, R.string.chk_no_internet)
+                        WIFI_CHK_CAPTIVE -> problem(STEP_WIFI, R.string.chk_captive, detail)
+                        WIFI_CHK_BUSY -> problem(STEP_SAVE, R.string.chk_busy)
+                        WIFI_CHK_SAVE_FAILED -> problem(STEP_SAVE, R.string.chk_save_failed)
+                        WIFI_CHK_NO_API -> problem(STEP_SAVE, R.string.chk_no_api, detail)
                         else -> problem(STEP_SAVE, R.string.chk_unknown, state)
                     }
                     anywayOffered = placeOnly
@@ -1936,14 +1945,36 @@ class MainActivity : Activity() {
 
     private fun known() = mine
 
-    /** this phone's boards from the server (GET /v1/phones/<phone>/devices): the list and each one's presence and
-     *  network. No server: the list unchanged, said so per row */
+    private var refusedShown = false
+
+    /** the server does not know this phone's key (server/auth.go): its code said once, to send to the owner, who adds
+     *  it to the server's list; asked again at the next refusal after the dialog is closed */
+    private fun notAllowed() {
+        if (refusedShown)
+            return
+        refusedShown = true
+        AlertDialog.Builder(this)
+            .setTitle(R.string.not_allowed_title)
+            .setMessage(getString(R.string.not_allowed_text, PhoneKey.code))
+            .setPositiveButton(R.string.not_allowed_send) { _, _ ->
+                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_TEXT, getString(R.string.not_allowed_message, PhoneKey.code)), null))
+            }
+            .setNegativeButton(android.R.string.ok, null)
+            .setOnDismissListener { refusedShown = false }
+            .show()
+    }
+
+    /** every board on the server (GET /v1/devices; each allowed phone sees them all): the list and each one's presence
+     *  and network. No server: the list unchanged, said so per row */
     private fun loadMine() {
         Thread {
             val list = try {
-                val c = URL("${BuildConfig.SERVER}/v1/phones/$phoneId/devices").openConnection() as HttpURLConnection
+                val c = Api.open("/v1/devices")
                 c.connectTimeout = 3000
                 c.readTimeout = 3000
+                if (c.responseCode == 401 || c.responseCode == 403)   // this phone not on the server's list (auth.go)
+                    runOnUiThread { notAllowed() }
                 val a = org.json.JSONArray(c.inputStream.bufferedReader().use { it.readText() })
                 c.disconnect()
                 (0 until a.length()).map { a.getJSONObject(it) }
@@ -2020,7 +2051,7 @@ class MainActivity : Activity() {
     private fun setIgnore(id: String, cam: Int, ignore: Boolean) {
         Thread {
             val ok = try {
-                val c = URL("${BuildConfig.SERVER}/v1/devices/$id/cameras/$cam").openConnection() as HttpURLConnection
+                val c = Api.open("/v1/devices/$id/cameras/$cam")
                 c.requestMethod = "PUT"
                 c.doOutput = true
                 c.connectTimeout = 5000
@@ -2062,21 +2093,21 @@ class MainActivity : Activity() {
         return " · " + if (h >= 1) getString(R.string.mine_room_ago, what, h.toInt()) else what
     }
 
-    /** the delete goes to the server (DELETE /v1/devices/<id>/phones/<phone>): this phone no longer a user; then the
-     *  server's list again. No server: nothing changes, said so */
+    /** the delete goes to the server (DELETE /v1/devices/<id>): off the list of every phone, the board back to setup
+     *  mode at its next check-in (410); then the server's list again. No server: nothing changes, said so */
     private fun forget(id: String) {
         AlertDialog.Builder(this)
             .setMessage(getString(R.string.delete_ask, id))
             .setPositiveButton(R.string.delete) { _, _ ->
                 Thread {
                     val ok = try {
-                        val c = URL("${BuildConfig.SERVER}/v1/devices/$id/phones/$phoneId").openConnection() as HttpURLConnection
+                        val c = Api.open("/v1/devices/$id")
                         c.requestMethod = "DELETE"
                         c.connectTimeout = 3000
                         c.readTimeout = 3000
                         val code = c.responseCode
                         c.disconnect()
-                        code == 200 || code == 404     // 404: not a user any more (deleted elsewhere)
+                        code == 200 || code == 404     // 404: already deleted (from another phone)
                     } catch (e: Exception) {
                         false
                     }

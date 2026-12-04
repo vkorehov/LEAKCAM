@@ -86,6 +86,12 @@ func askFocus(w http.ResponseWriter, r *http.Request) {
 	s := session(id)
 	s.cam = *b.Cam
 	running := s.streamed
+	if !running { // a new session: nothing left over from before it, the wait for a viewer counted from this ask
+		for len(s.cmds) > 0 {
+			<-s.cmds
+		}
+		s.idle = time.Now()
+	}
 	focusMu.Unlock()
 	mu.Lock()
 	if !running {
@@ -135,12 +141,17 @@ func focusCmd(w http.ResponseWriter, r *http.Request) {
 	default:
 		cmd = []byte(fmt.Sprintf(`{"cam":%d}`, *b.Cam))
 	}
-	select {
-	case s.cmds <- cmd:
-	default:
-		focusMu.Unlock()
-		http.Error(w, "too many commands waiting", http.StatusServiceUnavailable)
-		return
+	// only to a board that streams: a Stop for a session that never began or is over (the person left the screen
+	// before the board joined) stayed in the queue and ended the next session at its first poll (2026-11-14, test150:
+	// "focus: stopped", 0 frames, every time after one failed run). The camera is kept in s.cam for the stream's start
+	if s.streamed {
+		select {
+		case s.cmds <- cmd:
+		default:
+			focusMu.Unlock()
+			http.Error(w, "too many commands waiting", http.StatusServiceUnavailable)
+			return
+		}
 	}
 	focusMu.Unlock()
 	if b.Stop {

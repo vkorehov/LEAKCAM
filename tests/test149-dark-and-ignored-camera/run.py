@@ -134,7 +134,7 @@ def bl_free():
     return (int(m.group(1)), int(m.group(2))) if m else None
 
 
-r = Run(__file__)
+r = Run(__file__, real_net=True)    # the server's own verdicts (dark, the histories): not mocked
 dev = board_id()
 if firmware() != "full":
     r.finish("not run: the board is not in the full firmware", False, switch_off=False)

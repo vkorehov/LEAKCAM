@@ -17,10 +17,9 @@ import time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "test-runner"))
 from harness import Run, bl, REPO   # noqa: E402
 from board import BL_PORT, log, wifi_credentials   # noqa: E402
-from phone import board_id, board_pin, creds, firmware, op, ready, want   # noqa: E402
+from phone import board_id, board_pin, creds, firmware, op, ready, server_start, server_stop, want   # noqa: E402
 
 SAVED, NOT_FOUND, WRONG_PSK, NO_API = 0x04, 0x10, 0x11, 0x19
-PI = "pi@192.168.1.159"                         # the presence server (server/): the API the check ends at
 CHECKED = [1, 2, 3, SAVED]                      # JOINING -> ADDRESS -> INTERNET (and the API) -> SAVED
 
 
@@ -201,11 +200,11 @@ for name, s_, p_, final in (("wrong passphrase", ssid, bad, (WRONG_PSK,)),   # 0
     check(f"check, {name}: old credentials kept", creds() == mark)
 # the API down (the presence server stopped): the internet answers, the API does not -> NO_API, nothing stored
 pin = board_pin()                               # from the server: before it is stopped
-subprocess.run(["ssh", "-o", "BatchMode=yes", PI, "sudo systemctl stop leakcam-server"], check=True, timeout=30)
+server_stop()
 try:
     res = sess("check, the API down", f"ssid:{hexs(ssid)},psk:{hexs(psk)},commit:01", 90, pin=pin)
 finally:
-    subprocess.run(["ssh", "-o", "BatchMode=yes", PI, "sudo systemctl start leakcam-server"], check=True, timeout=30)
+    server_start()
 st = states(res)
 check(f"check, the API down: {NO_API:#x}", st[:3] == [1, 2, 3] and st[-1:] == [NO_API], str(st))
 check("check, the API down: old credentials kept", creds() == mark)

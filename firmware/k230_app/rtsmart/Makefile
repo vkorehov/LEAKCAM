@@ -32,6 +32,9 @@ LDFLAGS  := -T $(SDK_RTSMART_SRC_DIR)/libs/mk/link.lds --static -Wl,--gc-section
 # the raw frames packed (rawpack.c, firmware/VIDEO.txt): the ISP library's register writes through our wrappers; the
 # map for reading the program's addresses
 LDFLAGS  += -Wl,--wrap=CamerIcIspWbSetGains -Wl,--wrap=CamerIcIspSetCrossTalkCoefficients -Wl,--wrap=CamerIcIspSetCrossTalkOffset -Wl,--wrap=VirtualHalWriteReg -Wl,--wrap=SwitchUpdateCommonRegister -Wl,--wrap=VsiCamDeviceGetBufferSize
+comma    := ,
+# every allocation fails fast (alloc.c, 2026-11-19): ours, Canaan's libraries' and libc's own
+LDFLAGS  += $(addprefix -Wl$(comma)--wrap=,malloc calloc realloc memalign aligned_alloc posix_memalign kd_mpi_sys_mmap kd_mpi_sys_mmap_cached kd_mpi_sys_mmz_alloc kd_mpi_sys_mmz_alloc_cached kd_mpi_vb_create_pool)
 LDFLAGS  += -Wl,-Map=$(BUILD)/leakcam.map
 .DEFAULT_GOAL := all
 # ... and libisp's local VIHalWriteReg replaced (rawpack.c): a copy of libisp.a with it weak + global, found first

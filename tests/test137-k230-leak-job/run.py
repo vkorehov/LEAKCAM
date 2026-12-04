@@ -28,7 +28,9 @@ def leak_check(secs=10):
     """`leak check` on the BL616: (result, ms CHECK -> DONE) or (None, what came)"""
     out = re.sub(r"\x1b\[[0-9;]*m", "", bl("leak check", secs, r"leak: DONE [^\n]*\n"))
     m = re.search(r"leak: DONE (\S+) (\d+) ms after the ask", out)
-    return (m.group(1), int(m.group(2))) if m else (None, out.strip().splitlines()[-1:] or "nothing")
+    # the two cameras' verdicts: the result also carries their focus scores since 2026-11-13 ("same,same,-1,-1";
+    # every check here compared the whole string and failed on a right answer, 2026-11-14)
+    return (",".join(m.group(1).split(",")[:2]), int(m.group(2))) if m else (None, out.strip().splitlines()[-1:] or "nothing")
 
 
 def scene(*tokens):
@@ -109,7 +111,7 @@ check("an object on cam0: changed,same", res == "changed,same", f"{res} in {ms} 
 got = None
 while time.time() - t0 < 30:
     m = server_metrics(dev)
-    if m.get("job") == "changed,same" and isinstance(m.get("jago"), int) and m["jago"] <= 30:
+    if str(m.get("job", "")).startswith("changed,same") and isinstance(m.get("jago"), int) and m["jago"] <= 30:
         got = time.time() - t0
         break
     time.sleep(2)

@@ -23,7 +23,10 @@ from phone import SERVER, ack_alerts, adb, as_board, board_id, firmware, ready, 
 
 PKG = "com.leakcam.setup"
 USER_S = 15                     # the most a person waits (DESIGN.md 5.3.4)
-PHONE = secrets.token_hex(8)    # the throwaway phone: no boards of its own
+# the test's own phone ID, the same every run: a run killed before its `finally` left the bench board registered to
+# a random one for good (2026-11-19: 52fb643a148873dd kept the board "in use", test111's no-user switch to setup
+# never came); now every run removes its own leftover first
+PHONE = "7e57135000000135"
 FAKE = "02" + secrets.token_hex(5).upper()   # a board that only checks in from here
 REAL = board_id() or "7C3E8262B149"          # the bench board, for the Setup-skips-known case
 checks, steps = [], {}
@@ -57,7 +60,7 @@ def register(dev):
 
 
 def unregister(dev):
-    http("DELETE", f"/v1/devices/{dev}/phones/{PHONE}")
+    http("DELETE", f"/v1/devices/{dev}")
 
 
 def device(dev):
@@ -161,6 +164,7 @@ if why:
     sys.exit(1)
 adb("shell", "settings", "put", "global", "leakcam_phone_id", PHONE)
 log(f"phone {PHONE}, fake board {FAKE}, real board {REAL}")
+unregister(REAL)                # a killed run's leftover (the bench board kept in use by this test phone)
 try:
     # 1. no boards -> Setup at once
     start()
@@ -178,7 +182,8 @@ try:
     # the real board advertising makes step 3 conclusive; only the setup firmware advertises (the full one has no BLE):
     # no 12 s wait for an advert that cannot come (2026-11-08)
     real_seen = firmware() == "setup" and wait_log(rf"found {REAL}", 12) is not None
-    check("1: the menu holds only Setup", menu_items() == ["Setup"])
+    items = menu_items()
+    check("1: the menu holds only Setup", items == ["Setup"], str(items))
 
     # 2. a board -> LEAKCAMs
     register(FAKE)
@@ -197,7 +202,8 @@ try:
     wait_log(r"mine [0-9A-F]{12}")   # the next presence refresh (3 s on the bench): a scan would have started by now
     lg = logs()
     check("2: no Bluetooth scan, no cable watch on LEAKCAMs", "scan on" not in lg and "usb watch on" not in lg)
-    check("2: the menu holds LEAKCAMs and Setup", menu_items() == ["LEAKCAMs", "Setup"])
+    items = menu_items()
+    check("2: the menu holds LEAKCAMs and Setup", items == ["LEAKCAMs", "Setup"], str(items))   # what it held: 2026-11-19 18:39 failed without saying
 
     # 3. Setup skips a known board
     register(REAL)
@@ -297,9 +303,23 @@ try:
     check("7: the note says it watches again from its next check-in", re.search(r"watches again from its next check-in \(", st), st)
     checkin(FAKE, probe="3000")                           # dried: re-armed
     adb("logcat", "-c")
-    # jago 0: a leak check taken now. One taken before the Not a leak above is the job the person already answered and
-    # opens nothing (server/alert.go clearedAt, since 2026-11-12): with jago 10 this step failed (2026-11-14)
-    checkin(FAKE, probe="3000", job="changed", jago="0")
+    # a camera's change alone is no leak: the server asks for its pictures and its judge (the water model) decides
+    # (DESIGN.md 5.3.22, user 2026-11-14). A dry floor first (kept to compare with), then the same floor wet: the leak.
+    # jago 0: a leak check taken now. One taken before the Not a leak above is the job the person already answered
+    # (server/alert.go clearedAt, since 2026-11-12): with jago 10 this step failed (2026-11-14)
+    def change(sample):
+        cap = checkin(FAKE, probe="3000", job="changed", jago="0").get("capture") or {}
+        if cap.get("kind") == "photo":
+            jpeg = open(os.path.join(os.path.dirname(__file__), f"../../server/judge/sample-{sample}.jpg"), "rb").read()
+            http("POST", f"/v1/media/{cap['ids'][0]}", jpeg, "image/jpeg")
+        return cap.get("kind")
+
+    kind = change("dry")
+    time.sleep(1.5)
+    quiet = not re.search(rf"alert {FAKE} shown", logs())
+    check("6: a camera change alone: its pictures asked for the judge, no leak, no alert",
+          kind == "photo" and device(FAKE).get("leak") is None and quiet, f"asked {kind}, leak {device(FAKE).get('leak')}")
+    change("wet")
     t = wait_log(rf"alert {FAKE} shown")
     nt = adb("shell", "dumpsys", "notification", "--noredact", secs=30)
     ack_alerts()

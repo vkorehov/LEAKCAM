@@ -83,12 +83,21 @@ def bl_free():
     return (int(m.group(1)), int(m.group(2))) if m else None
 
 
-def bl_free_best():
+def bl_free_best(target=None):
     """the free heap at its high level: it swings ~30 KB between two levels with the K230's and the Wi-Fi's state
     (171 -> 142 KB with no leak, 2026-11-11; test109 the same), so one sample at each end is not comparable. Samples
     across a check-in, the best one; a leak lowers every level"""
     bl("presence now", 1)
-    got = [f for f in (bl_free() for _ in range(6)) if f]
+    got, t = [], time.time()
+    # until one sample is back at the first reading's level, 30 s at most. The low levels are states, not leaks:
+    # ~145 KB during a check-in (TLS), 155.4 KB while a K230 session is open (the same 155468-155476 B in test137 and
+    # test150), 170.2 KB with none. After this test's humidity leak the leak's record (pictures, videos) keeps a
+    # session open for about a minute (2026-11-14: six samples in ~10 s read 144680, then 25 s read 155468, for
+    # 170252 at the start; no leak)
+    while time.time() - t < 30 and (len(got) < 6 or (target and max(got)[0] < target[0] - 1024)):
+        f = bl_free()
+        if f:
+            got.append(f)
     return max(got) if got else None
 
 
@@ -162,7 +171,8 @@ t0 = time.time()
 bl("climate sim 90", 1)
 out = plain(bl("climate now", 60, r"k230: off \([^)]*\)[^\n]*\n"))
 check("90 %RH: the alarm and a K230 leak check `humid`", "humidity 90.0 %RH >= 85: alarm" in out
-      and "leak: check humid: K230 session" in out, "seen" if "alarm" in out else out.strip()[:120])
+      and re.search(r"leak: check humid[,:][^\n]*: K230 session", out),   # humid,<device>,<host>,... since 5.3.30
+      "seen" if "alarm" in out else out.strip()[:120])
 got = wait(lambda: (device().get("leak") or {}).get("why") == "humidity high", 20)
 check("90 %RH: the server's leak `humidity high` at once", got is not None,
       f"{time.time() - t0:.1f} s after the reading" if got is not None else f"leak {device().get('leak')}")
@@ -177,26 +187,30 @@ if hand("USB-C 1 back (the bench)", "usb") is None:
     r.finish("stopped: USB-C 1 not back", False, switch_off=False)
     sys.exit(1)
 check("USB back: warm again", wait(lambda: state()[0] is None, 30) is not None)
-r.fd = openp(K230_PORT)                      # the K230 boots on USB power: its job's own check at the start first (a
-cmd(r.fd, None, 1)                           # CHECK during the boot is answered by that check's DONE, 2026-11-10);
-r.console = ""                               # the battery session's lines still buffered dropped (a stale "job: done")
-up = wait(lambda: k230_says("job: done"), 90, 0)
+r.fd = openp(K230_PORT)                      # the K230 boots on USB power; it checks only when asked (DESIGN.md
+cmd(r.fd, None, 1)                           # 5.3.30: no check of its own at the start any more, 2026-11-20: the wait
+r.console = ""                               # for its "job: done" never ended); the battery session's lines dropped
+up = wait(lambda: k230_says("leakcam: WAKE usb"), 60, 0)
 wait(lambda: "one running" not in plain(bl("leak", 1)), 30)
-check("USB back: the K230 up, its start check done", up is not None, f"{up:.0f} s" if up is not None else "not in 90 s")
+check("USB back: the K230 up (its WAKE usb)", up is not None, f"{up:.0f} s" if up is not None else "not in 60 s")
 r.console = ""
 bl("climate sim 90", 1)
 out = plain(bl("climate now", 5, r"leak: DONE[^\n]*\n"))
 
 
 wait(lambda: k230_says("job: CHECK humid"), 60, 0)
-check("USB, 90 %RH: CHECK humid to the running K230", "leak: check humid: CHECK to the running K230" in out
+check("USB, 90 %RH: CHECK humid to the running K230", re.search(r"leak: check humid[,:][^\n]*: CHECK to the running K230", out)
       and "job: CHECK humid" in r.console, "seen" if "CHECK humid" in r.console else
       (out.strip()[-160:] + " | " + plain(bl("leak", 1)).strip()[-120:]))
 ack_alerts()
 bl("climate sim off", 1)
 bl("climate quiet 10800", 1)                 # the product's window back (a reset restores it too)
 clear_leak(dev)
-mem1 = bl_free_best()
+# the start's level had no K230 session; on USB the K230 stays on, its session holds ~15 KB (155.4 vs 170.2 KB): the
+# same state at both ends, the session ended first (2026-11-20: 169960 -> 154892 read with it open, 169948 a second
+# after the test). The firmware switch below turns the K230 off anyway
+bl("k230 off", 3, r"k230: off[^\n]*\n")
+mem1 = bl_free_best(mem0)
 
 # 6. the setup firmware's alarm: a network stored -> back to the full firmware (which tells the server)
 went = to_firmware("setup", "switch_to_setup lost", 30)

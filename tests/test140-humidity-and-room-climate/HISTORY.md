@@ -1,6 +1,34 @@
 # test140 history
 
+
+**Open, 2026-11-14 (essential suite, then twice alone): "the BL616's free heap kept" fails, (170248) -> (155512).**
+Not a leak by the numbers: 155.4-155.5 KB is the level with a K230 session open (the same 155468-155512 B in test137
+and test150), 170.2 KB the level with none, ~145 KB during a check-in. The first reading is taken with no session,
+the last with the K230 up on USB after the humidity leak, and it stays there (waited 100 s). The check compares two
+states. To do: read both at the same state (the K230's session state from the `k230` line next to each reading),
+then judge a leak. The sampling waits up to 30 s for the first level now, which did not help.
+
 ## Runs
+
+### Automated run 2026-11-20 (run.py, 228 s): **FAIL**
+
+12/16 checks pass. Failed: 90 %RH: the alarm and a K230 leak check `humid` (seen); USB back: the K230 up, its start check done (not in 90 s); USB, 90 %RH: CHECK humid to the running K230 (seen); the BL616's free heap kept ((169960, 140300) -> (154892, 125256)).
+
+
+### Automated run 2026-11-14 (run.py, 254 s): **FAIL**
+
+15/16 checks pass. Failed: the BL616's free heap kept ((170248, 138480) -> (155512, 125904)).
+
+
+### Automated run 2026-11-14 (run.py, 193 s): **FAIL**
+
+15/16 checks pass. Failed: the BL616's free heap kept ((170244, 138488) -> (155468, 125840)).
+
+
+### Automated run 2026-11-14 (run.py, 170 s): **FAIL**
+
+15/16 checks pass. Failed: the BL616's free heap kept ((170252, 138484) -> (144680, 125888)).
+
 
 ### Automated run 2026-11-14 (run.py, 41 s): **FAIL**
 
@@ -105,6 +133,14 @@ None yet.
 
 ## Obstacles
 
+- 2026-11-20 07:16 UTC: "90 %RH: the alarm and a K230 leak check `humid`" FAIL although the alarm, the check-in and the
+  server's leak came -> run.py matched `leak: check humid: K230 session`; since CHECK carries its fields (DESIGN.md
+  5.3.30) the line is `leak: check humid,<device>,<host>,<port>,<slot>: K230 session` -> a regex for both lines.
+- 2026-11-20 07:18 UTC: "USB back: the K230 up, its start check done" not in 90 s -> since DESIGN.md 5.3.30 the K230
+  checks only when asked, no check at its start: no "job: done" ever comes -> waits for `leakcam: WAKE usb` (60 s).
+- 2026-11-20 07:19 UTC: "the BL616's free heap kept" 169960 -> 154892, then 169948 a second after the test -> the end
+  sample ran with the K230 session open (on USB the K230 stays on; a session holds ~15 KB), the start's without -> the
+  session ended (`k230 off`) before the end sample: the same state at both ends.
 - **2026-11-11 06:06 UTC, "free heap kept" failed 171028 -> 141636 B (test side).** The BL616's free heap swings ~30 KB
   between two levels with the K230's and the Wi-Fi's state (test109 the same); the low-water mark moved only 548 B. A
   single sample at each end is not comparable: both ends now take the best of samples across a check-in.

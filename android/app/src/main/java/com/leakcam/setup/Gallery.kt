@@ -85,7 +85,7 @@ class Gallery(private val context: Context) {
         if (Build.VERSION.SDK_INT < 29)
             return null                     // the album needs Android 10's MediaStore paths (no storage permission)
         return try {
-            val c = URL("${BuildConfig.SERVER}/v1/media/$id").openConnection() as HttpURLConnection
+            val c = Api.open("/v1/media/$id")
             c.connectTimeout = 5000
             c.readTimeout = 30000
             if (c.responseCode != 200) {

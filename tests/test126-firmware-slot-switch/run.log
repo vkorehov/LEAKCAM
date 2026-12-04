@@ -1,8 +1,8 @@
-08:29:16 start firmware full, slot 0 (table age 86, FW entry age 0x00000056) PIN stored, network stored yes, heap 182180, crash: no record
-08:29:24 round 1 full->setup in 8.2 s: firmware setup, slot 1 (table age 87, FW entry age 0x00000057) PIN stored, network stored yes, heap 126712, crash: no record
-08:29:32 round 1 setup->full in 7.8 s: firmware full, slot 0 (table age 88, FW entry age 0x00000058) PIN stored, network stored yes, heap 169532, crash: no record
-08:29:37 round 2 full->setup in 4.7 s: firmware setup, slot 1 (table age 89, FW entry age 0x00000059) PIN stored, network stored yes, heap 126712, crash: no record
-08:29:45 round 2 setup->full in 7.6 s: firmware full, slot 0 (table age 90, FW entry age 0x0000005a) PIN stored, network stored yes, heap 136008, crash: no record
-08:29:45 full->setup: 2 switches, 4.7 / 8.2 / 8.2 s (min / median / max)
-08:29:45 setup->full: 2 switches, 7.6 / 7.8 / 7.8 s (min / median / max)
-08:29:45 PASS
+21:00:57 start firmware full, slot 0 (table age 2, FW entry age 0x00000002) PIN stored, network stored yes, heap 197188, crash: no record
+21:01:02 round 1 full->setup in 4.7 s: firmware setup, slot 1 (table age 3, FW entry age 0x00000003) PIN stored, network stored yes, heap 126392, crash: no record
+21:01:10 round 1 setup->full in 7.6 s: firmware full, slot 0 (table age 4, FW entry age 0x00000004) PIN stored, network stored yes, heap 169956, crash: no record
+21:01:19 round 2 full->setup in 8.0 s: firmware setup, slot 1 (table age 5, FW entry age 0x00000005) PIN stored, network stored yes, heap 126392, crash: no record
+21:01:27 round 2 setup->full in 7.8 s: firmware full, slot 0 (table age 6, FW entry age 0x00000006) PIN stored, network stored yes, heap 169972, crash: no record
+21:01:27 full->setup: 2 switches, 4.7 / 8.0 / 8.0 s (min / median / max)
+21:01:27 setup->full: 2 switches, 7.6 / 7.8 / 7.8 s (min / median / max)
+21:01:27 PASS

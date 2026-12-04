@@ -22,7 +22,8 @@ Kernel only: rdtime/rdcycle, rt_malloc (bench in leakcam_bench.c); no drivers.
 1. A temporary MSH command (SDK copy, as the test015 bench; waits sleep, skill k230-rtsmart-hangs): `memcpy`,
    read-only (sum) and write-only (`memset`) over 1, 4, 16 MB blocks, cached; timed with `rdtime` (27 MHz).
 2. Same through the uncached alias (DMA-visible), as the KPU/VENC see it.
-3. Same while the KPU runs the change net in a loop (test013) and while the encoder runs (test027).
+3. Same while the encoder runs (test027) and both cameras stream. (The KPU change-net load is dropped: no net runs on
+   the board since DESIGN.md 5.3.30, test013 retired.)
 
 ## Pass
 
@@ -39,7 +40,7 @@ Recorded MB/s per case; the drop under concurrent load; no errors (compare with 
 
 Open:
 - Step 2 (uncached alias, as the KPU/VENC see it) not done.
-- Step 3 (under KPU / encoder load) not done.
+- Step 3 (under encoder / camera load) not done.
 - Current and energy at 3200 MT/s: not measured yet (the 2026-10-21 figures were at 2667 MT/s, superseded).
 
 ## Metrics (bench image; date per value)
