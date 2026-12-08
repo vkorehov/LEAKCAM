@@ -175,6 +175,7 @@
     <!-- the leak panel, opened from the alert -->
     <string name="leak_more">+%1$d more</string>
     <string name="busy_sending">Sending…</string>
+    <string name="busy_server">Reading your LEAKCAMs from the server…</string>
     <string name="busy_opening">Opening…</string>
     <string name="err_media">That file could not be downloaded. Check the phone\'s internet and try again.</string>
     <string name="looking">Looking for LEAKCAMs nearby…</string>
