@@ -2,11 +2,29 @@
 
 Creality CR-10 (300 x 300 x 400) with an inductive probe on the Z-min input.
 
+**Board since 2026-12-07: BigTreeTech SKR Mini E3 V3.0** (STM32G0B1, TMC2209 over UART), fitted by the user in place
+of the Creality Melzi V1.1.2 (ATmega1284P). The files here are now the SKR build; the Melzi build is in git history
+(last: firmware.hex of 2026-11-03). Plug map, photos and both boards' documents: `skr-swap/`.
+
 Probe wiring (user, 2026-12-02, from memory; voltages not measured): the sensor is fed from 12 V and its output
 goes through a resistor divider to a logic-level signal on the Melzi Z-min endstop input. Only the firmware side
 was checked by us (`M119`). Before moving to a 3.3 V board, measure the divider output in the "far" state.
 
-## The board
+Filament runout input (found 2026-12-07 when the board came out): two black wires are soldered on the back to the
+unfitted 3-pin socket position `EXT-A2` (5 V / GND / A2 = PA2, Arduino pin 29; Creality's layout in
+`skr-swap/datasheets/`). The 2020 firmware (the 1.1.9 backup, disassembled) sets A2 as an input with pull-up, prints
+it as `filament:` in `M119` and, while printing, starts a filament change after 6 low readings in a row. Marlin
+2.1.2.8 here has no `FILAMENT_RUNOUT_SENSOR`, so the input has been unused since 2026-10-11. Which two pads the wires
+are on (GND + A2 expected) and what is at their other end were not checked.
+
+Hot end warm when idle (found and fixed by the user, 2026-12-08): since the printer was built the LED strip took
+its plus from the hot-end heater's minus wire, so with the heater output off it was fed through the heater: 2 V across
+the `E0` screws idle (0.56 A, ~1.1 W in the 3.6 ohm cartridge), the hot end climbed from 21 to a steady ~35 C within
+minutes of switch-on while the bed stayed at 21 C (also in the Melzi's log, 2026-11-29: T 35.2 / B 19.4). Both boards
+tie every output's plus to the 12 V rail and switch the minus side, so a load must never hang on a heater's minus wire.
+Rewired; the thermistor, the cartridge and both boards were not at fault.
+
+## The old board (Melzi, removed 2026-12-07)
 
 - Creality Melzi, ATmega1284P (signature 1E 97 05).
 - Optiboot bootloader: it answers at 115200 baud and occupies the top 1 KB (0x1FC00).
@@ -33,7 +51,17 @@ Built from the official example `config/examples/Creality/CR-10/CrealityV1`
 | SHOW_BOOTSCREEN | off | frees flash for the custom thermistor math |
 | FAN_MIN_PWM; FAN_KICKSTART_TIME, FAN_KICKSTART_POWER (Configuration_adv.h) | 51; 100 ms, 255 | the 5015 part-cooling blower stalls below 20 % (S51): M106 1..255 is mapped onto 20..100 %, 0 stays off, and every start from standstill gets 100 ms at full power |
 | DEFAULT_KP/KI/KD; DEFAULT_BED_KP/KI/KD | 27.25 / 3.39 / 54.69; 192.76 / 35.12 / 705.31 | PID autotune: hot end `M303 E0 S240 C8 U1` with the part fan at 50 % on 2026-11-23 after the 12 V 40 W heater replaced the ~29 W one (heats ~3 °C/s). Before: `M303 E0 S230 C8 U1` on 2026-10-26 after the Kapton air baffle was removed: holding 230 °C takes ~60 %; on 2026-10-20 with the baffle 30.30 / 2.82 / 81.29, ~58 % (bias ~144/255; ~80 % without the baffle on 2026-10-19), 25 -> 230 °C in 164 s. Bed `M303 E-1 S80 C4 U1`. The insulated bed needs about 10 min per cycle, and C8 runs into Marlin's autotune timeout |
-| SLIM_LCD_MENUS | on | needed to fit in 130048 bytes |
+| SLIM_LCD_MENUS | off since the SKR (2026-12-07) | was needed to fit the Melzi's 130048 bytes |
+| MOTHERBOARD; SERIAL_PORT, SERIAL_PORT_2 | BOARD_BTT_SKR_MINI_E3_V3_0; 2, -1 | the new board; -1 is its USB port (COM4 on the PC, was COM3) |
+| X/Y/Z/E0_DRIVER_TYPE; X_CURRENT, Y_CURRENT (Configuration_adv.h) | TMC2209; 580 mA (Z 580, E 650 as in the example) | values of Marlin's CR-10 example for the SKR Mini E3 2.0; directions unchanged |
+| DEFAULT_BED_KP/KI/KD | 217.48 / 42.78 / 737.03 | the autotune at 100 °C of 2026-11-01, which the Melzi held only in its EEPROM; the new board starts from the defaults |
+| FILAMENT_RUNOUT_SENSOR | on, low = no filament, pull-up | the two black wires from the Melzi's EXT-A2, now on E0-STOP (PC15 + GND); `M412 S0` + `M500` turns it off |
+| E0_AUTO_FAN_PIN (Configuration_adv.h) | FAN1_PIN | hot-end fan on FAN1: on above 50 °C |
+| USE_CONTROLLER_FAN, CONTROLLER_FAN_PIN, CONTROLLERFAN_SPEED_ACTIVE, CONTROLLER_FAN_EDITABLE (Configuration_adv.h) | on, FAN2_PIN, 77 (30 %), on | box fan on FAN2: only while a motor is on and 60 s after, slow for quiet (user 2026-12-07); `M710 S<0-255>` + `M500` sets it by ear. Not yet checked that the fan starts at 30 %. The setting lives in the EEPROM: a new default needs `M502` + `M500` |
+| SDCARD_CONNECTION (Configuration_adv.h) | ONBOARD | the card slot is on the board now |
+| EMERGENCY_PARSER (Configuration_adv.h) | on | M112 / M108 act at once |
+| BINARY_FILE_TRANSFER, CUSTOM_FIRMWARE_UPLOAD (Configuration_adv.h) | on | later firmware goes over USB, see Flash |
+| EEPROM_AUTO_INIT | on | a foreign EEPROM (the factory firmware's) is replaced by the defaults |
 | WATCH_BED_TEMP_PERIOD (Configuration_adv.h) | 180 s (example 60), +2 °C | the bed gains only ~2 °C/min near 95-100 °C (enclosure open) and Marlin stopped with "Heating failed" while heating to 100/110 for ABS (2026-11-01); the runaway check while holding (THERMAL_PROTECTION_BED_PERIOD 20 s) is unchanged |
 | MAX_CYCLE_TIME_PID_AUTOTUNE (Configuration_adv.h) | 60 min (Marlin default 20) | the bed autotune (M303 E-1) at C8 timed out per cycle |
 | EEPROM_SETTINGS | on (from the example) | M500 saves offsets and the mesh |
@@ -47,16 +75,25 @@ backup has 142, not the example's 95, which gave a third too little plastic. Mea
 ```
 pip install platformio
 # Marlin 2.1.2.8 source; copy the four files here into Marlin/
-pio run -e melzi_optiboot_optimized
+pio run -e STM32G0B1RE_btt_xfer   # -> .pio/build/STM32G0B1RE_btt_xfer/firmware.bin (209044 bytes on 2026-12-07)
 ```
+
+The first build downloads about 1.5 GB of STM32 tools into `~/.platformio`.
 
 ## Flash
 
-The printer must be idle; avrdude resets it through the bootloader:
+The SKR's bootloader takes `firmware.bin` from the root of the microSD card at power-on or reset and renames it
+`FIRMWARE.CUR`. The factory firmware (Marlin bugfix-2.0.x of 2022-10-11, Ender-3) had no binary transfer, so the
+first flash (2026-12-07) went by carrying the card to the PC. Since then over USB, a card must be in the board:
 
 ```
-avrdude -p m1284p -c arduino -P COM3 -b 115200 -D -U flash:w:firmware.hex:i
+python -u skr_upload.py COM4 firmware.bin     # on the PC; needs pyserial and Marlin's MarlinBinaryProtocol.py beside it
 ```
+
+It sends the file to the card with Marlin's binary transfer (`M28 B1`, ~35 KiB/s, 209 KB in about 6 s) and reboots
+with `M997`; `M115` then shows the new build time. Done on 2026-12-08 (build of Dec 7 23:50:51). Without a card the
+transfer hangs and leaves the board deaf to plain commands until the script is run again. `M20` lists only G-code
+files, so it never shows `firmware.bin` / `FIRMWARE.CUR`. (The Melzi was flashed with avrdude over COM3.)
 
 After the first flash: `M502` then `M500` (initialise the EEPROM), and `M119` with the probe far from the bed
 must show `z_min: open` before any homing. The EEPROM keeps the probe offset and the mesh across reflashes of the
