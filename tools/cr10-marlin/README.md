@@ -57,7 +57,7 @@ Built from the official example `config/examples/Creality/CR-10/CrealityV1`
 | SLIM_LCD_MENUS | off since the SKR (2026-12-07) | was needed to fit the Melzi's 130048 bytes |
 | MOTHERBOARD; SERIAL_PORT, SERIAL_PORT_2 | BOARD_BTT_SKR_MINI_E3_V3_0; 2, -1 | the new board; -1 is its USB port (COM4 on the PC, was COM3) |
 | X/Y/Z/E0_DRIVER_TYPE; X_CURRENT, Y_CURRENT (Configuration_adv.h) | TMC2209; 580 mA (Z 580, E 650 as in the example) | values of Marlin's CR-10 example for the SKR Mini E3 2.0; directions unchanged |
-| DEFAULT_BED_KP/KI/KD | 217.48 / 42.78 / 737.03 | the autotune at 100 °C of 2026-11-01, which the Melzi held only in its EEPROM; the new board starts from the defaults |
+| DEFAULT_BED_KP/KI/KD | 150.54 / 28.51 / 529.92 | `M303 E-1 S100 C8 U1` on the SKR on 2026-12-08, door closed, started from a bed held 3 min at 100 °C; the 8 cycles took under 10 min. Its log was lost (the SSH link to the PC stalled), only the saved result was read back. Before, on the Melzi: 217.48 / 42.78 / 737.03 (2026-11-01) |
 | FILAMENT_RUNOUT_SENSOR | on, low = no filament, pull-up | the two black wires from the Melzi's EXT-A2, now on E0-STOP (PC15 + GND); `M412 S0` + `M500` turns it off |
 | E0_AUTO_FAN_PIN (Configuration_adv.h) | FAN1_PIN | hot-end fan on FAN1: on above 50 °C |
 | USE_CONTROLLER_FAN, CONTROLLER_FAN_PIN, CONTROLLERFAN_SPEED_ACTIVE, CONTROLLER_FAN_EDITABLE (Configuration_adv.h) | on, FAN2_PIN, 0 (off), on | box fan on FAN2 stays off: "super noisy" at 30 % and at 100 % (user 2026-12-08, `M710 S0 I0` + `M500` on the printer). `M710 S<0-255>` + `M500` would run it while a motor or the bed heater is on. The drivers run on the board's passive heatsink (user: enough at these currents); the bed current goes through the external module, not the board |

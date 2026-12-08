@@ -777,9 +777,9 @@
   //#define PID_BED_DEBUG // Print Bed PID debug data to the serial port.
 
   // Stock CR-10 Bed Tuned for 70C
-  #define DEFAULT_BED_KP 217.48   // M303 E-1 S100 C8 U1, door closed, from a bed held at 100 C (2026-11-01)
-  #define DEFAULT_BED_KI 42.78
-  #define DEFAULT_BED_KD 737.03
+  #define DEFAULT_BED_KP 150.54   // M303 E-1 S100 C8 U1 on the SKR, door closed, from a bed held 3 min at 100 C (2026-12-08; 217.48/42.78/737.03 on the Melzi, 2026-11-01)
+  #define DEFAULT_BED_KI 28.51
+  #define DEFAULT_BED_KD 529.92
 
   // FIND YOUR OWN: "M303 E-1 C8 S90" to run autotune on the bed at 90 degreesC for 8 cycles.
 #else
