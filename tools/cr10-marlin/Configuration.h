@@ -689,9 +689,9 @@
     #define DEFAULT_KI_LIST {   1.72,   1.72 }
     #define DEFAULT_KD_LIST {  73.96,  73.96 }
   #else
-    #define DEFAULT_KP  27.25   // M303 E0 S240 C8 U1, part fan 50 %: 12 V 40 W heater (2026-11-23; was ~29 W)
-    #define DEFAULT_KI   3.39
-    #define DEFAULT_KD  54.69
+    #define DEFAULT_KP  29.74   // M303 E0 S240 C8 U1, part fan 50 %, 40 W heater, after the LED strip was taken off the heater wire (2026-12-08)
+    #define DEFAULT_KI   3.68
+    #define DEFAULT_KD  60.07
   #endif
 #else
   #define BANG_MAX 255    // Limit hotend current while in bang-bang mode; 255=full current

@@ -5,6 +5,9 @@ Creality CR-10 (300 x 300 x 400) with an inductive probe on the Z-min input.
 **Board since 2026-12-07: BigTreeTech SKR Mini E3 V3.0** (STM32G0B1, TMC2209 over UART), fitted by the user in place
 of the Creality Melzi V1.1.2 (ATmega1284P). The files here are now the SKR build; the Melzi build is in git history
 (last: firmware.hex of 2026-11-03). Plug map, photos and both boards' documents: `skr-swap/`.
+The loud fan while the bed heats is the power supply's own fan (user, 2026-12-08): it follows the supply's load,
+no board output or firmware setting switches it. The bed is switched by the external MOSFET module kept from the old setup (user, 2026-12-08); the board's `HB`
+output only drives that module, so the bed current does not pass through the board.
 
 Probe wiring (user, 2026-12-02, from memory; voltages not measured): the sensor is fed from 12 V and its output
 goes through a resistor divider to a logic-level signal on the Melzi Z-min endstop input. Only the firmware side
@@ -50,14 +53,14 @@ Built from the official example `config/examples/Creality/CR-10/CrealityV1`
 | HEATER_0_MAXTEMP, HOTEND_OVERSHOOT; BED_MAXTEMP | 320, 20; 130 | nozzle settable up to 300 °C (only with an all-metal heat break; a PTFE liner stays at 240), bed up to 120 °C (insulated) |
 | SHOW_BOOTSCREEN | off | frees flash for the custom thermistor math |
 | FAN_MIN_PWM; FAN_KICKSTART_TIME, FAN_KICKSTART_POWER (Configuration_adv.h) | 51; 100 ms, 255 | the 5015 part-cooling blower stalls below 20 % (S51): M106 1..255 is mapped onto 20..100 %, 0 stays off, and every start from standstill gets 100 ms at full power |
-| DEFAULT_KP/KI/KD; DEFAULT_BED_KP/KI/KD | 27.25 / 3.39 / 54.69; 192.76 / 35.12 / 705.31 | PID autotune: hot end `M303 E0 S240 C8 U1` with the part fan at 50 % on 2026-11-23 after the 12 V 40 W heater replaced the ~29 W one (heats ~3 °C/s). Before: `M303 E0 S230 C8 U1` on 2026-10-26 after the Kapton air baffle was removed: holding 230 °C takes ~60 %; on 2026-10-20 with the baffle 30.30 / 2.82 / 81.29, ~58 % (bias ~144/255; ~80 % without the baffle on 2026-10-19), 25 -> 230 °C in 164 s. Bed `M303 E-1 S80 C4 U1`. The insulated bed needs about 10 min per cycle, and C8 runs into Marlin's autotune timeout |
+| DEFAULT_KP/KI/KD | 29.74 / 3.68 / 60.07 | PID autotune `M303 E0 S240 C8 U1` with the part fan at 50 % on 2026-12-08, on the SKR and after the LED strip came off the heater wire (holding 240 C took bias ~152-156 of 255). Before: 27.25 / 3.39 / 54.69 on 2026-11-23 after the 12 V 40 W heater replaced the ~29 W one (heats ~3 °C/s). Before: `M303 E0 S230 C8 U1` on 2026-10-26 after the Kapton air baffle was removed: holding 230 °C takes ~60 %; on 2026-10-20 with the baffle 30.30 / 2.82 / 81.29, ~58 % (bias ~144/255; ~80 % without the baffle on 2026-10-19), 25 -> 230 °C in 164 s. Bed `M303 E-1 S80 C4 U1`. The insulated bed needs about 10 min per cycle, and C8 runs into Marlin's autotune timeout |
 | SLIM_LCD_MENUS | off since the SKR (2026-12-07) | was needed to fit the Melzi's 130048 bytes |
 | MOTHERBOARD; SERIAL_PORT, SERIAL_PORT_2 | BOARD_BTT_SKR_MINI_E3_V3_0; 2, -1 | the new board; -1 is its USB port (COM4 on the PC, was COM3) |
 | X/Y/Z/E0_DRIVER_TYPE; X_CURRENT, Y_CURRENT (Configuration_adv.h) | TMC2209; 580 mA (Z 580, E 650 as in the example) | values of Marlin's CR-10 example for the SKR Mini E3 2.0; directions unchanged |
 | DEFAULT_BED_KP/KI/KD | 217.48 / 42.78 / 737.03 | the autotune at 100 °C of 2026-11-01, which the Melzi held only in its EEPROM; the new board starts from the defaults |
 | FILAMENT_RUNOUT_SENSOR | on, low = no filament, pull-up | the two black wires from the Melzi's EXT-A2, now on E0-STOP (PC15 + GND); `M412 S0` + `M500` turns it off |
 | E0_AUTO_FAN_PIN (Configuration_adv.h) | FAN1_PIN | hot-end fan on FAN1: on above 50 °C |
-| USE_CONTROLLER_FAN, CONTROLLER_FAN_PIN, CONTROLLERFAN_SPEED_ACTIVE, CONTROLLER_FAN_EDITABLE (Configuration_adv.h) | on, FAN2_PIN, 77 (30 %), on | box fan on FAN2: only while a motor is on and 60 s after, slow for quiet (user 2026-12-07); `M710 S<0-255>` + `M500` sets it by ear. Not yet checked that the fan starts at 30 %. The setting lives in the EEPROM: a new default needs `M502` + `M500` |
+| USE_CONTROLLER_FAN, CONTROLLER_FAN_PIN, CONTROLLERFAN_SPEED_ACTIVE, CONTROLLER_FAN_EDITABLE (Configuration_adv.h) | on, FAN2_PIN, 0 (off), on | box fan on FAN2 stays off: "super noisy" at 30 % and at 100 % (user 2026-12-08, `M710 S0 I0` + `M500` on the printer). `M710 S<0-255>` + `M500` would run it while a motor or the bed heater is on. The drivers run on the board's passive heatsink (user: enough at these currents); the bed current goes through the external module, not the board |
 | SDCARD_CONNECTION (Configuration_adv.h) | ONBOARD | the card slot is on the board now |
 | EMERGENCY_PARSER (Configuration_adv.h) | on | M112 / M108 act at once |
 | BINARY_FILE_TRANSFER, CUSTOM_FIRMWARE_UPLOAD (Configuration_adv.h) | on | later firmware goes over USB, see Flash |
