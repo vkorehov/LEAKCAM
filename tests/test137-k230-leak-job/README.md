@@ -67,7 +67,7 @@ Not run under 5.3.30. Earlier (board-side comparison, 2026-11-07 .. 2026-11-14):
 | Job steps: capture / JPEG / upload / answer / DONE | **MISSING** | photo path: both cameras 0.60-0.66 s, 2 JPEGs +0.6 s (test143) | K230 console steps |
 | Speed / rate against the top | **MISSING**: upload Mbit/s against the bridge's 27.5 (test100) | SPEEDS.txt | |
 | Current idle / during | n/a: on USB power, not metered (test102) | floor (test031) | |
-| Voltage under load (min) | n/a: on USB power | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: on USB power | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | n/a: on USB power; test102 / test153 | - | |
 | Per day | n/a: test104 | ENERGY.txt line | |
 | Temperature die / board (start / peak / end) | **MISSING** | K230 limit (datasheet) | |

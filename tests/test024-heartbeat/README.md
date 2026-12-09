@@ -55,7 +55,7 @@ Probes: current - USB-C 1 VBUS meter, 10 A range, plugged in with leads shorted 
 | Setup time | 19:52-20:04, 12 min: pt_alive written + built (13 s build) 19:52-19:57; flash 1 failed 19:57:14-19:58:14 (permissions, HISTORY.md); ROM re-attached 20:00:20; flash 2 (4 s) 20:02:22-20:02:26, waited for EN + console to 20:04:09 | - | the flash itself is 4 s; the rest is waiting for hands and the script bug |
 | heartbeat period and jitter | half-period 500 / 500 / 500 ms (min / avg / max over 8 boots) (2026-10-25) | 500 ms, timeout 2 s | 100 % of the set period, 4x margin to the timeout |
 | Current idle / during | not measured: no meter reading asked (my omission); msh idle 202 mA (test023) | floor (test031) | |
-| Voltage under load (min) | VBAT 4.34 V min (K230 ADC ch 1, test023 calibration, 8 samples; on USB: the charger rail, not the cell) (2026-10-25) | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | VBAT 4.34 V min (K230 ADC ch 1, test023 calibration, 8 samples; on USB: the charger rail, not the cell) (2026-10-25) | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per operation | n/a: one GPIO write per 500 ms, below the meter's resolution | - | |
 | Per day | n/a | - | |
 | Temperature die / board (start / peak / end) | die 42.2 / 42.8 / 42.8 C; board 32.3 / 33.0 / 33.0 C (AHT20) (2026-10-25) | K230 limit (datasheet) | chip_temp, AHT20 |

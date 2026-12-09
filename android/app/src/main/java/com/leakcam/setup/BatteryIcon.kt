@@ -58,7 +58,7 @@ class BatteryIcon(private val percent: Int?, private val charging: Boolean, dens
     companion object {
         /**
          * The charge from the cell voltage: a 1-cell Li-ion discharge curve (4.20 V full; the K230 reads it under its
-         * own ~200 mA load, a little below rest), 3.10 V = 0 % (the K230's cut-off under load, DESIGN.md battery low)
+         * own ~200 mA load, a little below rest), 3.10 V = 0 % (little charge left under load; nothing stops there, DESIGN.md battery low)
          */
         private val CURVE = listOf(4200 to 100, 4100 to 90, 4000 to 78, 3900 to 63, 3800 to 48, 3700 to 30,
                                    3600 to 15, 3500 to 7, 3400 to 3, 3100 to 0)

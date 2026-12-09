@@ -61,7 +61,7 @@ Probes: current - USB-C 1 VBUS meter, 10 A range, plugged in with leads shorted 
 | Test run time | 435 s automated, 20 cuts (run.py, 2026-10-25) | - | setup: build + flash ~6 min |
 | Recovery after a cut | every mount clean, no fsck-like delay seen | - | |
 | Current | 507-537 mA VBUS (peak 537) during the 100-cut run, cell charging the whole run while the K230 cycles (2026-10-23) | floor 202 mA w/o charging | USB-C 1 VBUS |
-| Voltage under load (min) | VBAT 4.35 V min (K230 ADC ch 1, test023 calibration, 8 samples; on USB: the charger rail, not the cell) (2026-10-25) | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | VBAT 4.35 V min (K230 ADC ch 1, test023 calibration, 8 samples; on USB: the charger rail, not the cell) (2026-10-25) | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per operation | n/a | - | |
 | Per day | n/a | - | |
 | Temperature die / board | not measured: missed in the short run (taken in the long run) | - | |

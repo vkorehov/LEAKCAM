@@ -44,7 +44,7 @@ All three cases: the full screen within 15 s over the lock screen, the sound unt
 | Test run time | 83 s automated (run.py, 2026-11-07), no setup | - | |
 | Speed / rate against the top | trigger -> full screen 0.6-2.0 s (the most a person waits: 15 s) | 15 s the most a person waits | trigger -> full screen |
 | Current idle / during (min / avg / peak) | n/a: the phone only | floor (test031) | |
-| Voltage under load (min) | n/a: the phone only | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: the phone only | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | n/a: the phone only | - | |
 | Per day | n/a: an app test | ENERGY.txt line | |
 | Temperature die / board (start / peak / end) | n/a: no board | K230 limit (datasheet) | |

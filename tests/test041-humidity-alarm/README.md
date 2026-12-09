@@ -60,7 +60,7 @@ Probes: current - USB-C 1 VBUS meter, 10 A range, plugged in with leads shorted 
 | Test run time | **MISSING** | - | setup separately |
 | Speed / rate against the top | **MISSING** | SPEEDS.txt | % of the top |
 | Current idle / during (min / avg / peak) | **MISSING** | floor (test031) | USB-C 1 VBUS meter |
-| Voltage under load (min) | **MISSING** | cutoff 3.10 V (bug-004) | probe points named |
+| Voltage under load (min) | **MISSING** | cell protection ~2.4 V (bug-004) | probe points named |
 | Power, energy per operation | **MISSING** | - |  |
 | Per day | **MISSING** | ENERGY.txt line | n per day |
 | Temperature die / board (start / peak / end) | **MISSING** | K230 limit (datasheet) | chip_temp, AHT20 |

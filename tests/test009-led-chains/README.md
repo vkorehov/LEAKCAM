@@ -60,7 +60,7 @@ Probes: current - USB-C 1 VBUS meter, 10 A range, plugged in with leads shorted 
 | Test run time | 227 s automated (run.py, 2026-10-25), no setup | - | setup (flashing, plugging, waiting) separately |
 | Speed / rate against the top | n/a: light output by design (LED_STRIPS.txt), brightness not measured | SPEEDS.txt | % of the top |
 | Current floor / typical / peak | 0.22 A idle / white 100 % 0.56 A / IR 100 % 0.60 A / both 100 % 0.95 A at 5 V (10 A meter, 2026-10-25 12:24, Result) | floor (test031) | at the probe above |
-| Voltage under load (min) | VBAT 4.00 V min (K230 ADC ch 1, test023 calibration, 20 samples; on USB: the charger rail, not the cell) (2026-10-25) | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | VBAT 4.00 V min (K230 ADC ch 1, test023 calibration, 20 samples; on USB: the charger rail, not the cell) (2026-10-25) | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per operation | both chains 100 %: 0.95 A x 4.35 V = 4.1 W; per 20 s of light 83 J, 5.3 mAh (0.73 A above idle: 4.1 mAh) (2026-10-25, from recorded readings) | - | scripts/energy.py |
 | Per day | light only on alarms (rare, no daily budget line): 1 alarm a day with 20 s of light = 5.3 mAh/day, 8 % of 2000 mAh per month (2026-10-25, from recorded readings) | ENERGY.txt line | n per day |
 | Temperature die / board (start / peak / end) | die 41.6 / 48.2 / 48.2 C; board 33.7 / 41.2 / 41.2 C (AHT20) (2026-10-25) | K230 limit (datasheet) | chip_temp, AHT20 |

@@ -59,7 +59,7 @@ Every check; every user-facing step under 15 s.
 | Test run time | 141 s automated (run.py, 2026-11-07), no setup | - | |
 | Speed / rate against the top | slowest user-facing step: Change Wi-Fi send -> LEAKCAMs 3.0 s, Not a leak 3.0 s (taps included; the most a person waits: 15 s); empty -> setup 1.5 s, leak -> alert 0.5 s, picture -> alert 0.5 s, delete -> setup 0.1 s | 15 s the most a person waits | slowest user-facing step |
 | Current idle / during (min / avg / peak) | n/a: the phone only | floor (test031) | |
-| Voltage under load (min) | n/a: the phone only | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: the phone only | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | n/a: the phone only | - | |
 | Per day | n/a: an app test | ENERGY.txt line | |
 | Temperature die / board (start / peak / end) | n/a: no board | K230 limit (datasheet) | |

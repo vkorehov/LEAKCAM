@@ -54,7 +54,7 @@ Probes: current - USB-C 1 VBUS meter, 10 A range, plugged in with leads shorted 
 | Test run time | 82 s automated (run.py, 8 x ddr_bench 3072) (2026-10-25) | - | setup: reflash (USB boot) |
 | DDR write / read / copy | 6.08 / 4.84 / 2.77 GB/s at 3200 MT/s all-ODT (2026-10-25) | - | |
 | Current idle / during (min / avg / peak) | idle 0.220 (test006) / ddr_bench 3072 over and over 0.250 average / 0.303 peak A at 5 V (USB-C 1 VBUS meter, the user, 2026-10-31) | floor 204 (msh idle) | USB-C 1 VBUS |
-| Voltage under load (min) | VBAT 4.31 V min (K230 ADC ch 1, test023 calibration, 9 samples; on USB: the charger rail, not the cell) (2026-10-25) | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | VBAT 4.31 V min (K230 ADC ch 1, test023 calibration, 9 samples; on USB: the charger rail, not the cell) (2026-10-25) | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per operation | 250 mA x 4.33 V = 1083 mW; per ddr_bench 3072 (host-timed) (0.21 s) 0.23 J, 15 uAh; over idle (220 mA) 0.03 J (2026-10-31) | - | 3.8 V nominal |
 | Per day | n/a (no DDR-only work in a session) | - | |
 | Temperature die / board (start / peak / end) | die 46.4 / 48.5 / 48.5 C; board 37.3 / 37.4 / 37.4 C (AHT20) (2026-10-25) | K230 limit (datasheet) | chip_temp, AHT20 |

@@ -97,7 +97,7 @@ box; the real net's answer time is the PC's (~31 s a check, DESIGN.md 5.3.30), n
 | RTC wake against `next` | **MISSING** | +- 2 s | |
 | Speed / rate against the top | **MISSING**: the upload's Mbit/s against the bridge (27.5, test100) | SPEEDS.txt | |
 | Current idle / during (min / avg / peak) | **MISSING** (test102's figures until the board can be read alone) | floor (test031) | |
-| Voltage under load (min) | **MISSING**: the K230's `;b=` during the upload | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | **MISSING**: the K230's `;b=` during the upload | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | **MISSING**: a check with its upload; a candidate's follow-ups | ~0.3 + 0.1-0.15 mAh (DESIGN.md 5.3.12, 5.3.30) | |
 | Per day | **MISSING**: 4 slot checks + 24 check-ins; a leak's first day at 15 s | ~3.75 mAh + uploads; ~240 mAh a leak day (5.3.23, 5.3.30) | ENERGY.txt line |
 | Temperature die / board (start / peak / end) | **MISSING** | K230 limit (datasheet) | |

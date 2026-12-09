@@ -71,7 +71,7 @@ Every round: SENT 2 uploaded 0 failed, both pictures valid with their time; no m
 | Memory BL616 / K230 (start / min / end), leak | BL616 free 156024 -> 156024 B (min 126380) over rounds 2-3 (the bridge's first start takes ~11 KB for good, round 1); K230 program heap +1056768-1196032 B, flat over 5 rounds (JPEG buffers reused by malloc): no leak | no leak | over the rounds |
 | Image (sizes) | BL616 full 1232160 B; K230 program /app/leakcam 867328 B (MPP camera libraries + media/jpeg) | minimal image (rule) | |
 | Speed / rate against the top | the person's wait is the check-in (60 s bench, 60 min product) + 6-9 s; the K230's own part 1.5 s of it: JPEG in software 0.3 s per picture (the VPU's JPEG would cut it), upload ~3 Mbit/s effective for 35-57 KB (connection setup dominates; test100: 27.5 Mbit/s) | SPEEDS.txt | |
-| Voltage under load (min) | n/a: on USB power | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: on USB power | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | n/a: on USB power, not metered | - | |
 | Per day | n/a: a photo is asked by a person, not scheduled | ENERGY.txt line | |
 | Temperature die / board (start / peak / end) | n/a: a few s of capture and upload | K230 limit (datasheet) | |

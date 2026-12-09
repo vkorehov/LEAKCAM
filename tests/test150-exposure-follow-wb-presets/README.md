@@ -100,7 +100,7 @@ Host: gcc. Python: Pillow, numpy (the pictures' colours). Server: capture (photo
 | White balance presets | room: red 1472 blue 1676; LEDs: red 1551 blue 1622 (1024 = 1.0); learnt in one check (~14 lit frames) | - | |
 | Colours, lit=led | shot 1: bottom r/g 0.96 b/g 0.96, top 0.88 / 1.05; shot 2: bottom 0.95 / 0.97, top 0.88 / 1.05 | the same from shot to shot (0.03) | |
 | Colours, lit=room | shot 1: bottom r/g 0.93 b/g 1.01, top 1.03 / 0.97; shot 2: bottom 0.95 / 1.01, top 1.04 / 0.97 | the same from shot to shot (0.03) | |
-| Voltage under load (min) | n/a: no meter | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: no meter | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | n/a: no meter | - | |
 | Per day | n/a: no meter | ENERGY.txt line | |
 | Temperature die / board (start / peak / end) | n/a: test140 | K230 limit (datasheet) | |

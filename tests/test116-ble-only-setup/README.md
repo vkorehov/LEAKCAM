@@ -49,7 +49,7 @@ Not run (planned).
 | Test run time | 119 s automated (run.py, 2026-11-03), no setup | - | |
 | setup on battery: unplug -> found -> Done | found 3.5 s after the unplug, app opened -> Done 12.6 s; started on battery: found 31 s after the erase, Done 18.6 s; the full firmware 4 s after Done (2026-11-03) | - | % of the top |
 | Current idle / during (min / avg / peak) | n/a: on battery (no battery-side probes, bench limits) | floor (test031) | |
-| Voltage under load (min) | n/a: no battery-side measurement on the bench (memory: bench limits) | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: no battery-side measurement on the bench (memory: bench limits) | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | n/a: on the cell, no meter on the battery side; the setup firmware asleep is test120's | - | |
 | Per day | n/a: once per installation | ENERGY.txt line | waiting for setup: test114 |
 | Temperature die / board (start / peak / end) | n/a: K230 off, the BL616 at idle load | K230 limit (datasheet) | |

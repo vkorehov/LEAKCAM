@@ -48,7 +48,7 @@ Probes: current - USB-C 1 VBUS meter, 10 A range, plugged in with leads shorted 
 | Test run time | `make flash` 26 s (ISP 1 s, flasher 3.8 s, the rest the container + waits) | - | setup: no hand action (`--boot` since 2026-10-22) |
 | Flash write | 116.6 KB in 571 ms = 204 KB/s | UART 2 Mbaud = 200 KB/s | ~100 % (the ROM link is the limit) |
 | Current idle / during (min / avg / peak) | not measured: meter not connected | - | on USB (not battery) |
-| Voltage under load (min) | n/a: BL616-only test, rails off - VBAT is read by the K230 ADC (test023) (2026-10-25) | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | n/a: BL616-only test, rails off - VBAT is read by the K230 ADC (test023) (2026-10-25) | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per operation | n/a | - | flashing only on USB power |
 | Per day | n/a | - | |
 | Temperature die / board (start / peak / end) | die n/a: K230 off; board 28.8 / 28.8 / 28.6 C (AHT20) (2026-10-25) | K230 limit (datasheet) | chip_temp, AHT20 |

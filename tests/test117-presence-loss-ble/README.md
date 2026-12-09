@@ -77,7 +77,7 @@ phone finds the board and sets the Wi-Fi in one go, and a present board runs the
 | Test run time | 189 s automated (run.py, 2026-11-03), no setup | - | |
 | presence lost -> the setup firmware; set up again from the app | presence lost -> the setup firmware 9 s (server down) / 13 s (network gone), check-in every 10 s; set up again from the app 8.7-9.1 s, the full firmware 4 s after Done (2026-11-03) | within one interval | |
 | Current idle / during (min / avg / peak) | n/a: on USB power, no meter reading (2026-11-02 bench run; the battery case is the setup firmware's, test120) | floor (test031) | USB-C 1 meter (LEAKCAM_METER=ask) |
-| Voltage under load (min) | n/a: on USB power | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: on USB power | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | n/a: on USB power; a switch is one reset and a 4 KB partition-table write (test126) | - | |
 | Per day | n/a: a fault case | ENERGY.txt line | |
 | Temperature die / board (start / peak / end) | n/a: K230 off, the BL616 at idle load | K230 limit (datasheet) | |

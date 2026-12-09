@@ -70,7 +70,7 @@ Probes: current - USB-C 1 VBUS meter, 10 A range, plugged in with leads shorted 
 | Test run time | 52 s automated (run.py, 2026-11-10), no setup | - | setup separately |
 | Speed / rate against the top | handshake 309-391 ms avg over 30 sessions (max 2266 ms, one Wi-Fi retry), TLS 1.3 + P-256 on the BL616's PKA/AES/SHA hardware; QUIC spike for comparison (DESIGN.md 5.3.12) | SPEEDS.txt | % of the top |
 | Current idle / during (min / avg / peak) | n/a: no meter on the hands-free bench (leakcam-no-scope); the handshake adds ~0.3 s of radio to a 1-2 s check-in | floor (test031) | USB-C 1 VBUS meter |
-| Voltage under load (min) | n/a: no meter (bench limits) | cutoff 3.10 V (bug-004) | probe points named |
+| Voltage under load (min) | n/a: no meter (bench limits) | cell protection ~2.4 V (bug-004) | probe points named |
 | Power, energy per operation | n/a: no meter; estimate +0.3 s at the check-in's ~80 mA | - |  |
 | Per day | n/a: no meter; 24 check-ins x ~0.3 s x ~80 mA = ~0.16 mAh/day estimate | ENERGY.txt line | n per day |
 | Temperature die / board (start / peak / end) | n/a: a 0.3 s handshake heats nothing measurable (test140 has the board's) | K230 limit (datasheet) | chip_temp, AHT20 |

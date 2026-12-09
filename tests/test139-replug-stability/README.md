@@ -70,7 +70,7 @@ Every case found asleep afterwards, no WEDGE, the core alive.
 | Test run time | 626 s automated (run.py, 2026-11-09): 25 cases + the erase + the cable restore | - | |
 | replug cases: found asleep after each | 25 cases in 10.4 min; found asleep after each: median 4.6 s, max 5.6 s (2026-11-09) | - | |
 | Current idle / during (min / avg / peak) | n/a: on battery (no battery-side probes, bench limits) | floor (test031) | |
-| Voltage under load (min) | n/a: no battery-side measurement on the bench (memory: bench limits) | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: no battery-side measurement on the bench (memory: bench limits) | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | n/a: a stability test, no energy per operation | - | |
 | Per day | n/a: not a daily operation | ENERGY.txt line | |
 | Temperature die / board (start / peak / end) | n/a: K230 off most of the time, the BL616 at idle load | K230 limit (datasheet) | |

@@ -64,7 +64,7 @@ Before the fix (2026-11-05, same answers within 5 ms): the K230 kernel took all
 | Test run time | 31 s automated (run.py, 2026-11-05), no setup | - | |
 | READY -> WAKE in the program | READY -> WAKE in the program 8 ms (median of 5, max 8 ms); WAKE 0.44 s after pt_run | one round trip: < 10 ms (frames 0.1 ms at 2 Mbaud) | the program's own step times (start -> WAKE) include the host's answer |
 | Current idle / during (min / avg / peak) | n/a: not metered (a link test, seconds per start) | floor (test031) | |
-| Voltage under load (min) | n/a: not metered | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: not metered | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | n/a: not metered | - | |
 | Per day | n/a: one READY per wake, counted in the wake's energy | ENERGY.txt line | |
 | Temperature die / board (start / peak / end) | die 49.7 / 49.7 / 49.7 C; board 41.4 / 41.4 / 41.4 C (AHT20) (2026-11-05) | K230 limit (datasheet) | |

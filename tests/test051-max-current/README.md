@@ -64,7 +64,7 @@ Runs:
 
 ## Pass
 
-No brownout or reset in any run on a full cell; VBAT under the full load stays above the 3.10 V cutoff down to a
+No brownout or reset in any run on a full cell; VBAT under the full load stays above 3.10 V (0 % under load) down to a
 3.5 V rest voltage; no component past its limit (die temperature, LED driver, cell discharge rating ~1C continuous /
 2C bursts); every figure recorded.
 
@@ -112,7 +112,7 @@ Open:
 | Test run time | 13 min automated (7 steps + 10 min full load, run.py, 2026-10-30); the meter readings by the user | - | setup separately |
 | Speed / rate against the top | n/a: a load test; the encoder held 2 x 15 fps under every load, Wi-Fi rate: test100 (2026-10-30) | SPEEDS.txt | % of the top |
 | Current idle / during (min / avg / peak) | idle 0.220; + KPU 0.242; + encoder 0.285; + NAND 0.275; + Wi-Fi upload 0.390 (peak 0.411); + memtest 0.400; + LEDs 0.563 -> 0.600 A input, capped by the meter's resistance (board ~1.13 A) (USB-C 1, 5 V, 2026-10-30) | floor (test031) | USB-C 1 VBUS meter |
-| Voltage under load (min) | VBAT 3.93-4.02 V over the 10 min full load (the cell under the supplement); one sample 3.47 V at 380 s between 3.99 and 4.02 V, 0 resets: unexplained, ADC or real dip (2026-10-30) | cutoff 3.10 V (bug-004) | K230 ADC ch 1 |
+| Voltage under load (min) | VBAT 3.93-4.02 V over the 10 min full load (the cell under the supplement); one sample 3.47 V at 380 s between 3.99 and 4.02 V, 0 resets: unexplained, ADC or real dip (2026-10-30) | cell protection ~2.4 V (bug-004) | K230 ADC ch 1 |
 | Power, energy per operation | full load: USB 0.60 A x 5 V = 3.0 W + cell ~0.56 A x 3.95 V = ~2.2 W, ~5.2 W board (2026-10-30) | - |  |
 | Per day | n/a: the worst case, not a daily state (ENERGY.txt carries the session) (2026-10-30) | ENERGY.txt line | n per day |
 | Temperature die / board (start / peak / end) | die 48.2 / 68.6 / 67.7 C; board 37.6 / 55.2 / 54.9 C (AHT20), open board, room temperature (2026-10-30) | K230 limit (datasheet) | chip_temp, AHT20 |

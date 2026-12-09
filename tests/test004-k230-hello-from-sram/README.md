@@ -44,7 +44,7 @@ Probes: current - USB-C 1 VBUS meter, 10 A range, plugged in with leads shorted 
 | Test run time | 170 s automated (run.py, 2026-10-25), no setup | - | setup (flashing, plugging, waiting) separately |
 | Speed / rate against the top | K230_ALIVE half-period avg 1000, 1000, 1000 ms (program: 1000 ms per line) (2026-10-25) | SPEEDS.txt | % of the top |
 | Current floor / typical / peak | not read in the run (meter prompts off); nearest states: K230 in reset 0.086 A (test022), msh idle 0.220 A (test006) (2026-10-25, from recorded readings) | floor (test031) | at the probe above |
-| Voltage under load (min) | n/a: the bare-metal hello has no ADC driver; VBAT at msh idle 4.34 V (test007) | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | n/a: the bare-metal hello has no ADC driver; VBAT at msh idle 4.34 V (test007) | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per operation | n/a: bring-up program (2026-10-25) | - | scripts/energy.py |
 | Per day | n/a: bring-up program, never in a session (2026-10-25) | ENERGY.txt line | n per day |
 | Temperature die / board (start / peak / end) | die n/a: K230 off; board 30.4 / 32.4 / 32.4 C (AHT20) (2026-10-25) | K230 limit (datasheet) | chip_temp, AHT20 |

@@ -55,7 +55,7 @@ Probes: current - battery lead, USB out (sleep/wake); voltage - 3V3_SLEEP, VBAT 
 | Test run time | 1285 s automated (run.py, 2026-10-25), no setup | - | setup (flashing, plugging, waiting) separately |
 | wake time error, crystal ppm | Y3 +17 ppm, +-35 ppm band (host-timed, shortest of 3 x 10 s vs of 2 x 600 s; console return 3.99 s after the due time incl. USB enumeration; spread 0.02 s) (2026-10-25) | +-20 ppm | % of the top |
 | Current idle / during (min / avg / peak) | BL616 awake on USB, rails off 0.061 A (2026-10-25); HBN sleep on the cell 35 uA (test031) (2026-10-25, from recorded readings) | floor (test031) | USB-C 1 VBUS meter, D1 off; VBAT at C15 |
-| Voltage under load (min) | n/a: BL616-only test, rails off - VBAT is read by the K230 ADC (test023) (2026-10-25) | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | n/a: BL616-only test, rails off - VBAT is read by the K230 ADC (test023) (2026-10-25) | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per operation | n/a: the sleep itself is test031 (35 uA); the wake is below the USB meter's resolution (2026-10-25) | - | scripts/energy.py |
 | Per day | 24 RTC wakes a day for the check-in (the server's `checkin`, default 3600 s) + 1 for the leak check (`leakcheck`, default 86400 s) (DESIGN.md 5.3.12); the wake itself inside the test031 sleep budget | ENERGY.txt line | n per day |
 | Temperature die / board (start / peak / end) | die n/a: K230 off; board 32.2 / 32.2 / 23.7 C (AHT20) (2026-10-25) | K230 limit (datasheet) | chip_temp, AHT20 |

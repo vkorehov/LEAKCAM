@@ -50,7 +50,7 @@ allowed once in VMware on the Mac before the VM sees it.
 | Test run time | 32 s automated (run.py, 2026-11-05), no setup | - | |
 | USB device: enumeration, latency, throughput | enumeration 11.3 s after the boot; 16 B round trip median 997 us, max 1518 us; echo throughput 3317 KB/s both ways (1 MB checked) | - | % of the top |
 | Current idle / during (min / avg / peak) | n/a: not metered in this run | floor (test031) | |
-| Voltage under load (min) | n/a: on USB power | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: on USB power | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | n/a: on USB power | - | |
 | Per day | n/a: setup only | ENERGY.txt line | |
 | Temperature die / board (start / peak / end) | die 52.4 / 52.4 / 52.4 C; board 40.7 / 40.7 / 40.7 C (AHT20) (2026-11-05) | K230 limit (datasheet) | |

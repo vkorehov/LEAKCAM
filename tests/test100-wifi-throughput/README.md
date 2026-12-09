@@ -95,7 +95,7 @@ Probes: current - USB-C 1 VBUS meter, 10 A range, plugged in with leads shorted 
 | Test run time | timeline ~25 s, throughput ~65 s, pt_poll 3 cycles ~25 s; setup: K230 flash 2 min, BL616 flash 1 min each | - | setup (flashing, plugging, waiting) separately |
 | Wi-Fi TCP up / down | 27.5 (peaks 32) / 22.1 Mbit/s; UDP up 35.4 (peaks 37) (2026-10-25, raised bridge credits and buffers) | 802.11ax 20 MHz; SDIO 9.4 MB/s end to end | % of the top |
 | Current idle / during (min / avg / peak) | K230 + bridge during the join runs: 220 avg, 243 peak mA (user, VBUS, before the fix); BL616 alone joined 80 mA | floor (test031) | USB-C 1 VBUS meter, D1 off; VBAT at C15 |
-| Voltage under load (min) | n/a: on USB power (charger rail), not probed this run | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | n/a: on USB power (charger rail), not probed this run | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per operation | BL616-only server check ~0.036 mAh (1.71 s awake x step 1 currents) | - | scripts/energy.py |
 | Per day | 24 check-ins a day on battery (the server's `checkin`, default 3600 s, DESIGN.md 5.3.12): ~0.86 mAh/day; every 15 min would be ~3.4 mAh/day | ENERGY.txt line | n per day |
 | Temperature die / board (start / peak / end) | board 31.2 C (AHT20, pt_status, before the runs); die n/a: chip_temp not read on these runs | K230 limit (datasheet) | chip_temp, AHT20 |

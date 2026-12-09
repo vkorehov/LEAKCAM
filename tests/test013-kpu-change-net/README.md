@@ -42,7 +42,7 @@ DDR / heat runs that used `leakcam_kputest` as a load (test016, test025, test026
 | Test run time | n/a: retired | - | |
 | Speed / rate against the top | n/a: retired (one distance 2.9 ms median on the KPU: HISTORY.md) | SPEEDS.txt | |
 | Current idle / during | n/a: retired | floor (test031) | |
-| Voltage under load (min) | n/a: retired | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: retired | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | n/a: retired (no change net on the board) | - | |
 | Per day | n/a: retired | ENERGY.txt line | |
 | Temperature die / board (start / peak / end) | n/a: retired | K230 limit (datasheet) | |

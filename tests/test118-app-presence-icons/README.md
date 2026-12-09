@@ -52,7 +52,7 @@ both off -> no icon, red in 61 s.
 | Test run time | 217 s automated (run.py, 2026-11-01), no setup | - | |
 | each change -> its icon | **MISSING** | - | % of the top |
 | Current idle / during (min / avg / peak) | **MISSING** | floor (test031) | USB-C 1 meter (LEAKCAM_METER=ask) |
-| Voltage under load (min) | n/a: on USB power | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: on USB power | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | **MISSING** | - | |
 | Per day | n/a: an app test | ENERGY.txt line | |
 | Temperature die / board (start / peak / end) | die n/a: K230 off; board 29.3 / 29.3 / 29.3 C (AHT20) (2026-11-01) | K230 limit (datasheet) | |

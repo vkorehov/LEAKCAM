@@ -63,7 +63,7 @@ Probes: current - USB-C 1 VBUS meter, 10 A range, plugged in with leads shorted 
 | Test run time | 118 s automated (run.py, 2026-10-31), no setup | - | setup (flashing, plugging, waiting) separately |
 | UART link throughput, round trip | 180740 B/s = 90 % of the 2 Mbaud line; 16 B round trip median 131 us, max 137 us; 0 bad bytes / frames over 8 x 1 MB (2026-10-31) | 2 Mbaud line (LINK_BAUD; 4 lost short writes, 6 fails) | % of the top |
 | Current idle / during (min / avg / peak) | msh idle 0.220 A (test006, 2026-10-25); during the bench not read (the link's share is below the meter's step, test010) (2026-10-25, from recorded readings) | floor (test031) | USB-C 1 VBUS meter, D1 off; VBAT at C15 |
-| Voltage under load (min) | VBAT 4.35 V min (K230 ADC ch 1, test023 calibration, 9 samples; on USB: the charger rail, not the cell) (2026-10-25) | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | VBAT 4.35 V min (K230 ADC ch 1, test023 calibration, 9 samples; on USB: the charger rail, not the cell) (2026-10-25) | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per operation | n/a: the link's own current is below the meter's step next to the K230 (test010) (2026-10-25) | - | scripts/energy.py |
 | Per day | n/a: a few link frames per session, negligible (2026-10-25) | ENERGY.txt line | n per day |
 | Temperature die / board (start / peak / end) | die 40.1 / 45.8 / 45.8 C; board 32.0 / 34.4 / 34.4 C (AHT20) (2026-10-31) | K230 limit (datasheet) | chip_temp, AHT20 |

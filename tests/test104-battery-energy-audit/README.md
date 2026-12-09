@@ -51,7 +51,7 @@ Probes: current - battery lead over whole sessions; voltage - VBAT C15.1: minimu
 | Test run time | **MISSING** | - | setup (flashing, plugging, waiting) separately |
 | Speed / rate (none for this test) | **MISSING** | - | % of the top |
 | Current idle / during (min / avg / peak) | **MISSING** | floor (test031) | USB-C 1 VBUS meter, D1 off; VBAT at C15 |
-| Voltage under load (min) | **MISSING** | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | **MISSING** | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per operation | **MISSING** | - | scripts/energy.py |
 | Per day | **MISSING** | ENERGY.txt line | n per day |
 | Temperature die / board (start / peak / end) | **MISSING** | K230 limit (datasheet) | chip_temp, AHT20 |

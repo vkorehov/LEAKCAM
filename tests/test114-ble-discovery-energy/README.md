@@ -74,7 +74,7 @@ whatever the interval (ENERGY.txt).
 | Test run time | 0 s automated (run.py, 2026-11-01), no setup | - | |
 | discovery time against current (A, B, C) | 100 ms: 10/10 found, median 224.5 ms, max 549 ms; 500 ms: 10/10 found, median 553.5 ms, max 1814 ms; 1000 ms: 10/10 found, median 756.5 ms, max 2541 ms; 2000 ms: 10/10 found, median 2182.5 ms, max 4085 ms; 5000 ms: 9/10 found, median 3156 ms, max 9539 ms; 10240 ms: 8/10 found, median 8423.0 ms, max 22419 ms | - | % of the top |
 | Current idle / during (min / avg / peak) | **MISSING** | floor (test031) | USB-C 1 meter, cell full |
-| Voltage under load (min) | n/a: on USB power | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: on USB power | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | **MISSING** | - | per discovery / per hour waiting |
 | Per day | **MISSING** | ENERGY.txt line | waiting 24 h at the chosen point |
 | Temperature die / board (start / peak / end) | **MISSING** | K230 limit (datasheet) | |

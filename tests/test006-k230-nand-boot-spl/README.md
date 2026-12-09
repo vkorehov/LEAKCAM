@@ -48,7 +48,7 @@ Probes: current - USB-C 1 VBUS meter, 10 A range, plugged in with leads shorted 
 | Test run time | 378 s automated (run.py, 2026-10-25), no setup | - | setup (flashing, plugging, waiting) separately |
 | Speed / rate against the top | n/a: boot step; the NAND read speed in the boot is test017 (2026-10-25) | SPEEDS.txt | % of the top |
 | Current floor / typical / peak | 0.061 / 0.141 / 0.220 A at 5 V (USB-C 1 VBUS meter; K230 rails off, BL616 test firmware awake on USB: 0.061 A; K230 at msh idle (agent running): 0.220 A) (2026-10-25) | floor (test031) | at the probe above |
-| Voltage under load (min) | VBAT 4.35 V min (K230 ADC ch 1, test023 calibration, 5 samples; on USB: the charger rail, not the cell) (2026-10-25) | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | VBAT 4.35 V min (K230 ADC ch 1, test023 calibration, 5 samples; on USB: the charger rail, not the cell) (2026-10-25) | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per operation | 220 mA x 4.34 V = 956 mW; per SPL stage (reset -> OpenSBI) (0.24 s) 0.23 J, 15 uAh (2026-10-25) | - | scripts/energy.py |
 | Per day | 4 x SPL stage (reset -> OpenSBI) (K230 sessions, ENERGY.txt): 0.06 mAh/day, 0.09 % of 2000 mAh per month (2026-10-25) | ENERGY.txt line | n per day |
 | Temperature die / board (start / peak / end) | die 33.4 / 35.8 / 35.5 C; board 28.1 / 29.5 / 29.5 C (AHT20) (2026-10-25) | K230 limit (datasheet) | chip_temp, AHT20 |

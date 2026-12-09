@@ -87,7 +87,7 @@ Probes: current - USB-C 1 VBUS meter, 10 A range, plugged in with leads shorted 
 | Test run time | 71 s automated (run.py, 2026-10-30), no setup | - | build + flash per variant |
 | Speed / rate against the top | msh 0.47 s after pt_run in 5 of 5 boots (2026-10-30): no regression against builds 1+2 (app init 0.484-0.494 s) | SPEEDS.txt | no regression |
 | Current floor / typical / peak | K230 at msh idle (agent running) 0.220 A at 5 V (USB-C 1 VBUS meter, test006, 2026-10-25); the image changes move it below the meter's 1 mA step | floor (test031) | |
-| Voltage under load (min) | VBAT 4.40 V min (K230 ADC ch 1, test023 calibration, 5 samples; on USB: the charger rail, not the cell) (2026-10-30) | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | VBAT 4.40 V min (K230 ADC ch 1, test023 calibration, 5 samples; on USB: the charger rail, not the cell) (2026-10-30) | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | n/a: the image is not an operation; its boot energy is test022's | - | |
 | Per day | n/a: through the boot (test022) and the sessions (test102) | ENERGY.txt line | |
 | Temperature die / board (start / peak / end) | die 44.0 / 46.1 / 46.1 C; board 36.9 / 37.2 / 37.2 C (AHT20) (2026-10-30) | K230 limit (datasheet) | chip_temp, AHT20 |

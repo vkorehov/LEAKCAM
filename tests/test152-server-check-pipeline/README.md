@@ -105,7 +105,7 @@ the model is there).
 | Check answer time (upload end -> answer) | **MISSING** (fake nets; the real nets on the server's machine: test144, ML.txt) | 5 s (DESIGN.md 5.3.30) | |
 | Speed / rate against the top | **MISSING**: answers per second the route sustains | - | |
 | Current idle / during | n/a: host | floor (test031) | |
-| Voltage under load (min) | n/a: host | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: host | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | n/a: host | - | |
 | Per day | n/a: host | ENERGY.txt line | |
 | Temperature die / board (start / peak / end) | n/a: host | K230 limit (datasheet) | |

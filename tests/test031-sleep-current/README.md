@@ -91,7 +91,7 @@ Probes: current - battery lead (cell + wire), uA/mA range, USB out; voltage - BA
 | Test run time | each variant ~2 min to settle and read; the session ~70 min with the wiring | - | setup (flashing, plugging, waiting) separately |
 | Speed / rate (none for this test) | n/a: no rate | - | % of the top |
 | Current idle / during (min / avg / peak) | asleep 35 uA (product), 29 uA RTC only, 26 uA level 1; awake idle ~60 mA (2026-10-21, USB) | floor (test031) | USB-C 1 VBUS meter, D1 off; VBAT at C15 |
-| Voltage under load (min) | cell 4.17 V at rest (just charged); on wake not probed | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | cell 4.17 V at rest (just charged); on wake not probed | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per operation | 35 uA x 4.17 V = 146 uW asleep | - | scripts/energy.py |
 | Per day | 0.84 mAh/day asleep (ENERGY.txt) | ENERGY.txt line | n per day |
 | Temperature die / board (start / peak / end) | n/a: not read in the sleep runs (board ~31 C earlier, AHT20) | K230 limit (datasheet) | chip_temp, AHT20 |

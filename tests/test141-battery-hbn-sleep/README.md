@@ -51,7 +51,7 @@ The probe wake (ACOMP1) needs the probe wet by hand: test132.
 | Memory BL616 / K230 (start / min / end), leak | n/a: every wake is a reset (no heap carried) | no leak | |
 | Image (sizes) | n/a | minimal image (rule) | |
 | Speed / rate against the top | n/a | SPEEDS.txt | |
-| Voltage under load (min) | n/a: no meter | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: no meter | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | n/a: no meter; DESIGN 5.3.12 budget | - | |
 | Per day | n/a: no meter | ENERGY.txt line | |
 | Temperature die / board (start / peak / end) | n/a: test140 | K230 limit (datasheet) | |

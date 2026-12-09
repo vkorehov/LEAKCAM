@@ -78,7 +78,7 @@ must go lower.
 | Dark room: noise / contrast / sharpness / edge (last check) | cam0 0.45 / 58 / 13.0 / 10.55; cam1 0.18 / 50 / 3.4 / 4.44 (2026-11-18, the reference) | noise <= 0.50 | |
 | Speed / rate against the top | n/a: not a link test | SPEEDS.txt | |
 | Current idle / during (min / avg / peak) | n/a: on USB, the LED time is the cost (row above) | floor (test031) | |
-| Voltage under load (min) | n/a: on USB | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: on USB | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | the LED time per check (row above) x the LEDs' current (test009) | - | |
 | Per day | n/a: as 5.3.23's checks | ENERGY.txt | |
 | Temperature die / board (start / peak / end) | n/a: not a thermal test | K230 limit | |

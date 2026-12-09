@@ -131,7 +131,7 @@ Probes: current - USB-C 1 VBUS meter, 10 A range, plugged in with leads shorted 
 | Test run time | 249 s automated (run.py, 2026-10-30), no setup | - | setup (flashing, plugging, waiting) separately |
 | setup time: app open -> Done; first wake: join + server check | app opened -> Done: first 8.0 s, repeats 7.3-9.4 s (10 in a row) | - | % of the top |
 | Current idle / during (min / avg / peak) | not metered in this run; the same BLE + check path in test040 on USB, cell full: advertising 63.4, connected 63.1, check peak 86 mA (2026-10-29) | floor (test031) | USB-C 1 VBUS meter, D1 off; VBAT at C15 |
-| Voltage under load (min) | n/a: this run was on USB power (then the only setup path; on battery since 2026-11-01, test116); the cell is not loaded | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | n/a: this run was on USB power (then the only setup path; on battery since 2026-11-01, test116); the cell is not loaded | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per operation | n/a for the cell: setup draws from USB (~7 s at 63-86 mA, test040 readings) | - | scripts/energy.py |
 | Per day | n/a: once per installation, on USB; the battery wakes of step 2 are open | ENERGY.txt line | n per day |
 | Temperature die / board (start / peak / end) | die n/a: K230 off; board 28.0 / 28.2 / 28.1 C (AHT20) (2026-10-30) | K230 limit (datasheet) | chip_temp, AHT20 |

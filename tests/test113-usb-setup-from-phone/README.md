@@ -113,7 +113,7 @@ network from ~/.leakcam_wifi, nothing printed), product BL616 pair + product K23
 | Test run time | 148 s automated (run.py, 2026-11-06, steps 7-8 in), plug -> end about 70 s | - | |
 | setup over USB: plug -> Done | plug -> cable screen 4.26 s; the app's setup op 12.7 s over the cable (2026-11-06) | - | % of the top |
 | Current idle / during (min / avg / peak) | n/a: on the phone's USB power, not metered | floor (test031) | USB-C 1 meter |
-| Voltage under load (min) | n/a: on USB power | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: on USB power | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | n/a for the cell: on USB | - | |
 | Per day | n/a: once per installation | ENERGY.txt line | |
 | Temperature die / board (start / peak / end) | BL616 die 37-39 C, board (AHT20) 38-42 C in the check-ins (it reads the warm board, bugs/v2.txt 12) | K230 limit (datasheet) | |

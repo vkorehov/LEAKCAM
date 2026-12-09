@@ -56,7 +56,7 @@ The HBN sleep and its wakes (test141).
 | Memory BL616 / K230 (start / min / end), leak | **MISSING** | no leak | |
 | Image (sizes) | n/a: see test137 | minimal image (rule) | |
 | Speed / rate against the top | **MISSING** | SPEEDS.txt | |
-| Voltage under load (min) | **MISSING** | cutoff 3.10 V (bug-004) | the K230's reading in the check |
+| Voltage under load (min) | **MISSING** | cell protection ~2.4 V (bug-004) | the K230's reading in the check |
 | Power, energy per operation | **MISSING** | - | per leak check |
 | Per day | **MISSING** | ENERGY.txt line | with the HBN step |
 | Temperature die / board (start / peak / end) | n/a: ~1 s sessions | K230 limit (datasheet) | |

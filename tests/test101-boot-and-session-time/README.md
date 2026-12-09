@@ -57,7 +57,7 @@ Probes: current - USB-C 1 VBUS meter, 10 A range, plugged in with leads shorted 
 | Test run time | 1006 s automated (run.py, 2026-11-07), no setup | - | setup (flashing, plugging, waiting) separately |
 | session length per step | **MISSING**: wake -> READY -> capture -> upload -> answer -> DONE -> rails off (the old agent session 27.68 s superseded: HISTORY.md) | - | % of the top |
 | Current idle / during (min / avg / peak) | **MISSING** for the job (test102); boot ~87 mA (held in reset, test021); 220 mA at msh idle (test006) | floor (test031) | USB-C 1 VBUS meter, D1 off; VBAT at C15 |
-| Voltage under load (min) | n/a: no battery measurements (user, 2026-10-30); the K230's own reading is the `;b=` attribute | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | n/a: no battery measurements (user, 2026-10-30); the K230's own reading is the `;b=` attribute | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per operation | **MISSING**: one leak check with its upload (estimate ~0.3 mAh + 0.1-0.15 mAh, DESIGN.md 5.3.12, 5.3.30) | - | scripts/energy.py |
 | Per day | **MISSING**: one leak check a day on battery (the server's `leakcheck`, default 86400 s) plus one per wet probe | ENERGY.txt line | n per day |
 | Temperature die / board (start / peak / end) | **MISSING** for the product program (2026-10-30 old session: board 36.3 / 39.2 / 38.9 C, AHT20) | K230 limit (datasheet) | chip_temp, AHT20 |

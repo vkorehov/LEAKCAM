@@ -74,7 +74,7 @@ Probes: current - USB-C 1 VBUS meter, 10 A range, plugged in with leads shorted 
 | Test run time | 140 s automated (run.py, 2026-10-25), no setup | - | setup (flashing, plugging, waiting) separately |
 | BL616 step times (wake -> K230 power-on, I2C read) | RTC wake -> main() 17.3 / 17.4 / 17.4 ms; core reset -> main() 8.0 / 8.0 / 8.0 ms; K230_PWR -> 3V3 1.7 / 1.7 / 1.7 ms; AHT20 trigger -> data 36.5 / 36.5 / 36.5 ms (min / median / max of 8 wakes) (2026-10-25) | I2C 400 kHz (now 100) | % of the top |
 | Current idle / during (min / avg / peak) | 88 mA at 10:19, 86 mA at 11:09 (BL616 awake idle, K230 rails on and held in reset after pt_time); the timed jobs last < 0.1 s, too short for the meter | floor (test031) | USB-C 1 VBUS |
-| Voltage under load (min) | n/a: BL616-only test, rails off - VBAT is read by the K230 ADC (test023) (2026-10-25) | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | n/a: BL616-only test, rails off - VBAT is read by the K230 ADC (test023) (2026-10-25) | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per operation | n/a: the BL616's wake (~15 ms) is below what the USB meter resolves; on the cell: test104 (2026-10-25) | - | scripts/energy.py |
 | Per day | n/a: as energy; the wake cost sits in the sleep floor of test031 (2026-10-25) | ENERGY.txt line | n per day |
 | Temperature die / board (start / peak / end) | die n/a: K230 off; board 32.4 / 32.4 / 29.3 C (AHT20) (2026-10-25) | K230 limit (datasheet) | chip_temp, AHT20 |

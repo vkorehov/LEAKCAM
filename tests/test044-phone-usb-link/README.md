@@ -54,7 +54,7 @@ power_role source, data_role host; gone from the list 0.28 s after pt_off.
 | Test run time | 151 s automated (run.py, 2026-11-05), no setup | - | |
 | Phone sees the K230 USB device (median / max after pt_run), gone after pt_off | phone sees the K230 USB device 1.41 s (median of 5), max 1.58 s after pt_run; gone 0.28 s after pt_off | test043: K230 USB up 0.73 s | |
 | Current idle / during (min / avg / peak) | n/a: not metered in this run | floor (test031) | |
-| Voltage under load (min) | n/a: on the phone's USB power | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: on the phone's USB power | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | n/a: setup only | - | |
 | Per day | n/a: setup only | ENERGY.txt line | |
 | Temperature die / board (start / peak / end) | n/a: short starts | K230 limit (datasheet) | |

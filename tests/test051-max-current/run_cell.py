@@ -3,7 +3,7 @@
 resets, die / board temperature; no meter on the cell side): USB-C 1 out, PR1 (console) stays in. A cold start into
 every camera-free load at once (KPU loop, encoder 2 x 15 fps, NAND writes, Wi-Fi TCP upload, memtest, both LED chains
 100 %), held until VBAT under load reaches STOP_MV or the K230 resets; then all off and the rest voltage after 60 s.
-rev 1 has no hardware discharge cutoff (bug-004): STOP_MV keeps the run well above the 3.10 V cutoff.
+rev 1 has no discharge cutoff, hardware or firmware (bug-004): STOP_MV keeps this run well above 3.10 V under load.
     tests/test051-max-current/run_cell.py
 """
 import os
@@ -16,7 +16,7 @@ from harness import Run, bl   # noqa: E402
 from board import log, wifi_credentials   # noqa: E402
 
 PC, PC_PORT = "192.168.1.131", 5001
-STOP_MV = 3300                 # VBAT under the full load: stop here (cutoff 3.10 V, bug-004)
+STOP_MV = 3300                 # VBAT under the full load: this test stops its load here (0 % = 3.10 V under load)
 MAX_S = 3 * 3600
 LONG_S = MAX_S + 600           # the loads' own run time: longer than the run
 r = Run(__file__)

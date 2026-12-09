@@ -75,7 +75,7 @@ the grid yet (needs the firmware to take and merge two).
 | Best setting per scene | window-side: lit=led target=105 tmax=264 ledpct=100; cam0 edge 7.08 noise 0.03 rg/bg 0.95/1.02 mean 107 halo 0.0 %; cam1 edge 8.24 noise 0.03 rg/bg 1.00/1.01 mean 107 halo 0.0 % | - | the label per situation |
 | Speed / rate against the top | n/a: not a link test | SPEEDS.txt | |
 | Current idle / during (min / avg / peak) | n/a: on USB; the LED power is a swept setting | floor (test031) | |
-| Voltage under load (min) | n/a: on USB | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: on USB | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | n/a: the LED time per setting is in its shot line | - | |
 | Per day | n/a: a bench sweep | ENERGY.txt | |
 | Temperature die / board (start / peak / end) | n/a: not a thermal test | K230 limit | |

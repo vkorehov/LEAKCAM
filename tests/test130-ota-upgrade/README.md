@@ -74,7 +74,7 @@ built.
 | Download | 600 KB in 6988-7905 ms (~80 KB/s) | - | over the board's Wi-Fi, server on the Pi |
 | Copy check | SHA-256 read back 86 ms (600 KB) | - | mbedtls on the SEC engine |
 | Unpack | setup firmware: xz unpack + write + check of slot 0 11.3 s | - | |
-| Voltage under load (min) | n/a: on USB power | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: on USB power | cell protection ~2.4 V (bug-004) | |
 | Current idle / during | n/a: on USB power, not metered | floor (test031) | |
 | Power, energy per operation | n/a: not metered | - | |
 | Per day | n/a: once per release | ENERGY.txt line | |

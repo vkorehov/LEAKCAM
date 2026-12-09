@@ -68,7 +68,7 @@ Probes: current - USB-C 1 VBUS meter, 10 A range, plugged in with leads shorted 
 | Test run time | 1 command; setup: reflash (USB boot) ~5 min with clicks | - | |
 | NAND clock in the boot | 50 MHz (2026-10-30) | faster clocks misread the NAND ID at boot (test017) | |
 | Current: rails in reset / boot peak / msh idle | 86.3 / ~227 / 204 mA (2026-10-21) | - | USB-C 1 VBUS |
-| Voltage under load (min) | VBAT 4.34 V min (K230 ADC ch 1, test023 calibration, 8 samples; on USB: the charger rail, not the cell) (2026-10-25) | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | VBAT 4.34 V min (K230 ADC ch 1, test023 calibration, 8 samples; on USB: the charger rail, not the cell) (2026-10-25) | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per boot (to app init) | ~215 mA x 0.88 s = 0.72 J, 53 uAh (2026-10-21, at the 0.88 s boot; not recomputed for 0.32 s) | - | 3.8 V nominal |
 | Per day | 4 report sessions: 0.24 mAh/day (boot to app init only) (2026-10-21, at the 0.88 s boot) | ENERGY.txt 3 | 0.7 % of 1000 mAh / month |
 | Temperature die / board (start / peak / end) | die 34.0 / 37.6 / 37.6 C; board 28.3 / 30.1 / 30.1 C (AHT20) (2026-10-25) | K230 limit (datasheet) | chip_temp, AHT20 |

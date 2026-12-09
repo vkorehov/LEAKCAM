@@ -51,7 +51,7 @@ Probes: current - USB-C 1 VBUS meter, 10 A range, plugged in with leads shorted 
 | Test run time | 606 s run + 66 s pulling 2 x 4 MB over the console (2026-11-11) | - | setup (flashing, plugging, waiting) separately |
 | CSI lane rate, I2C clock | frames: 14.68 fps per camera at 15 requested, top 32.7 fps with both (73 % of the 45 fps sensor mode); lane rate and I2C clock **MISSING** | OV5647 2-lane, I2C 400 kHz | % of the top |
 | Current idle / during (min / avg / peak) | **MISSING** | floor (test031) | USB-C 1 VBUS meter, D1 off; VBAT at C15 |
-| Voltage under load (min) | **MISSING** | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | **MISSING** | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per operation | **MISSING** | - | scripts/energy.py |
 | Per day | **MISSING** | ENERGY.txt line | n per day |
 | Temperature die / board (start / peak / end) | die 41.0 C before, 52.4 C right after 10 min of both cameras + encoder (board not read) (2026-11-11) | K230 limit (datasheet) | chip_temp, AHT20 |

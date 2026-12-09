@@ -66,7 +66,7 @@ Probes: current - USB-C 1 VBUS meter, 10 A range, plugged in with leads shorted 
 | Test run time | 77 s automated (run.py, 2026-10-25); 8 h soak 22:40:56 - 06:41:04 (2026-10-23/24) | - | setup separately |
 | memtest MB/s, errors | 198 MB/s write+verify (5 patterns, MMZ uncached), 0 errors (3200 all-ODT, 8 h, 2026-10-23/24) | DDR top 5.33 GB/s (test016) | a checker, not a bandwidth test |
 | Current idle / during | idle 0.220 (test006) / memtest alone (24 MB kept free) 0.265 average / 0.270-0.275 peak A at 5 V (USB-C 1 VBUS meter, the user, 2026-10-31) | floor (test031) | USB-C 1 VBUS meter, D1 off; VBAT ~4.15 V (full cell) |
-| Voltage under load (min) | VBAT 4.33 V min (K230 ADC ch 1, test023 calibration, 3 samples; on USB: the charger rail, not the cell) (2026-10-25) | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | VBAT 4.33 V min (K230 ADC ch 1, test023 calibration, 3 samples; on USB: the charger rail, not the cell) (2026-10-25) | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per operation | 265 mA x 4.34 V = 1150 mW; per memtest pass (8.87 s) 10.20 J, 653 uAh; over idle (220 mA) 1.73 J (2026-10-31) | - | by hand: scripts/energy.py does not exist |
 | Per day | n/a: a bench test, not in the product | - | |
 | Temperature die / board (start / peak / end) | die 34.6 / 39.8 / 39.8 C; board 26.9 / 29.4 / 29.4 C (AHT20) (2026-10-25) | K230 limit (datasheet) | chip_temp, AHT20 |

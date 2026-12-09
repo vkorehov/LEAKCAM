@@ -72,7 +72,7 @@ Probes: current - USB-C 1 VBUS meter, 10 A range, plugged in with leads shorted 
 | Raw read at faster clocks | n/a: dropped for stability (Result, SPEEDS.txt) | - | |
 | Program | 4.6-5.0 MB/s | chip limit | |
 | Current idle / read / program | 220 / 225 mA (read at 50 MHz, 2026-10-21); program 235-236 mA (2026-10-21) | floor 204 | USB-C 1 VBUS |
-| Voltage under load (min) | VBAT 4.34 V min (K230 ADC ch 1, test023 calibration, 9 samples; on USB: the charger rail, not the cell) (2026-10-25) | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | VBAT 4.34 V min (K230 ADC ch 1, test023 calibration, 9 samples; on USB: the charger rail, not the cell) (2026-10-25) | cell protection ~2.4 V (bug-004) | at the probes above |
 | Energy per MiB read, whole board | 57 mJ (VBAT 3.8 V nominal, 2026-10-21) | - | |
 | Per day | inside the boot (mounts) and sessions | ENERGY.txt 3 | |
 | Temperature die / board (start / peak / end) | die 42.8 / 43.7 / 43.1 C, board (AHT20) 33.4 / 33.9 / 33.9 C (2026-10-24, 10 /bin reads + writes) | K230 limit (datasheet) | chip_temp, AHT20 |

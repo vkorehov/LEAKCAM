@@ -100,7 +100,7 @@ from low power, and the measured current per day fits a months-long wait on one 
 | Test run time | 163 s automated (run.py, 2026-11-01), no setup | - | |
 | advertising interval -> discovery time (phone) and current | presence lost -> advertising: see the CHECK lines; set up again from the app 0.0 s | - | % of the top |
 | Current idle / during (min / avg / peak) | USB-C 1: 2 s advertising in PDS 1290-1300 uA avg, short peaks; awake 61 mA (2026-11-01); battery side **MISSING** (next assembled board) | floor 35 uA battery / 1.23 mA USB (test031) | USB-C 1 meter (LEAKCAM_METER=ask) |
-| Voltage under load (min) | n/a: on USB power | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: on USB power | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | **MISSING** | - | |
 | Per day | n/a: setup mode, waiting days | ENERGY.txt line | |
 | Temperature die / board (start / peak / end) | **MISSING** | K230 limit (datasheet) | |

@@ -118,7 +118,7 @@ Probes: current - battery lead, USB out (wake from sleep); voltage - LEAK_SENS (
 | Test run time | n/a: hand steps on 2026-10-22, not timed | - | setup (flashing, plugging, waiting) separately |
 | wake latency on wet | ~22 ms estimated: C109 trip 7.4 ms (hard short) + HBN wake path ~15 ms (test021); not measured directly (no edge timestamp) | - | % of the top |
 | Current idle / during (min / avg / peak) | asleep 35 uA, comparators armed, dry (test031); wet adds ~1.4 uA (calculated: 1 M / 1 M divider from 3.3 V, node 1.65 V dry -> 0.25 V wet; no battery measurements (user, 2026-10-30)); BL616 awake, comparator on, rails off 62 mA (2026-10-22, USB) | floor (test031) | USB-C 1 VBUS meter, D1 off; VBAT at C15 |
-| Voltage under load (min) | n/a: no load event; the cell 4.17 V asleep (test031) | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | n/a: no load event; the cell 4.17 V asleep (test031) | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per operation | the comparator costs nothing visible (62 mA awake with or without it, 2026-10-22); a leak wake then costs a K230 session (test102) | - | scripts/energy.py |
 | Per day | dry: 0 wakes (step 5 open); wet: a session every 10 min until the server says no leak (DESIGN 5.1) | ENERGY.txt line | n per day |
 | Temperature die / board (start / peak / end) | n/a: the BL616 alone, nothing heats; not recorded on 2026-10-22 | K230 limit (datasheet) | chip_temp, AHT20 |

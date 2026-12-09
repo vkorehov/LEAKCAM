@@ -49,7 +49,7 @@ Probes: current - USB-C 1 VBUS meter, 10 A range, plugged in with leads shorted 
 | Test run time | 97 s automated (run.py, 2026-10-25), no setup | - | setup (flashing, plugging, waiting) separately |
 | Speed / rate against the top | n/a: boot step; mount speed is in the boot times (test022) (2026-10-25) | SPEEDS.txt | % of the top |
 | Current floor / typical / peak | 0.220 / 0.220 / 0.220 A at 5 V (USB-C 1 VBUS meter; K230 at msh idle (agent running): 0.220 A (read in test006-k230-nand-boot-spl)) (2026-10-25) | floor (test031) | at the probe above |
-| Voltage under load (min) | VBAT 4.35 V min (K230 ADC ch 1, test023 calibration, 5 samples; on USB: the charger rail, not the cell) (2026-10-25) | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | VBAT 4.35 V min (K230 ADC ch 1, test023 calibration, 5 samples; on USB: the charger rail, not the cell) (2026-10-25) | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per operation | 220 mA x 4.35 V = 958 mW; per cold boot to msh (0.45 s) 0.43 J, 28 uAh (2026-10-25) | - | scripts/energy.py |
 | Per day | 4 x cold boot to msh (K230 sessions, ENERGY.txt): 0.11 mAh/day, 0.17 % of 2000 mAh per month (2026-10-25) | ENERGY.txt line | n per day |
 | Temperature die / board (start / peak / end) | die 40.7 / 41.3 / 39.8 C; board 33.3 / 33.3 / 32.5 C (AHT20) (2026-10-25) | K230 limit (datasheet) | chip_temp, AHT20 |

@@ -86,7 +86,7 @@ Probes: current - USB-C 1 VBUS meter, 10 A range, plugged in with leads shorted 
 | Test run time | ~4 min of dumps (5 states); setup: 4 builds + flashes (~2 clicks each) | - | setup (flashing, plugging, waiting) separately |
 | Speed / rate (none for this test) | n/a: a pin check (2026-10-25) | - | % of the top |
 | Current idle / during (min / avg / peak) | 63 mA rails off (BL616 awake, USB VBUS); the dumps are instant | floor (test031) | USB-C 1 VBUS meter, D1 off; VBAT at C15 |
-| Voltage under load (min) | K230 3V3 rail 0 V with the rails off (C87.1, back-feed check) | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | K230 3V3 rail 0 V with the rails off (C87.1, back-feed check) | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per operation | n/a: pins cost nothing measurable (test031 pull audit) (2026-10-25) | - | scripts/energy.py |
 | Per day | n/a: as energy (2026-10-25) | ENERGY.txt line | n per day |
 | Temperature die / board (start / peak / end) | die 40.7 / 40.7 / 40.7 C; board 34.8 / 34.8 / 34.0 C (AHT20) (2026-10-25) | K230 limit (datasheet) | chip_temp, AHT20 |

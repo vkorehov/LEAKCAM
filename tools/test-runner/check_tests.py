@@ -45,7 +45,7 @@ REQUIRED = [
     ("Test run time", r"^Test run time", "-", "setup separately"),
     ("Speed / rate against the top", None, "SPEEDS.txt", "% of the top"),
     ("Current idle / during (min / avg / peak)", r"^Current", "floor (test031)", "USB-C 1 VBUS meter"),
-    ("Voltage under load (min)", r"^Voltage under load", "cutoff 3.10 V (bug-004)", "probe points named"),
+    ("Voltage under load (min)", r"^Voltage under load", "cell protection ~2.4 V (bug-004)", "probe points named"),
     ("Power, energy per operation", r"^Power, energy", "-", ""),
     ("Per day", r"^Per day", "ENERGY.txt line", "n per day"),
     ("Temperature die / board (start / peak / end)", r"[Tt]emperature", "K230 limit (datasheet)", "chip_temp, AHT20"),

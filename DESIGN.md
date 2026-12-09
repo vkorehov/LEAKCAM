@@ -520,20 +520,17 @@ alone, both ways: tests/test126.
 - To confirm on the next assembled board: test038 step 7 (where the drain really stops) and test124 (the BL616's
   brown-out alone).
 
-**Battery low: the K230 measures, stops at once, the BL616 tells the user** (tests/test122):
+**Battery low: reported, nothing stops** (user 2026-12-09: "remove this mechanism", "let it just run, absence of
+presence will send notification to user"; tests/test122):
+- The board never stops, locks out or shuts itself down for its battery, and no such rule may be added. It runs until
+  the cell's protection cuts it (above); the user learns of a flat cell from the reported level and from the missing
+  check-ins (the server's offline state).
 - The battery divider is only on the K230 side (R59/R61 through Q1, on the K230's rail): nothing while the board
-  sleeps. Every session reads VBAT (ADC_1) and reports it in WAKE's ACK.
-- Below 3.10 V under load (~3.2 V at rest, ~2-3 % of the charge left), the K230 ends its session at once (no upload,
-  no new capture; a write in flight finishes). It is the big load, so stopping it keeps the charge for the notice.
-- The BL616 keeps the battery-low state (flag + last VBAT) in HBN RAM (aon_state: survives every sleep and reset, lost
-  only with the battery), and reports it on every channel:
-  - Wi-Fi: one check-in with the flag right after the cut; the server keeps it and the app shows "battery low, please
-    charge" (also a phone notification when it can wake the app).
-  - BLE: the flag in the advertisement while it advertises, and in STATUS once connected.
-  - USB: the console status (`provision`) and the USB setup path's status.
-- Then the lockout: no K230 session, no RTC or leak wake (a leak alarm cannot run on an empty cell); only the USB plug
-  wakes it. It ends with USB power and the next reading >= 3.50 V (test038). The charge left lasts weeks of lockout
-  before the cell's protection.
+  sleeps. Every session reads VBAT (ADC_1) and reports it (WAKE's ACK, `;b=` on every frame, 5.3.9); the BL616 keeps
+  the last reading in HBN RAM and sends it with every check-in, the BLE advertisement and the cable status.
+- The app shows the level (BatteryIcon, red at 15 % and below). A low-battery notice to the phone is test122's plan.
+- Earlier plan (2026-11-01, never built): a 3.10 V cut of the K230 and a USB-only lockout; its bench run is in
+  tests/test038/HISTORY.md.
 
 **Built (2026-11-02):** the full firmware has no BLE: no network stored, a failed check-in or "ble":1 switch it to the
 setup firmware, with the reason in easyflash (`setup_why`: "lost", "unused", "ota", "wake" = the app's SETUP line over
@@ -554,7 +551,7 @@ plugs and unplugs at every timing the relay box can make: no wedge so far. To ad
 recovery (none by software today).
 
 **Tests:** test120 (BLE in low power alone), test121 (USB plug wake), test125 (the 6 h retry and the whole
-full -> setup -> full cycle), test122 (battery low), test124 (BL616 brown-out), test038 step 7 (the real cutoff); in
+full -> setup -> full cycle), test122 (battery low notice), test124 (BL616 brown-out), test038 (the discharge to the cell's protection); in
 setup mode: test116 (BLE only), test113 (USB only, in the full firmware), test117 (presence lost -> setup),
 test106/test111 (the app's setup and list).
 
@@ -842,8 +839,9 @@ Not over BLE or USB: the console still prints it at boot and with `crash`, as to
 - **The app** (BatteryIcon.kt) shows one battery icon per board, filled to the charge, **green while charging** (on
   USB power), red at 15 % and below, grey otherwise; only the outline while no level is known. The percent is on the
   icon's tooltip (mouse hover, long press): "Battery 73 %", or on USB power "Charging (USB power) · 73 % when last on
-  battery". The charge comes from the voltage by a 1-cell Li-ion curve (4.20 V = 100 %, 3.10 V = 0 %: the K230's
-  cut-off under load; the reading is under the K230's own ~200 mA load, a little below rest). The freshest channel
+  battery". The charge comes from the voltage by a 1-cell Li-ion curve (4.20 V = 100 %, 3.10 V = 0 % under
+  load, where little charge is left; nothing stops there; the reading is under the K230's own ~200 mA load, a
+  little below rest). The freshest channel
   wins: whichever told last (BLE and the cable live, the server as of the last check-in).
 
 ### 5.3.10 Every metric in every check-in (user, 2026-11-06; tests/test136)

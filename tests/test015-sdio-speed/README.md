@@ -72,7 +72,7 @@ Probes: current - USB-C 1 VBUS meter, 10 A range, plugged in with leads shorted 
 | Test run time | 134 s automated (run.py, 2026-10-31), no setup | - | setup (flashing, plugging, waiting) separately |
 | Speed / rate against the top | bus 21226 KB/s, end to end 9076 KB/s (2000 x 1514 B; the echo device limits end to end), 50 MHz 4-bit: the SDIO 2.0 top, no UHS on the BL616 (2026-10-31) | SPEEDS.txt | % of the top |
 | Current floor / typical / peak | idle 0.220 (test006) / bl616_bench back to back 0.230-0.233 average / 0.237 peak A at 5 V (USB-C 1 VBUS meter, the user, 2026-10-31) | floor (test031) | at the probe above |
-| Voltage under load (min) | VBAT 4.33 V min (K230 ADC ch 1, test023 calibration, 17 samples; on USB: the charger rail, not the cell) (2026-10-31) | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | VBAT 4.33 V min (K230 ADC ch 1, test023 calibration, 17 samples; on USB: the charger rail, not the cell) (2026-10-31) | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per operation | 233 mA x 4.33 V = 1009 mW; per 2000 x 1514 B (3 MB) (0.33 s) 0.33 J, 21 uAh; over idle (220 mA) 0.02 J, ~6 mJ per MB (2026-10-31) | - | scripts/energy.py |
 | Per day | n/a: the bus rate test; the product's Wi-Fi traffic is test100 / ENERGY.txt (2026-10-31) | ENERGY.txt line | n per day |
 | Temperature die / board (start / peak / end) | die 37.3 / 45.5 / 45.5 C; board 31.0 / 34.7 / 34.7 C (AHT20) (2026-10-31) | K230 limit (datasheet) | chip_temp, AHT20 |

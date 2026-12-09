@@ -54,7 +54,7 @@ Probes: current - USB-C 1 VBUS meter, 10 A range, plugged in with leads shorted 
 | Test run time | 531 s automated (run.py, 2026-10-25) | - | no setup: image of test025 |
 | SoC temperature vs time and load | idle 44.7 C, memtest 52.7 C peak (2026-10-25, run.py) | die limit: datasheet, to check | +8.0 C idle -> memtest |
 | Current idle / during | 205 mA / 244 mA avg, 260 peak | floor (test031) | USB-C 1 VBUS meter, D1 off; VBAT ~4.15 V |
-| Voltage under load (min) | VBAT 4.32 V min (K230 ADC ch 1, test023 calibration, 42 samples; on USB: the charger rail, not the cell) (2026-10-25) | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | VBAT 4.32 V min (K230 ADC ch 1, test023 calibration, 42 samples; on USB: the charger rail, not the cell) (2026-10-25) | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per operation | idle 0.85 W, memtest 1.01 W (+0.16 W) | - | x 4.15 V, by hand |
 | Per day | n/a: bench measurement | - | |
 | Temperature die / board (start / peak / end) | die 44.7 / 52.7 / 48.2 C (2026-10-25, run.py); board 39.3 / 39.9 / 39.4 C (2026-10-21) | K230 limit (datasheet) | this test |

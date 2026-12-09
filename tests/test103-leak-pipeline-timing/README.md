@@ -63,7 +63,7 @@ Not run.
 | Wake -> upload -> answer -> DONE -> rails off | **MISSING** | answer within 5 s of the upload's end | per path, both consoles + server log |
 | Water in view -> alert on the phone | **MISSING** | - | follow-ups included |
 | Current idle / during (min / avg / peak) | **MISSING** | floor (test031) | test102 |
-| Voltage under load (min) | **MISSING** | cutoff 3.10 V (bug-004) | the K230's reading in the check |
+| Voltage under load (min) | **MISSING** | cell protection ~2.4 V (bug-004) | the K230's reading in the check |
 | Power, energy per operation | **MISSING**: plain check / candidate / leak with its record | ~0.3 mAh + 0.1-0.15 mAh for the upload (DESIGN.md 5.3.12, 5.3.30 estimates) | |
 | Per day | **MISSING** | ENERGY.txt line | 4 slot checks a day (5.3.23) |
 | Temperature die / board (start / peak / end) | **MISSING** | K230 limit (datasheet) | chip_temp, AHT20 |

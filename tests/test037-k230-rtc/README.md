@@ -72,7 +72,7 @@ Probes: current - USB-C 1 VBUS meter, 10 A range, plugged in with leads shorted 
 | Test run time | 236 s automated (run.py, 2026-10-25), no setup | - | setup (flashing, plugging, waiting) separately |
 | RTC offset after handover, Y1 ppm | Y1 +27.0, +27.0, +27.0 ppm vs the 27 MHz rdtime (rtc_ppm 60, 3 boots); offset after handover not measured (needs an NTP reference) (2026-10-25) | <= 1 s, +-20 ppm | % of the top |
 | Current idle / during (min / avg / peak) | msh idle 0.220 A (test006, 2026-10-25); the RTC's own share sits in the 35 uA sleep floor (test031) (2026-10-25, from recorded readings) | floor (test031) | USB-C 1 VBUS meter, D1 off; VBAT at C15 |
-| Voltage under load (min) | VBAT 4.36 V min (K230 ADC ch 1, test023 calibration, 3 samples; on USB: the charger rail, not the cell) (2026-10-25) | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | VBAT 4.36 V min (K230 ADC ch 1, test023 calibration, 3 samples; on USB: the charger rail, not the cell) (2026-10-25) | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per operation | n/a: the RTC runs on the PMU always-on domain; its share is in the sleep floor (test031) (2026-10-25) | - | scripts/energy.py |
 | Per day | n/a: as energy (2026-10-25) | ENERGY.txt line | n per day |
 | Temperature die / board (start / peak / end) | die 43.4 / 44.9 / 44.9 C; board 33.7 / 35.0 / 35.0 C (AHT20) (2026-10-25) | K230 limit (datasheet) | chip_temp, AHT20 |

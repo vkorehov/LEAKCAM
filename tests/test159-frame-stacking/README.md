@@ -56,7 +56,7 @@ also drop a passing flicker) needs every frame kept: not with ~7 MB of heap.
 | Check time, led 4 frames | 2.0 s against 3.3 s | - | the LEDs on longer |
 | Speed / rate against the top | n/a: not a link test | SPEEDS.txt | |
 | Current idle / during (min / avg / peak) | n/a: on USB | floor (test031) | |
-| Voltage under load (min) | n/a: on USB | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: on USB | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | n/a: the LED time per shot is in its shot line | - | |
 | Per day | n/a: a bench test | ENERGY.txt | |
 | Temperature die / board (start / peak / end) | n/a: not a thermal test | K230 limit | |

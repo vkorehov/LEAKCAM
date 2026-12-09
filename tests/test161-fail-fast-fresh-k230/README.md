@@ -45,7 +45,7 @@ Open: run it once both images are flashed.
 | Ask -> DONE after a FATAL | **MISSING** | under 60 s | the fresh K230's boot + the check |
 | Speed / rate against the top | n/a: not a link test | SPEEDS.txt | |
 | Current idle / during (min / avg / peak) | n/a: on USB | floor (test031) | |
-| Voltage under load (min) | n/a: on USB | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: on USB | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | n/a: on USB | - | |
 | Per day | n/a | ENERGY.txt | |
 | Temperature die / board (start / peak / end) | n/a: not a thermal test | K230 limit | |

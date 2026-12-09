@@ -55,7 +55,7 @@ texture feature alone not usable (wet floor = shadow): HISTORY.md.
 | Speed / rate against the top | **MISSING**: the net's time per pair on the server's machine | the answer within 5 s (DESIGN.md 5.3.30) | |
 | Confusion: REAL / LIGHT / SAME | **MISSING** | REAL 100 %, LIGHT 0, SAME 0 (imgdiff: 16/16, 23/30, 0/8) | |
 | Current idle / during | n/a: host | floor (test031) | |
-| Voltage under load (min) | n/a: host | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: host | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | n/a: host | - | |
 | Per day | n/a: host | ENERGY.txt line | |
 | Temperature die / board (start / peak / end) | n/a: host | K230 limit (datasheet) | |

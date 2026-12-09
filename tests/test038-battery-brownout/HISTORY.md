@@ -4,6 +4,11 @@ Earlier runs, superseded findings and obstacles, newest first. Current state: RE
 
 ## Runs
 
+### 2026-12-09, the cutoff and lockout dropped
+
+The user removed every battery self-stop (feeder bugs/bug-001; "let it just run"). The runs below tested the 3.10 V cut
+and the USB-only lockout, which no longer exist; `bat_watch` lost its cut and `pt_session` its `lockout` mode.
+
 ### 2026-10-23 16:35, whole chain on the cell (fixed firmware: arm-then-check lockout, watchdog)
 
 USB-C 1 out, `pt_session 10000 lockout 15000`, after the agent's hook `bat_watch 4150 5` on `/dev/ttyACM1` (cut

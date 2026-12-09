@@ -59,7 +59,7 @@ TestHumidityLeak covers 84.9/85.0 and Not a leak). K230: the job's CHECK (any re
 | Memory BL616 / K230 (start / min / end), leak | BL616 free (176636, 157592) -> (176636, 157588) (free, min) | no leak | |
 | Image (sizes) | n/a: see test137 | minimal image (rule) | |
 | Speed / rate against the top | n/a | SPEEDS.txt | |
-| Voltage under load (min) | n/a | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | n/a | - | |
 | Per day | n/a: test132 on battery | ENERGY.txt line | |
 | Temperature die / board (start / peak / end) | on USB: board 28.7 C (AHT20), BL616 die 24.3 C; on battery after 10 s cool: board 28.8 C; tdie 25.9 C | K230 limit (datasheet) | the room reading |

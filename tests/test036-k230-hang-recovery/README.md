@@ -72,7 +72,7 @@ Probes: current - USB-C 1 VBUS meter, 10 A range, plugged in with leads shorted 
 | Test run time | 345 s automated (run.py, 2026-10-25), no setup | - | setup (flashing, plugging, waiting) separately |
 | time to rails off after a hang | 1.84-1.85 s after the hang at 5 s (2026-10-25) | 2 s heartbeat, boot timeout | % of the top |
 | Current idle / during (min / avg / peak) | a session is the K230 at msh idle: 0.220 A; after the rails go off 0.061 A (both test006, 2026-10-25) (2026-10-25, from recorded readings) | floor (test031) | USB-C 1 VBUS meter, D1 off; VBAT at C15 |
-| Voltage under load (min) | n/a: pt_session runs without the K230 console (no ADC read); VBAT at the same load (msh idle) 4.34 V (test007) | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | n/a: pt_session runs without the K230 console (no ADC read); VBAT at the same load (msh idle) 4.34 V (test007) | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per operation | a hang costs the msh-idle current (220 mA, test006) for 2.3 s of detection + discharge: 141 uAh per hang (2026-10-25) | - | scripts/energy.py |
 | Per day | n/a: hangs are faults, not daily events (2026-10-25) | ENERGY.txt line | n per day |
 | Temperature die / board (start / peak / end) | die n/a: K230 off; board 29.6 / 33.3 / 32.8 C (AHT20) (2026-10-25) | K230 limit (datasheet) | chip_temp, AHT20 |

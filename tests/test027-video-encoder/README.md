@@ -73,7 +73,7 @@ Probes: current - USB-C 1 VBUS meter, 10 A range, plugged in with leads shorted 
 | Test run time | 63 s automated (run.py, 2026-10-25), no setup | - | setup (flashing, plugging, waiting) separately |
 | encoder fps, bitrate | 2 x 15 fps at 511 / 510 kbit/s (2026-10-25); top 75.9 fps 1 ch (2026-10-25) / 82 fps 2 ch (2026-10-21) | VPU 800 MHz | product load 2 x 15 = 30 fps |
 | Current idle / during | 205 / 207 (1 ch) / 220 mA, peaks 245 (2 ch) / 270 mA at max rate | floor (test031) | USB-C 1 VBUS meter, D1 off; VBAT ~4.15 V |
-| Voltage under load (min) | VBAT 4.36 V min (K230 ADC ch 1, test023 calibration, 3 samples; on USB: the charger rail, not the cell) (2026-10-25) | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | VBAT 4.36 V min (K230 ADC ch 1, test023 calibration, 3 samples; on USB: the charger rail, not the cell) (2026-10-25) | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per operation | 2 channels: +62 mW over idle; a 5 s two-camera clip +0.31 J (21 uAh) for the encoder alone | - | by hand |
 | Per day | 4 alarm clips a day x 20 s of 2 x 15 fps: see ENERGY.txt (the encoder adds ~15 mA, 2026-10-21) (2026-10-25) | ENERGY.txt line | n per day |
 | Temperature die / board (start / peak / end) | 47.9 / 48.5 / 47.9 C (board not read) | K230 limit (datasheet) | encoder adds no measurable heat in 20 s |

@@ -51,7 +51,7 @@ Probes: current - USB-C 1 VBUS meter, 10 A range, plugged in with leads shorted 
 | Test run time | 220 s automated (run.py, 2026-10-25), no setup | - | setup (flashing, plugging, waiting) separately |
 | Speed / rate against the top | n/a: rails test (2026-10-25) | SPEEDS.txt | % of the top |
 | Current floor / typical / peak | rails off 0.061 A (BL616 awake on USB, test006 2026-10-25); rails on, K230 in reset 0.086 A (test022, 2026-10-21) (2026-10-25, from recorded readings) | floor (test031) | at the probe above |
-| Voltage under load (min) | n/a: no K230 ADC reading with the K230 in reset or in its ROM; VBAT at msh idle 4.34 V (test007) | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | n/a: no K230 ADC reading with the K230 in reset or in its ROM; VBAT at msh idle 4.34 V (test007) | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per operation | n/a: the rails' share is inside the boot energy (test007: 28 uAh per cold boot) | - | scripts/energy.py |
 | Per day | n/a: the rails come up once per session; the session energy is test102 (2026-10-25) | ENERGY.txt line | n per day |
 | Temperature die / board (start / peak / end) | die n/a: K230 off; board 34.9 / 34.9 / 31.9 C (AHT20) (2026-10-25) | K230 limit (datasheet) | chip_temp, AHT20 |

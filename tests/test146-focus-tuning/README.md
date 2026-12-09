@@ -102,7 +102,7 @@ left clean (memory phone-clean-after-tests).
 | Test run time | step 1: 12 s (gradle, host) | - | |
 | Speed / rate against the top | stream (2026-11-14): cam0 168 frames, 15.0 fps, 9577 kbit/s, all decoded; switches 48-68 ms; server's FOC delay per key frame **MISSING** | 15 fps (the sensor); a FOC each second | |
 | Current idle / during | **MISSING** (step 2: LEDs on for the session) | floor (test031) | |
-| Voltage under load (min) | **MISSING** | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | **MISSING** | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | **MISSING**: energy per tuning (1 min) | - | |
 | Per day | n/a: a rare action | ENERGY.txt line | |
 | Temperature die / board (start / peak / end) | **MISSING** (step 2) | K230 limit (datasheet) | |

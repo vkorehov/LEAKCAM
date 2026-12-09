@@ -73,7 +73,7 @@ Probes: none (on USB; the setup's current is test040's).
 | Test run time | 423 s automated (run.py, 2026-11-03), no setup | - | setup (flashing, plugging, waiting) separately |
 | recovery: per case app message, time, board state | 2026-11-03: notifications lost -> Done 9.4-11.9 s; link lost after the save (4 points) -> Done 10.1-11.6 s; Bluetooth off during the check -> Done 15.2 s; link lost on every connect 6.4 s, Bluetooth off before the save 7.9 s, DNS / HTTP 8.9 / 8.3 s: named | - | % of the top |
 | Current idle / during (min / avg / peak) | n/a: not metered; the same BLE + check path in test040 on USB: advertising 63.4, connected 63.1, check peak 86 mA (2026-10-29) | floor (test031) | USB-C 1 VBUS meter, D1 off; VBAT at C15 |
-| Voltage under load (min) | n/a: the bench runs on USB power | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | n/a: the bench runs on USB power | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per operation | n/a for the cell: setup draws from USB | - | scripts/energy.py |
 | Per day | n/a: once per installation, on USB | ENERGY.txt line | n per day |
 | Temperature die / board (start / peak / end) | die n/a: K230 off; board 29.0 / 29.0 / 29.0 C (AHT20) (2026-11-01) | K230 limit (datasheet) | chip_temp, AHT20 |

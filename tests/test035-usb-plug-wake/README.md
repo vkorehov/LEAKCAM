@@ -70,7 +70,7 @@ Probes: current - USB-C 1 VBUS meter, 10 A range, plugged in with leads shorted 
 | Test run time | n/a: hand steps on 2026-10-22, not timed | - | setup (flashing, plugging, waiting) separately |
 | wake latency on plug | ~15 ms estimated: HBN wake path (test021) + PGOOD's fall (BQ24072 open drain, R23 100 k: fast); not measured directly | - | % of the top |
 | Current idle / during (min / avg / peak) | asleep 35 uA, comparators armed (test031); after the plug the BL616 runs from USB: ~60 mA awake (test031, test040), 207 mA with the K230 rails up in USB boot (test019); no battery measurements (user, 2026-10-30) | floor (test031) | USB-C 1 VBUS meter |
-| Voltage under load (min) | n/a: plug events, no load; VUSB and PGOOD as in Result | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | n/a: plug events, no load; VUSB and PGOOD as in Result | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per operation | n/a: the plug brings its own power (USB) | - | scripts/energy.py |
 | Per day | n/a: a plug per charge | ENERGY.txt line | n per day |
 | Temperature die / board (start / peak / end) | n/a: the BL616 alone, nothing heats; not recorded on 2026-10-22 | K230 limit (datasheet) | chip_temp, AHT20 |

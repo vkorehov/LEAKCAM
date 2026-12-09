@@ -74,7 +74,7 @@ daylight (the KPU net's job).
 | Colour per block per light case | **MISSING** | grey within 0.05 | |
 | Speed / rate against the top | n/a: not a link test | SPEEDS.txt | |
 | Current idle / during (min / avg / peak) | n/a: on USB | floor (test031) | |
-| Voltage under load (min) | n/a: on USB | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: on USB | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | the probe's and the correction's time x the K230's current | - | |
 | Per day | n/a | ENERGY.txt | |
 | Temperature die / board (start / peak / end) | n/a: not a thermal test | K230 limit | |

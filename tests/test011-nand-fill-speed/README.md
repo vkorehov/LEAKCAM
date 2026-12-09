@@ -55,7 +55,7 @@ Probes: current - USB-C 1 VBUS meter, 10 A range, plugged in with leads shorted 
 | Test run time | 295 s automated (run.py, 2026-10-25), no setup | - | setup (flashing, plugging, waiting) separately |
 | Speed / rate against the top | read 14.4 MB/s, write 2.1 MB/s (shell cp, best of 3, host-timed incl. ~0.1 s prompt); user read() 12.7 MB/s = 81 % of test017's raw 15.6 MB/s (2026-10-25) | SPEEDS.txt | % of the top |
 | Current floor / typical / peak | 0.220 / 0.239 / 0.259 A at 5 V (USB-C 1 VBUS meter; K230 at msh idle (agent running): 0.220 A (read in test006-k230-nand-boot-spl); K230 copying RAM -> /sdcard over and over (cp): 0.259 A) (2026-10-25) | floor (test031) | at the probe above |
-| Voltage under load (min) | VBAT 4.35 V min (K230 ADC ch 1, test023 calibration, 9 samples; on USB: the charger rail, not the cell) (2026-10-25) | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | VBAT 4.35 V min (K230 ADC ch 1, test023 calibration, 9 samples; on USB: the charger rail, not the cell) (2026-10-25) | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per operation | 259 mA x 4.35 V = 1128 mW; per 5 MB clip write (2.50 s) 2.82 J, 180 uAh; over idle (220 mA) 0.42 J (2026-10-25) | - | scripts/energy.py |
 | Per day | 4 x 5 MB clip write: 0.72 mAh/day, 1.08 % of 2000 mAh per month (2026-10-25) | ENERGY.txt line | n per day |
 | Temperature die / board (start / peak / end) | die 39.8 / 48.2 / 48.2 C; board 32.4 / 38.1 / 38.1 C (AHT20) (2026-10-25) | K230 limit (datasheet) | chip_temp, AHT20 |

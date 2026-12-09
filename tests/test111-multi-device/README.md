@@ -87,7 +87,7 @@ Probes: none (on USB).
 | Test run time | 137 s automated (run.py, 2026-11-01), no setup | - | setup (flashing, plugging, waiting) separately |
 | presence: check-in to online in the app | setup Done -> online at the server 39 s (check-in every 10 s, the board's first interval 60 s until told) | - | % of the top |
 | Current idle / during (min / avg / peak) | n/a: not metered; a check-in is the BLE check's join + HTTP on USB (test040: check peak 86 mA) | floor (test031) | USB-C 1 VBUS meter, D1 off; VBAT at C15 |
-| Voltage under load (min) | n/a: on USB power only | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | n/a: on USB power only | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per operation | n/a for the cell: on USB | - | scripts/energy.py |
 | Per day | n/a: on USB; the battery check-ins are test108 | ENERGY.txt line | n per day |
 | Temperature die / board (start / peak / end) | n/a: the product firmware has no sensor command yet (AHT20 only in the test firmware: test040/test106 board 28-33 C on the same USB setup) | K230 limit (datasheet) | chip_temp, AHT20 |

@@ -83,7 +83,7 @@ fresh kernel heap, ~1 s). **Decided 2026-11-19** ("lets just exit program"): bui
 | Kernel heap per close and reopen | -4.3 KB (Canaan's camera stack) | no leak | the open item |
 | Speed / rate against the top | n/a: not a link test | SPEEDS.txt | |
 | Current idle / during (min / avg / peak) | n/a: on USB | floor (test031) | |
-| Voltage under load (min) | n/a: on USB | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: on USB | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | n/a: a robustness test | - | |
 | Per day | n/a | ENERGY.txt | |
 | Temperature die / board (start / peak / end) | n/a: not a thermal test | K230 limit | |

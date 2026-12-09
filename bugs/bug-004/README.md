@@ -19,16 +19,11 @@ Recharging from there is slow or fails: below VBAT(SC) 1.6-2.0 V the charger sou
 ## Fix
 
 - **The cell's protection board is the guard** (Status): no battery sense on the BL616, on rev 1 or rev 2.
-- **Rev 1: no hardware rework** (user, 2026-10-21: too dense to bodge by hand). Firmware workaround, BL616
-  product firmware, not yet written:
-  - the K230 reports its own reading (ADC_1) back to the BL616 in WAKE's ACK every session; the BL616 keeps it
-    and the lockout flag in HBN RAM (aon_state.c: survives every hibernate, lost only with the battery);
-  - below 3.10 V under load the BL616 cuts the K230 at once and hibernates with only the USB wake (no RTC, no
-    leak wake); the lockout ends with USB plugged and the next reading >= 3.50 V;
-  - 3.10 V under load is ~3.2 V at rest: ~2-3 % of the charge left, above VLOWV, so a recharge starts at full
-    current;
-  - the test firmware has no reading at all: on battery with no terminal on PR1 it switches the K230 rails off
-    after 10 min and hibernates (a board left on the bench cannot drain the cell).
+- **Rev 1: no hardware rework** (user, 2026-10-21: too dense to bodge by hand), and **no firmware cutoff or
+  lockout** (user 2026-12-09: "remove this mechanism", "let it just run"): the K230 reports its reading (ADC_1) every
+  session, the user sees the level, and the board runs until the cell's protection cuts it. The 3.10 V cut and the
+  USB-only lockout planned here on 2026-10-21 were never built (bench run: tests/test038/HISTORY.md).
+- A recharge from the protection's cut may start slowly (below VLOWV 2.9-3.1 V the charger pre-charges at 10 %).
 
 ## Status
 
@@ -40,9 +35,9 @@ UVLO is on IN; on battery OUT is connected to VBAT; the block diagram has no dis
 board is the guard. When it cuts, the rails collapse and the BL616's brown-out (the SDK's startup enables it: 2.40 V,
 reset) keeps the chip from running erratically; the next USB plug recharges it (precharge at 10 % below ~3 V).
 - The setup firmware (DESIGN.md 5.3.1, never starts the K230) has no cutoff of its own.
-- The full firmware keeps the 3.10 V cutoff on the K230's reading as the gentler stop during sessions.
+- The full firmware has no cutoff either (user 2026-12-09: "let it just run"): the K230's reading is reported only.
 - Cost: a board that waits out its whole charge goes to ~2.4 V, which costs the cell some cycle life.
-- To confirm on the next assembled board: tests/test038 step 7 (where the current really stops: the protection
+- To confirm on the next assembled board: tests/test038 step 5 (where the current really stops: the protection
   board's trip, measured).
 
 Before (2026-10-20): a battery divider on the BL616 was planned for rev 2; dropped.

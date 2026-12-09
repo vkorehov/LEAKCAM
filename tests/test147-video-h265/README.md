@@ -55,7 +55,7 @@ Every check of run.py.
 | Test run time | 34 s automated (run.py, 2026-11-12), no setup | - | |
 | Speed / rate against the top | **MISSING**: fps reached per camera, kbit/s | 15 fps (the sensor mode) | |
 | Current idle / during | **MISSING** | floor (test031) | |
-| Voltage under load (min) | **MISSING** | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | **MISSING** | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | **MISSING**: energy per 15 s video | - | |
 | Per day | n/a: on request or a leak | ENERGY.txt line | |
 | Temperature die / board (start / peak / end) | **MISSING** | K230 limit (datasheet) | |

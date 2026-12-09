@@ -58,7 +58,7 @@ K230: leakcam.c take_time (clock_settime). The BL616's HBN RTC keeping it throug
 | Memory BL616 / K230 (start / min / end), leak | n/a: no allocation in the clock path | no leak | |
 | Image (sizes) | n/a: wall_clock.c ~0.2 KB | minimal image (rule) | |
 | Speed / rate against the top | n/a: the clock rides on existing exchanges | SPEEDS.txt | |
-| Voltage under load (min) | n/a: on USB power | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: on USB power | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | n/a: no extra exchange | - | |
 | Per day | n/a: no extra exchange | ENERGY.txt line | |
 | Temperature die / board (start / peak / end) | n/a | K230 limit (datasheet) | |

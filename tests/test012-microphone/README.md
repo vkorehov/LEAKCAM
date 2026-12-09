@@ -57,7 +57,7 @@ Probes: current - USB-C 1 VBUS meter, 10 A range, plugged in with leads shorted 
 | Test run time | 219 s automated (run.py, 2026-10-25), no setup | - | setup (flashing, plugging, waiting) separately |
 | Speed / rate against the top | 16 kHz mono (leakcam_stream AUDIO_RATE), 1 level line per second for 10 s in every run; rms -25.3 to -2.8 dBFS, peak 0.0 dBFS in a room that was not quiet (2026-10-25); quiet room -42 dBFS (2026-10-18) | SPEEDS.txt | % of the top |
 | Current floor / typical / peak | 0.220 / 0.226 / 0.232 A at 5 V (USB-C 1 VBUS meter; K230 at msh idle (agent running): 0.220 A (read in test006-k230-nand-boot-spl); K230 recording the microphone (leakcam_stream -m 10, repeated): 0.232 A) (2026-10-25) | floor (test031) | at the probe above |
-| Voltage under load (min) | VBAT 4.35 V min (K230 ADC ch 1, test023 calibration, 9 samples; on USB: the charger rail, not the cell) (2026-10-25) | cutoff 3.10 V (bug-004) | at the probes above |
+| Voltage under load (min) | VBAT 4.35 V min (K230 ADC ch 1, test023 calibration, 9 samples; on USB: the charger rail, not the cell) (2026-10-25) | cell protection ~2.4 V (bug-004) | at the probes above |
 | Power, energy per operation | 232 mA x 4.35 V = 1010 mW; per 10 s audio (10.00 s) 10.10 J, 644 uAh; over idle (220 mA) 0.52 J (2026-10-25) | - | scripts/energy.py |
 | Per day | 4 x 10 s audio: 2.58 mAh/day, 3.87 % of 2000 mAh per month (2026-10-25) | ENERGY.txt line | n per day |
 | Temperature die / board (start / peak / end) | die 47.0 / 48.8 / 47.9 C; board 37.7 / 37.8 / 37.7 C (AHT20) (2026-10-25) | K230 limit (datasheet) | chip_temp, AHT20 |

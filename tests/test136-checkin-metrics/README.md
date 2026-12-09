@@ -81,7 +81,7 @@ LEAKCAM_METRICS.
 | Memory BL616 / K230 (start / min / end), leak | free 193972..194104 B, minfree 188044 B over 7 check-ins; K230 heap 7002240 B, min 6992384 B, pages 46583808 B | no leak | over >= 8 check-ins |
 | Image (sizes) | BL616 test firmware 1326272 B (2026-11-06, on the board at the run) | minimal image (rule) | |
 | Speed / rate against the top | check-in Wi-Fi scan 629 + join 251 + DHCP 50 ms (test100: join 0.24-0.47 s); cable setup COMMIT -> SAVED 1.39 s | SPEEDS.txt | |
-| Voltage under load (min) | n/a: on USB power | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: on USB power | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | n/a: on USB power, not metered | - | the sensor read ~70 ms awake per check-in (metrics.h) |
 | Per day | n/a: not metered | ENERGY.txt line | |
 | Temperature die / board (start / peak / end) | BL616 die 37.0 / 38.5 / 38.3 C; board (AHT20) 37.9 / 43.9 / 41.4 C; K230 die 45.1 / 55.7 / 55.7 C in the relay | K230 limit (datasheet) | |

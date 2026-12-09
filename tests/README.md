@@ -118,7 +118,7 @@ Leak tests, one per operation the product repeats:
 | [test035 USB plug wake (PGOOD on ACOMP0)](test035-usb-plug-wake/README.md) | 2026-10-22 | **pass**: plug / unplug seen awake, HBN wake on both edges, 19 charger plug transitions all reported. |
 | [test036 K230 hang recovery (heartbeat stop, READY timeout)](test036-k230-hang-recovery/README.md) | 2026-10-25 | **pass**: 12 supervised sessions (normal, hang, reboot, no-boot) all end with the rails off; a |
 | [test037 K230 PMU RTC: start, set from the BL616, timekeeping](test037-k230-rtc/README.md) | 2026-11-01, again: +28, +28, +27 ppm, 3 boots | **partial: step 0 pass**: the PMU RTC runs from Y1, about |
-| [test038 battery brown-out below 3.10 V (cutoff, lockout, recovery)](test038-battery-brownout/README.md) | 2026-10-23 | **partial**: with a raised threshold on the cell the chain works - K230 `bat_watch` cut, |
+| [test038 battery discharge to the cell's own protection (no firmware cutoff)](test038-battery-brownout/README.md) | 2026-10-23 | **partial**: the cutoff and lockout dropped 2026-12-09 (user); the sweep on a bench supply not run; earlier: |
 | [test039 K230 console over the BL616 link (no CH340)](test039-k230-console-over-link/README.md) | 2026-10-30 | **pass**: 1000 of 1000 commands answered in each of 4 boots at 2 Mbaud, every drop counter 0; |
 | [test040 BLE provisioning on the BL616: Wi-Fi credentials into flash](test040-ble-wifi-credentials/README.md) | 2026-11-03 | **pass**: run.py 37/37 in 368 s on the setup firmware's test bed (firmware/bl616_setup's own |
 | [test041 humidity alarm and room readings with the real AHT20 (low level: the sensor on the board)](test041-humidity-alarm/README.md) |  | **restored 2026-11-10** (user: "restore humidity and temperature use case"; dropped 2026-11-06, removed in |
@@ -147,7 +147,7 @@ Leak tests, one per operation the product repeats:
 | [test118 the app's icons follow the board (BLE, presence, red)](test118-app-presence-icons/README.md) |  | **pass** (2026-11-01, 7/7; user: "device looses ble, ble icon disappears, looses wifi, wifi icon disappears and we |
 | [test120 the BLE low-power setup mode alone (PDS + lpfw advertising, USB wake)](test120-ble-low-power-setup-mode/README.md) |  | **in progress**: BLE sleep with 2 s advertising works on rev 1, the product's BLE runs in it, the phone finds |
 | [test121 USB plugged in wakes the board from BLE sleep](test121-usb-plug-wake-ble-sleep/README.md) |  | **pass** (2026-11-01, 2/2 plugs; user: "we can detect usb plugged in? if usb plugged in we switch to 'full' firmware |
-| [test122 battery low - the K230 stops at once, the BL616 tells the user to charge](test122-low-battery-notify/README.md) |  | **planned** (2026-11-01, user: "use divider only at k230 to save power. And k230 needs to shutdown quickly in |
+| [test122 battery low - the user is told to charge, nothing stops](test122-low-battery-notify/README.md) |  | **planned** (2026-11-01, user: "use divider only at k230 to save power. And k230 needs to shutdown quickly in |
 | [test123 change the Wi-Fi network remotely, back to the previous one if the new fails in 15 s](test123-remote-wifi-change/README.md) |  | **planned** (2026-11-01, user: "user may want to switch wifi network without going to device, remotely, in case |
 | [test124 the BL616's own brown-out protection](test124-bl616-brownout/README.md) | 2026-11-08, run.py, 61 s | **step 2 pass on the product pair**: reset records software `rst=80`, watchdog `88`, exception `88` (it resets through the watchdog; the crash record names it), the last one at the server; step 1 (BOD register) proven on the setup test bed 2026-11-02 (HISTORY.md), no product command for it; steps 3-6 need a lab supply. |
 | [test125 setup mode retries presence every 6 h and returns to the full firmware](test125-presence-retry/README.md) |  | **planned** (2026-11-01, user: "after entering setup mode, we still would like to check if presence restored |
@@ -264,7 +264,7 @@ for it. The bench relay box takes USB-C 1 out at the start and puts it back at t
 | test114 | Part A holds. Part B (wake beacon) was replaced by the server wake (test119, retired 2026-11-07: no wake, Wi-Fi changes through the server only). Part C is test120. The choice (2 s) lives in the setup firmware, not provision.c. Close it. |
 | test120 | Step 7 (USB wake) is done by test121 + test127. Step 5 (full setup from low power) is the test040/106 re-proof. Steps 4 and 6, the battery-side current and the crash-recorder start deadline are still open. |
 | test121 | Step 5: with USB in and no network, the setup firmware stays awake (it no longer hands over regardless); the hand-over is test127. README text only; the result holds. |
-| test122 | The BLE flag goes in the setup firmware's advertisement. The USB notice (3a) goes through the setup firmware's cable path. The lockout and the flag must survive a slot switch (HBN RAM at a fixed address, like the crash record). Step 6 becomes the switch to setup with the flag. |
+| test122 | The BLE flag goes in the setup firmware's advertisement. The USB notice (3a) goes through the setup firmware's cable path. The last reading must survive a slot switch (HBN RAM at a fixed address, like the crash record). |
 | test123 | The failure list adds "API not reachable" (0x19). Otherwise unchanged: full firmware, over the server. |
 | test124 | Steps 1-2 done today (record per reset kind). Step 1 needs a read in the full firmware too. Step 5 adds a partition-table write in flight (a slot switch during the drop): the board must boot one slot or the other. |
 | test125 | Step 5: a USB plug with presence still lost keeps the setup firmware (test127: the check fails at the API), not "the full firmware takes over". |
@@ -284,7 +284,7 @@ for it. The bench relay box takes USB-C 1 out at the start and puts it back at t
 - The full -> setup triggers: no network, failed check-in, "ble":1. Then the full firmware's BLE comes out
   (provision.c, ble_pairing.c).
 - `pt_ble` / `pt_fault` equivalents in bl616_setup_test.
-- The cable relay (test113), the 6 h retry (test125), the battery-low flag across slots (test122), the remote change
+- The cable relay (test113), the 6 h retry (test125), the battery reading across slots (test122), the remote change
   (test123) and the check-in intervals.
 
 ## Not tested yet (audit 2026-10-30)

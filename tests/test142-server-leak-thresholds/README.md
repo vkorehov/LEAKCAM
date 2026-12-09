@@ -52,7 +52,7 @@ main.go (PUT, thresholds.json, the answer, leakIn per device), MetricKeys thmv/t
 | Memory BL616 / K230 (start / min / end), leak | n/a: no repeated allocation (a static blob) | no leak | |
 | Image (sizes) | n/a | minimal image (rule) | |
 | Speed / rate against the top | n/a | SPEEDS.txt | |
-| Voltage under load (min) | n/a: no meter | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: no meter | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | n/a: no meter | - | |
 | Per day | n/a: no meter | ENERGY.txt line | |
 | Temperature die / board (start / peak / end) | n/a: test140 | K230 limit (datasheet) | |

@@ -57,7 +57,7 @@ the job's CHECK.
 | Memory BL616 / K230 (start / min / end), leak | BL616 free (184056, 164676) -> (184056, 164676) (free, min); the K230 job's heap: test137 | no leak | |
 | Image (sizes) | n/a: see test137 | minimal image (rule) | |
 | Speed / rate against the top | n/a: intervals, not speed | SPEEDS.txt | |
-| Voltage under load (min) | n/a: on USB power | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: on USB power | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | n/a: on USB power; the budget is DESIGN.md 5.3.12's (24 check-ins + 1 leak check a day) | - | |
 | Per day | n/a: test132 measures it on battery | ENERGY.txt line | |
 | Temperature die / board (start / peak / end) | n/a | K230 limit (datasheet) | |

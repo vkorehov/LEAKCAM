@@ -54,7 +54,7 @@ Not run yet.
 | Dark video at 528 ms | 23 s to SENT, frames {0: 44, 1: 44}, exposure {0: 350.8, 1: 331.8} ms | completes, >= 5 frames | |
 | Speed / rate against the top | the frame rate in the dark (row above) | 15 fps up to 66 ms | |
 | Current idle / during (min / avg / peak) | n/a: on USB; the LED time is the cost (rows above) | floor (test031) | |
-| Voltage under load (min) | n/a: on USB | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: on USB | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | the LED time per check (rows above) x the LEDs' current (test009) | - | |
 | Per day | n/a: as 5.3.23's checks | ENERGY.txt | |
 | Temperature die / board (start / peak / end) | n/a: not a thermal test | K230 limit | |

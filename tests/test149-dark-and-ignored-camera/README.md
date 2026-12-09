@@ -65,7 +65,7 @@ Not run under 5.3.30. Earlier (board-side `dark` / `ignored`, 22/22 on 2026-11-1
 | Test run time | **MISSING** | - | |
 | Speed / rate against the top | **MISSING**: dark upload -> flag at the server; Ignore tap -> the server | the answer within 5 s (DESIGN.md 5.3.30); a person waits <= 15 s | |
 | Current idle / during | n/a: no meter | floor (test031) | |
-| Voltage under load (min) | n/a: no meter | cutoff 3.10 V (bug-004) | |
+| Voltage under load (min) | n/a: no meter | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | n/a: no meter | - | |
 | Per day | n/a: no meter | ENERGY.txt line | |
 | Temperature die / board (start / peak / end) | n/a: test140 | K230 limit (datasheet) | |
