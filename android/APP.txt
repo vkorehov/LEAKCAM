@@ -15,14 +15,22 @@ firmware/bl616_setup/ble_pairing.h (BLE service) and firmware/bl616_common/wifi_
 0. The status screen (use case 2, tests/test111)
 ------------------------------------------------
 
-With LEAKCAMs remembered the app opens here; with none it goes straight to setup (section 1).
+The app opens here. The list is the server's (GET /v1/devices, read every 10 s; the phone stores none). Only an
+empty list the server answered with goes straight to setup (section 1); a list not read yet (a fresh start without
+a network) shows the spinner [busy_server] and never the setup. Also read at once when the app comes back in front
+(resume, or the lock screen gone); a failed read is asked again after 1 s and the rows stay as last read,
+[mine_unknown] only from the third failed read in a row, then asked every 3 s while the app is in front (the feeder
+app lost its list this way, 2026-12-08; tried here the same day against a stand-in server: the list stayed, and came
+0.8 s after the server).
 
-  Your LEAKCAMs                                            [mine_title]
-  7C3E8262B149: online                    [ Delete ]       one row per LEAKCAM set up from this phone, from the
-  02AB12CD34EF: offline, last seen 5 min ago [ Delete ]    presence server every 10 s: [mine_online] /
-                                                           [mine_offline] / [mine_offline_s] / [mine_never] /
-                                                           [mine_unknown]; Delete asks first ([delete_ask]) and
-                                                           removes it from the phone only
+  LEAKCAMs                                                 [mine_title]
+  (o) 7C3E8262B149 · VK  [wifi] [focus] [battery]          one radio per LEAKCAM on the server: its ID and network,
+                                                           icons: Wi-Fi = online, a red mark = a camera to focus,
+                                                           the battery
+  [ PHOTO ] [ VIDEO ] [ LIVE ]  ⋮                          act on the picked one (off with none picked); Delete and
+                                                           the rest in the three dots (Delete asks: [delete_ask])
+  7C3E8262B149: online, Wi-Fi "VK" · next check-in ...     the status block: [mine_online] / [mine_offline] /
+                                                           [mine_offline_s] / [mine_never] / [mine_unknown]
   +----------------------------------------------------+
   | To set up a LEAKCAM or change its Wi-Fi, bring it  |   [nearby_none]; a board found nearby (a new one
   | near the phone ...                                 |   advertises 60 s every 5 min on battery, one set
