@@ -1,13 +1,13 @@
 ---
 name: cr10-printing
-description: Print a part on the user's Creality CR-10 (Marlin 2.1.2.8, inductive ABL, 5015 part fan) from this Linux box - slice in OrcaSlicer through the orac-mcp server, print through OctoPrint on the Windows PC (COM3), send printer commands, cancel/park, calibrate the Z offset (paper test), check or edit EEPROM settings, rebuild and flash the firmware. Use when the user wants something printed, a slicer/printer setting changed, the printer moved or calibrated, a print cancelled or watched, or the CR-10 firmware changed.
+description: Print a part on the user's Creality CR-10 (Marlin 2.1.2.8, inductive ABL, 5015 part fan) from this Linux box - slice in OrcaSlicer through the orac-mcp server, print through OctoPrint on the Windows PC (COM4), send printer commands, cancel/park, calibrate the Z offset (paper test), check or edit EEPROM settings, rebuild and flash the firmware. Use when the user wants something printed, a slicer/printer setting changed, the printer moved or calibrated, a print cancelled or watched, or the CR-10 firmware changed.
 ---
 
 # CR-10 printing
 
 ## 1. The setup
 
-- **Printer:** Creality CR-10 with a **BTT SKR Mini E3 V3.0** (STM32G0B1, TMC2209; fitted 2026-12-07, the Melzi is gone). It is on **COM4 of the Windows PC 192.168.1.131** (USB CDC 0483:5740) at 115200 baud. **Wherever this skill still says COM3, read COM4** (OctoPrint's own config still said COM3 on 2026-12-08: set it before printing). Opening the port does not reset this board. The box fan (FAN2) stays off (user: too noisy; `M710 S0 I0`); the loud fan while the bed heats is the power supply's. PIDs since 2026-12-08: hot end 29.74 / 3.68 / 60.07, bed 150.54 / 28.51 / 529.92 (older values below are the Melzi's). Details: `tools/cr10-marlin/README.md`.
+- **Printer:** Creality CR-10 with a **BTT SKR Mini E3 V3.0** (STM32G0B1, TMC2209; fitted 2026-12-07, the Melzi is gone). It is on **COM4 of the Windows PC 192.168.1.131** (USB CDC 0483:5740) at 115200 baud. OctoPrint connects on COM4 (set and saved 2026-12-10). The firmware on the board is the 2026-12-08 22:48 build (commit 0bcc3efb4, flashed over USB 2026-12-10, EEPROM kept). Opening the port does not reset this board. The box fan (FAN2) stays off (user: too noisy; `M710 S0 I0`); the loud fan while the bed heats is the power supply's. PIDs since 2026-12-08: hot end 29.74 / 3.68 / 60.07, bed 150.54 / 28.51 / 529.92 (older values below are the Melzi's). Details: `tools/cr10-marlin/README.md`.
   - Firmware: Marlin 2.1.2.8, config in `~/k230d-hw/LEAKCAM/tools/cr10-marlin`.
   - Inductive probe on Z-min, inverted. Probe offset X-47 Y-3 **Z-2.35** (2026-11-21: the ABS first layer had holes at -2.15; paper test on the 100 °C bed with the nozzle at 240 °C (user), drag at -2.35; EEPROM + Configuration.h). Before: -2.15 (2026-10-19, 80 °C bed, nozzle 150). 5x5 bilinear mesh, stored in EEPROM. EEPROM on.
   - Bed 300 x 300 x 400. The plate reaches 7.8 mm left of X0 and 10 mm past Y300.
@@ -52,7 +52,7 @@ description: Print a part on the user's Creality CR-10 (Marlin 2.1.2.8, inductiv
   - **Paper test: the user decides when it is done.** Keep stepping until they say so; never end it, save, lift or turn the heaters off on my own (2026-10-19: ended at "little drag", the user wanted more).
   - **Retraction 0.8 mm, no restart extra** (every retraction key is set EXPLICITLY in each filament preset, never inherited (user, 2026-11-02); since 2026-11-04 ABS uses the same movement values as PETG: 0.8 mm, restart extra 0, 25/25 mm/s, no wipe, z-hop 0) (user, 2026-10-26, after the clog: the 0.2 extra put ~6 % more plastic in at restarts; printer preset keys retraction_length / retract_restart_extra). Before: 1.2 mm + 0.2 mm restart extra at 25 mm/s (user, 2026-10-21: no oozing any more, gaps at
     restarts around small holes; 1.5 mm from 2026-10-15 against stringing; 1.0 from 2026-10-14, 0.5 still oozed; none before 2026-10-12 because long retractions clogged the PTFE-lined heat break). Wipe stays 0; z-hop 0 in the printer preset, 0.4 mm as a filament override where needed (user, 2026-10-31: ABS has it). Never raise it without the user.
-- **OctoPrint 1.11.8** on the PC holds COM3:
+- **OctoPrint 1.11.8** on the PC holds COM4:
   - `C:\hw\tools\octoprint`: Python 3.13 venv; the data dir has the config, user vlad and the app key "OrcaSlicer".
   - Started by `LEAKCAM/tools/octoprint/start.bat`, from the Startup folder (minimized) and a desktop shortcut.
   - API on 127.0.0.1:5000 only, with no firewall rule (reach it via the PC).
@@ -96,18 +96,18 @@ For the first layer:
 ## 3. Printer commands, cancel, park
 
 - **Commands through OctoPrint:** `POST /api/printer/command {"commands": [...]}` with the `X-Api-Key` header. Replies are not returned, so a failed M303/G29 is invisible: run autotunes over serial (below) to see Marlin's output.
-- **Purge before a print only away from the print area:** a purge at the bed centre lands where the part and the probing go. Use a thick line at the front-right edge (Y5, X210->280, Z0.8, 50 mm at F120), then wipe (Z0.3, fast 20 mm sideways). To drop commands queued in OctoPrint, disconnect + connect (resets Marlin).
+- **Purge before a print only away from the print area:** a purge at the bed centre lands where the part and the probing go. Use a thick line at the front-right edge (Y5, X210->280, Z0.8, 50 mm at F120), then wipe (Z0.3, fast 20 mm sideways). To drop commands queued in OctoPrint, disconnect + connect (on the Melzi that reset Marlin; the SKR does not reset, so also send `M410` (quick stop) and clear targets with `M104 S0`, `M140 S0`).
 - **Commands that need replies** (M501/M851/M420 V/M119):
   1. `POST /api/connection {"command":"disconnect"}`.
-  2. PowerShell `System.IO.Ports.SerialPort COM3 115200` with **`DtrEnable = $false`** (DTR on resets the board), waiting for `ok` after each command.
-  3. `{"command":"connect"}`. Never open COM3 while OctoPrint is connected.
+  2. PowerShell `System.IO.Ports.SerialPort COM4 115200` with **`DtrEnable = $false`** (on the Melzi DTR reset the board; the SKR does not reset on open), waiting for `ok` after each command.
+  3. `{"command":"connect"}`. Never open COM4 while OctoPrint is connected.
   - **PowerShell serial scripts:** never name a function `rd`, `ls`, `cd`, `md`, `rm`, `del`, `cat`, `gc`, `sc`, `sl`
     or any other built-in alias: aliases win over functions, so `function Rd` ran Remove-Item, which waits
-    invisibly for input and the script hangs with COM3 open (2026-10-20, an evening lost). Use names like `ReadTemp`.
+    invisibly for input and the script hangs with the port open (2026-10-20, an evening lost). Use names like `ReadTemp`.
     Long serial jobs: write the .ps1 to `C:\hw\prints`, start it detached (`Popen`, no window), log every step with
     `Add-Content` to a file and read that file; bound every read loop; record the PID to stop it. A board that stops
-    answering: reset it by opening COM3 once with `DtrEnable = $true`.
-  - **After a PC restart OctoPrint starts again** (Startup folder) and takes COM3: stop its processes first, by PID.
+    answering: reset it: the SKR by a power cycle (the Melzi reset when its port was opened with `DtrEnable = $true`).
+  - **After a PC restart OctoPrint starts again** (Startup folder) and takes COM4: stop its processes first, by PID.
 - **Cancel:** `POST /api/job {"command":"cancel"}`. OctoPrint's `afterPrintCancelled` script only lifts Z 30 and turns motors,
   heaters and fan off: **no X/Y move, the bed stays where it is** (user, 2026-10-15). The old park (X0 Y300) ran the bed into
   the glass door when a cancel came before the start G-code had homed (position unknown after the connect reset): never
@@ -184,7 +184,7 @@ The full, current slicer settings, where each key lives and symptom -> setting: 
 - **Speeds the user wants:** the whole model at first-layer pace: walls 20, infill 30, top and gap 20, bridges 20 mm/s; the raft (if any) 20-25. 80 mm/s on the raft interface (the Creality base value) ruined the layer.
 - **Cancel during a heat-up wait (M190/M109):** OctoPrint stays "Cancelling" until Marlin finishes the wait (the bed reaches its target), then runs the cancel script. Wait for "Operational" before uploading.
 - **Before starting any print, ask whether the bed is clear** (an old test piece ruins the probing and the first layer) and whether there is glue on it.
-- **Opening COM3 from OctoPrint (connect) resets Marlin** (DTR). That is normal: the EEPROM keeps everything.
+- **Opening the port from OctoPrint (connect) reset the Melzi** (DTR); the SKR (since 2026-12-07) does not reset on connect. The EEPROM keeps everything either way.
 - **Small features melted without a fan** (battery holder posts, 2026-10-12). The fan on short layers fixed it (2026-10-14). **No G-code post-edits or custom G-code markers** (user, 2026-10-12): everything must be a slicer setting the user can see in Orca and reproduce with Print plate.
 - **Fuzzy skin: ON by default, ONLY on the outer visible surfaces** (user, 2026-10-15). Box-like, rectangular parts
   get none (the battery holder test, 2026-10-12, looked noisy); faceted parts like the LEAKCAM enclosure get it.
