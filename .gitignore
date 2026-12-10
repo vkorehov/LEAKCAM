@@ -160,3 +160,7 @@ __pycache__/
 server/change/kept/
 # Go build output
 server/leakcam-server
+
+# Claude Code: only the project skills are kept (settings and local state are not)
+.claude/*
+!.claude/skills/
