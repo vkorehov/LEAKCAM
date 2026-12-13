@@ -515,6 +515,11 @@ alone, both ways: tests/test126.
   OUT is connected to VBAT, with only a short-circuit trip).
 - When the cell is cut, 3V3_SLEEP collapses; the BL616's brown-out (enabled by the SDK's startup: 2.40 V, reset) keeps
   the chip from running erratically on the way down. The next USB plug recharges it (precharge below ~3 V).
+- **The BL616 works down to 2.0 V on the battery plug:** its 3.3 V comes from the buck-boost U5 (TPS63802), which
+  held 3V3_SLEEP at 3.34 V while the board checked in over Wi-Fi at 2.3, 2.2, 2.1 and 2.0 V; at 1.9 V it was silent
+  (measured 2026-12-13 on the cat-feeder's V1 board, the same BL616 + U5 TPS63802 circuit, a bench supply on short leads in place of the cell, no USB power (cat-feeder bugs/bug-001, tests/test021); not repeated on a LEAKCAM board; whether it reset at 1.9 V or only could not send, and the way back up,
+  were not measured). So the cell's protection (~2.4 V) cuts while the BL616 still runs, and the BL616's brown-out
+  only acts in the collapse after that cut.
 - So the BL616 needs no battery reading (no divider, not in rev 2 either), and the setup firmware has no cutoff of its
   own. A board that waits out its whole charge goes to ~2.4 V, which costs the cell some cycle life.
 - To confirm on the next assembled board: test038 step 7 (where the drain really stops) and test124 (the BL616's

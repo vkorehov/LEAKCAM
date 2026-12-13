@@ -33,7 +33,9 @@ part can be re-sourced from any vendor.
   the 5.2 mm thick sibling). Built-in PCM for over-charge / over-discharge / short.
 - The 3.0 V cut-off is the recommended end of discharge, not the PCM's trip point: the cell
   sat at 2.9 V on 2026-10-19 without a cut (generic PCMs trip ~2.4-2.5 V, not measured).
-  The board itself must stop at 3.0 V (bugs/bug-004).
+  The board does not stop itself (no firmware cutoff since 2026-12-09, DESIGN.md 5.3.1; bugs/bug-004 accepted): it
+  runs until the PCM cuts, and the BL616 with its 3.3 V regulator works down to 2.0 V on the battery plug (measured
+  2026-12-13 on the cat-feeder's board, the same circuit).
 - The board charges at about 0.89 A, which is 0.9 C for one cell (0.45 C with two cells in
   parallel on JB1 + JB2); within the cell's 1 C rating.
 - Connection: the board has no battery connector. Cut the JST PH plug off and solder the

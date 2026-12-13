@@ -128,8 +128,10 @@ Measured tops to keep in mind (details in the tests):
 - VBAT on the K230 ADC reads the BQ24072 OUT rail (~4.4 V) on USB, not the cell: never report it as battery level on
   USB; the cutoff applies on battery only. Average 64 conversions (sd 52 -> ~6 mV); calibration meter = ADC x 0.9868
   (BAT_FULL_SCALE_MV 5329); re-fit at ~3.4 V (test023).
-- Lockout (bug-004): no RTC and no leak wake, only USB; leaves only with USB present and >= 3.50 V. Levels 3.10/3.50 V
-  not verified (no lab supply) (test038).
+- No cutoff and no lockout since 2026-12-09 (user: "remove this mechanism"; DESIGN.md 5.3.1): the board runs until
+  the cell's protection cuts (~2.4 V, bug-004). The BL616 with U5 works down to 2.0 V on the battery plug (measured
+  2026-12-13 on the cat-feeder's board, the same circuit; cat-feeder bugs/bug-001). The 3.10 V cutoff with a 3.50 V
+  unlock was the rule before; its runs are in tests/test038 HISTORY.md.
 - (maybe) A short on the cell latches the pack PCM (BAT ~1.5 V) until USB is plugged (test023).
 - 3V3 rises 1.69-1.70 ms after K230_PWR; after the K230 ran it falls in 10-12 ms (56-82 ms through RD1/RD2 with the
   K230 in reset): don't rely on the slow decay for restart gaps (test003, test024).

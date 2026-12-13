@@ -164,7 +164,7 @@ every row at its maximum; never delete a row.
 | Test run time | mm:ss (setup mm:ss) | - | |
 | <speed> | x MB/s | y MB/s (SPEEDS.txt) | z % of the top |
 | Current idle / during (min / avg / peak) | x / y / z mA (USB VBUS, D1 off) | floor (test031) | VBAT z.zz V |
-| Voltage under load (min) | x.xx V at C15.1 (+ the test's rails) | cutoff 3.10 V (bug-004) | probe points named |
+| Voltage under load (min) | x.xx V at C15.1 (+ the test's rails) | cell protection ~2.4 V (bug-004) | probe points named |
 | Image (sizes) | kdimg / kernel / /bin / /sdcard programs; BL616 .bin | minimal image (rule) | the image this run used |
 | Compile flags | kernel, programs, BL616 (-O level, sections, LTO) | smallest code (rule) | |
 | Features over the minimal image | this test's Needs on test008's floor | test008 floor | bytes, boot ms, RAM, current |

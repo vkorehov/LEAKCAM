@@ -214,8 +214,10 @@ timeout 10 s; heartbeat stop 2 s; 15 min cap; 2 restarts; 3 retries then back-of
 = session seconds x ~228 mA; LEDs +0.73 A only for the grab.
 
 **Battery (023, 038, 105):** VBAT only from the K230 ADC while it runs: 64-read mean, 5329 mV full scale; on USB it
-is the charger rail, not the cell. Firmware cut at 3.10 V under load (3 readings), lockout = HBN with only the USB
-wake, unlock with USB and >= 3.50 V (rev 1 has no hardware cutoff, bug-004).
+is the charger rail, not the cell. No firmware cutoff and no lockout since 2026-12-09 (DESIGN.md 5.3.1; before: a cut
+at 3.10 V under load, unlock with USB and >= 3.50 V): the board runs until the cell's protection cuts (~2.4 V; rev 1
+has no hardware cutoff, bug-004); the BL616 with U5 works down to 2.0 V on the battery plug (cat-feeder's board,
+2026-12-13).
 
 **Every firmware:** watchdog (8 s, top-priority feeder), `isp` command, crash recorder + breadcrumbs (skill
 firmware-crash-recorder), memory statistics; leak-check every repeated operation.

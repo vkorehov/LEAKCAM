@@ -48,6 +48,12 @@ restarts cleanly, and easyflash survives a write in flight; the reset record nam
 
 ## Result
 
+- Reference from the cat-feeder (not a run of this test; steps 3-6 here still need the lab supply): with a bench
+  supply stepped down 0.1 V at a time the BL616 kept checking in over Wi-Fi at 2.0 V on the battery plug, 3V3_SLEEP
+  still 3.34 V, and went silent at 1.9 V (measured 2026-12-13 on the cat-feeder's V1 board, the same BL616 + U5 TPS63802 circuit, a bench supply on short leads in place of the cell, no USB power (cat-feeder bugs/bug-001, tests/test021)). So the brown-out detector (2.40 V on the chip's own 3.3 V supply)
+  cannot trip before the battery plug is under ~2.0 V: U5 holds the rail until then. Whether the stop at 1.9 V was
+  the detector's reset, and the start on the way back up, were not measured there.
+
 - Step 1, configuration (2026-11-02, `lp_bod` in the setup test bed, the full firmware the same SDK start): HBN BOR_CFG
   0x1f: enabled, threshold 2.40 V (7), reset on trip, interrupt off, comparator out 0 (supply above the threshold).
 - Step 2, the reset record (GLB reset recorder, read and cleared at the start by wdg_guard.c, `lp_bod`):

@@ -47,6 +47,9 @@ VBAT within the meter's +-50 mV.
   says "reset by the watchdog" (2026-10-23, `pt_hang`).
 - USB-C 1 plugged mid-session (K230 on): PGOOD low at once, charging (2026-10-23 16:27).
 - Open: steps 1-5 need the bench supply run.
+- Reference from the cat-feeder (not a run of this test): the BL616 with U5 checked in over Wi-Fi down to 2.0 V on
+  the battery plug, 3V3_SLEEP at 3.34 V, and was silent at 1.9 V (measured 2026-12-13 on the cat-feeder's V1 board, the same BL616 + U5 TPS63802 circuit, a bench supply on short leads in place of the cell, no USB power (cat-feeder bugs/bug-001, tests/test021)). On LEAKCAM the K230's rails stop far
+  above that; where they do is this test's sweep.
 - Open: the BL616 dropped off USB at 10:47:55 on 2026-10-23 while awake in its shell; cause not found (the watchdog
   now resets a hang and the boot line tells which).
 
