@@ -208,6 +208,19 @@ Test time is the user's time at the bench. Design every runner and every session
 - **Short essential suite, long ones apart**: `--essential` a few minutes after every change, `--full` before a
   release, repeats only as `--stress` ("dont run long tests anymore", "stability runs should be separate").
 
+## Oscilloscope: scale it first (user rule, 2026-12-13: "always scale scope before taking picture or even before working with boards if scope connected")
+
+- Whenever the scope is connected (Rigol at 10.0.0.2, `~/cat-feeder/tools/scope.py`): **fit its channels before any
+  work on the board and again before every picture or reading**: `scope.py fit` (each shown channel in its own band,
+  its whole trace with the spikes on the screen), and `scope.py shot` fits by itself. Fit with the signal as it will
+  be measured (in the load, not at idle). In a script: `scope.fit(sc)` before `:MEAS:...?` and `:DISP:DATA?`.
+- Why: a trace that leaves the screen is clipped and the scope's own Avg / Min / Max are then wrong. On 2026-12-13 a
+  13-point boost sweep was taken with VMOT's spikes off the top of the screen and had to be taken again.
+- Fit changes V/div and the offset only, never the timebase, trigger or probe ratio: those stay the user's unless
+  asked. Write the scales used next to every recorded reading.
+- Check the channels at a known voltage first (idle against the supply's setting): at 2 V/div this scope read
+  0.15-0.2 V high.
+
 ## Metrics on every test run (user rule, 2026-10-21)
 
 Every test execution also follows skill **leakcam-test-metrics**: boot time breakdown, the test's run time, speeds
