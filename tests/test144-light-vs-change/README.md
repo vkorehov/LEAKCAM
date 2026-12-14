@@ -12,7 +12,7 @@ candidate and gets follow-ups (test152).
 
 ## Setup
 
-Host only (this machine or the PC): the server's long-gap net as the server runs it (ml/step4-change-long-train,
+Host only (this machine or the PC): the server's long-gap net as the server runs it (leakcam-ml/step4-change-long-train,
 first `model_server_dinov2.py`, ML.txt 4.11), Python with the ML project's environment. The frames: `frames/` (the
 bench scene, both cameras, LED-lit and room-lit, 2026-11-12) plus new sets taken through the product's photo path
 (`capture_frames.py`, the board on USB power) at other times of the day.

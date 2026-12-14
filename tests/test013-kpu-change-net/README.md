@@ -6,8 +6,8 @@ median, threshold 0.43) are in HISTORY.md.
 
 Why retired: since DESIGN.md 5.3.30 (decided 2026-11-17) the K230 compares nothing. It takes both cameras' pictures,
 uploads them and waits for the server's answer; the long-gap, short-gap and series nets run on the server in float
-without the KPU's limits (int8, ~210 KB, no upsampling). change.cc, the kmodel load and ml/step7-change-kmodel/ go
-from the board. What judges the nets now: the ML test sets and report (ml/ML.txt 4.8 / 4.10, 4.11); the server's
+without the KPU's limits (int8, ~210 KB, no upsampling). change.cc, the kmodel load and leakcam-ml/step7-change-kmodel/ go
+from the board. What judges the nets now: the ML test sets and report (leakcam-ml/ML.txt 4.8 / 4.10, 4.11); the server's
 check pipeline: tests/test152. The folder is kept for its record. Rerun nothing here unless the KPU comes back into
 the product.
 

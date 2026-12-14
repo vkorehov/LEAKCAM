@@ -133,7 +133,6 @@ tools/jlcpcb-cart/cart_api.json
 !bugs/**/*.txt
 !firmware/**/*.txt
 !tools/**/*.txt
-!ml/**/*.txt
 !android/**/*.txt
 !mechanical/**/*.txt
 *.info

@@ -18,7 +18,7 @@ against the follow-up before it and the series net over all of them, then the wa
 
 Host only: `cd server && go test ./...` (the essential suite's first step, run_tests.py). The nets and the judge are
 replaced in the tests by fakes with fixed answers (as TestCameraChangeJudged fakes the judge today), so the tests check
-the pipeline's logic and timing, not the nets' quality (that is ml/ML.txt and test144). Test pictures: small JPEGs in
+the pipeline's logic and timing, not the nets' quality (that is leakcam-ml/ML.txt and test144). Test pictures: small JPEGs in
 server/testdata with EXIF as the K230 writes it (a lit scene, a dark one, a sharp and a blurred one, the same scene
 under other light).
 

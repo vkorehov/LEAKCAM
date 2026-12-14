@@ -10,6 +10,8 @@
 # deterministic, so each run reproduces the commits already on GitHub and the push is a plain fast-forward.
 # GitHub's commit IDs after BASE differ from Gitea's; Gitea is the full copy. Runs without the PC as long as the
 # local clone has the commits (git fetch origin first when the PC is up).
+# ml/ left the tree on 2026-12-14 (its own repository leakcam-ml, Gitea only), but the commits between BASE and that
+# day still hold it, so this rebuild stays the only way to GitHub.
 set -euo pipefail
 BASE=9a66290daf33d64487c3e7924c43e91f853457fe
 SRC=$(git rev-parse --verify "${1:-origin/main}^{commit}")

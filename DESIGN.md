@@ -1232,7 +1232,7 @@ in their holders; a knock, a loose lock ring or a lens swapped for another (the 
   life, there will be someone walking or something covering camera. should flag as unreliable, is someone walking
   temporarily we should ignore succh shot"):** `unreliable` too: that shot is ignored (not a change, not a "same"
   that renews the slot's "before"); the next check judges again. The nets learn it from the board's own unusable
-  pictures (ml/ML.txt 3b D7: 34 of them, out of the dry pool) beside the made blur, fog and covers.
+  pictures (leakcam-ml/ML.txt 3b D7: 34 of them, out of the dry pool) beside the made blur, fog and covers.
 - **What the person is told:** the server, on `unfocused` (once, not every check-in): a normal notification (not the
   leak alarm) "Camera <N> of LEAKCAM on <SSID> is out of focus: leaks may be missed. Tap to tune it." -> opens the
   focus screen for that board and camera. The board's row shows a small "focus" warning icon until tuned.
@@ -1657,7 +1657,7 @@ next time?"
           off, 10, 25, 50, 100 % of the white chain (IR as the profile says; the chains are one driver each, not per
           block, so this is per shot, not per block), from the blocks' exposure profiles and how much the LEDs can
           add where they light (the bench sweep's label: the lowest power whose picture scores as well as full).
-          First bench sweep (2026-11-20, daylight from the window, no lamp on, old cameras, ml/step1-change-real/
+          First bench sweep (2026-11-20, daylight from the window, no lamp on, old cameras, leakcam-ml/step1-change-real/
           board-2026-11-20): LEDs at 10, 25, 50 and 100 % gave the same exposure (66 ms, gain 3.00: the LED preset's
           stored exposure is used whatever the power, job.c) and nearly the same brightness (mean 107-109): against
           daylight the LEDs add almost nothing; and with them on every block took "dim" (the LED preset) and the
@@ -1701,7 +1701,7 @@ next time?"
     - Data: bench sessions with known light (curtains, a halogen, LED lamps of 2700 / 4000 / 6500 K, a fluorescent
       tube, full dark, switched by hand, every probe frame labelled by what was on), then real rooms from the server's kept pictures and shot lines. The net is trained only
       if the simple signs leave the rooms' lights overlapping; either way the thresholds or the net come from the
-      measured data (ml/, the change net's conventions).
+      measured data (leakcam-ml/, the change net's conventions).
   - **The LEDs' white balance is judged by the pictures, not by the ISP** (wb.c `wb_measure`): the AWB's guess, learnt
     once, was red 1056 / blue 2331 (of 1024) and every lit picture came out cyan (the white ceiling R 37 G 127 B 169,
     2026-11-18 21:04 UTC). Now every lit frame kept is measured on its way out (a sparse sample, luma 24-245, its mean
@@ -1884,19 +1884,23 @@ room and reads `changed` for the light alone.
   starts with the clock set close before one), test137 / test150 (per-slot files, an off-slot check writes nothing),
   test141 (battery: the wake at the slot start).
 
-### 5.3.24 The change net's dataset: in this repository, by the ML project's conventions (user, 2026-11-14)
+### 5.3.24 The change net's dataset: its own repository leakcam-ml, by the ML project's conventions (user, 2026-11-14)
 
-State and results: [ml/ML.txt](ml/ML.txt).
+**Since 2026-12-05 the ML side is its own repository, `leakcam-ml` (the home Gitea only, never GitHub; cloned beside
+this one as `~/k230d-hw/leakcam-ml`); this repository's `leakcam-ml/` folder went into it with its history and was removed
+here on 2026-12-14. A path written `leakcam-ml/<path>` in this document is `<path>` in that repository.**
+
+State and results: leakcam-ml/ML.txt.
 
 User: "train better change net, produce more training data if needed, use nanobanana in my gcp", "produce
 artificial leaks on ceiling", "generate different ceilings, inspired by our current ceiling and camera specifics",
 "we should place change-net dataset in this project git", "we should use conventions developed already in
 leakcam-ml project", "always be data driven, test multiple encoding variants, judge by results of net".
 
-- **Where:** `ml/` (README.md there: the stages, the cohorts, the obstacles). The board's own pictures
-  (`ml/step1-change-real/`), what is made on them (`ml/step2-change-synthetic/`), the reviewed set
-  (`ml/step3-change-label/`), the nets (`ml/step4-change-long-train/`, `ml/step5-change-short-train/`, `ml/step6-change-series-train/`, compiled in `ml/step7-change-kmodel/`; shared code in `ml/lib/`). The pictures are in git (LFS).
-- **Conventions:** the ML project's (leakcam-ml), copied as this repository's skills `ml-naming`,
+- **Where:** the repository `leakcam-ml` (README.md there: the stages, the cohorts, the obstacles). The board's own pictures
+  (`leakcam-ml/step1-change-real/`), what is made on them (`leakcam-ml/step2-change-synthetic/`), the reviewed set
+  (`leakcam-ml/step3-change-label/`), the nets (`leakcam-ml/step4-change-long-train/`, `leakcam-ml/step5-change-short-train/`, `leakcam-ml/step6-change-series-train/`, compiled in `leakcam-ml/step7-change-kmodel/`; shared code in `leakcam-ml/lib/`). The pictures are in git (LFS).
+- **Conventions:** the ML project's (the first one, ~/leakcam), kept as that repository's skills `ml-naming`,
   `ml-dataset-layout`, `ml-coding`, `ml-cleanup`, `ml-genai-image-edit`: stages link forward and never copy; the
   name is the label (generator, the cohort with its kind, the number, the measurements) and there is no CSV; the
   baseline and the mask are siblings with the picture's whole name as their prefix, and a sample that has a mask
@@ -1904,14 +1908,14 @@ leakcam-ml project", "always be data driven, test multiple encoding variants, ju
 - **Made data:** leaks on ceilings and walls (six kinds), light-only changes of the same scene (three kinds), other
   rooms' ceilings as this camera would take them (twelve kinds), with Nano Banana 2 in the user's own cloud project.
   Only the leak's pixels come from the model; the mask is the measured difference; each picture passes gates
-  (ml/README.md). A person in a picture: never sent, never a base.
+  (leakcam-ml/README.md). A person in a picture: never sent, never a base.
 - **Decisions by measurement:** the input's encoding (colour, CLAHE, a difference channel, the native resolution
   in tiles), the net and the loss are compared as variants, each trained on the same data and judged by the same
   report (the held-out real water found at a threshold no light-only pair crosses; small wet areas; the same under
-  another light). The table of variants stays in `ml/step4-change-long-train/README.md`.
+  another light). The table of variants stays in `leakcam-ml/step4-change-long-train/README.md`.
 - **The floor pairs** (wet, dry, camera failures, the held-out real poured water) stay in the ML project and are
   read in place (`LEAKCAM_ML`): the projects share conventions, not files.
-- **State 2026-11-14:** firmware/NN.txt 2.3 and `ml/step4-change-long-train/README.md`: the third net finds every
+- **State 2026-11-14:** firmware/NN.txt 2.3 and `leakcam-ml/step4-change-long-train/README.md`: the third net finds every
   held-out real puddle at a threshold no light-only pair crosses, small wet areas not yet; not on the board.
 
 ### 5.3.25 Small leaks first (user, 2026-11-14)
@@ -1919,7 +1923,7 @@ leakcam-ml project", "always be data driven, test multiple encoding variants, ju
 **Since 5.3.30 (decided 2026-11-17): the nets run on the server; the KPU rules here (no CPU layer, int8) no longer bind.**
 
 **The ML side as a whole (decisions with their numbers, every result table, the data, what runs next, the gaps):
-[ml/ML.txt](ml/ML.txt).** This section and 5.3.24 hold the rules; ML.txt holds the state.
+leakcam-ml/ML.txt.** This section and 5.3.24 hold the rules; ML.txt holds the state.
 
 User: "we should concentrate trainings on small leak detections, it is super important for user, big leaks means
 our device is useless already".
@@ -1929,7 +1933,7 @@ our device is useless already".
 - **The measure every change-net variant is judged by first:** the share of small wet areas (under 5 % of the
   frame, down to 0.3 %) found at a threshold that no dry or light-only pair crosses. The whole wet area found is
   only the second measure. A variant that finds more big leaks and fewer small ones is worse.
-- **Data:** most of the made wet pictures are small kinds (`SMALL` in `ml/step2-change-synthetic/
+- **Data:** most of the made wet pictures are small kinds (`SMALL` in `leakcam-ml/step2-change-synthetic/
   data_generate_board.py`: single-hanging-drop, small-damp-spot, hairline-drip-trail, small-drop-cluster,
   pinhole-wet-halo, seam-seep, small-fresh-ring), made before the others, each with its mask; a small kind whose
   mask is over 0.4 % of the frame is rejected (not what was asked). The real poured water is also cut down to small
@@ -1937,7 +1941,7 @@ our device is useless already".
 - **Where a leak comes from does not matter** (user, 2026-11-14: "we should judge by texture change, where leak
   comes from should be irrelevant"; "use augmentation, it is already clear we need it"): every training pair is
   turned by any angle, mirrored and scaled anew each time it is drawn, reference, current picture and labels
-  together; nothing is multiplied on disk (`geom()` in `ml/lib/change_net.py`).
+  together; nothing is multiplied on disk (`geom()` in `leakcam-ml/lib/change_net.py`).
 - **The whole wet area is not a case** (user, 2026-11-14: "we dont care about whole wet area at all, it is
   unrealistic case, we have wide camera"): a leak is a small part of what a 222 degree lens sees. 90 % of the wet
   training pairs are cut to a disc of 0.1-6.5 % of the frame; the report's whole-area line is for the record only.
@@ -1957,7 +1961,7 @@ our device is useless already".
 - **The change net works on the camera's full frame, 2560x1920** (user, 2026-11-14: "go with fullframe then";
   1280x960 was decided the same day and replaced). A leak always starts small, and through this lens a small mark
   on a ceiling 2.5 m away is a few pixels: a 5 cm mark is about radius 4 px at 1280x960 and 8 px in the full
-  frame. Measured (ml/ML.txt 4.8, one run each): centimetre marks (5, 9, 16 cm) found with no light-only frame
+  frame. Measured (leakcam-ml/ML.txt 4.8, one run each): centimetre marks (5, 9, 16 cm) found with no light-only frame
   passed in 8 % at 1280x960 and 27 % in the full frame; the 16 cm mark 22 % against 60 %. The ceiling is the hard
   case: what is found there is found on every nearer surface. The net keeps its 320x240 input and its weights:
   the frame is 64 tiles (8x8), a 120x160 map in all. What this changes on the board, each to be built and
@@ -1980,7 +1984,7 @@ our device is useless already".
   first-stage picture comparison (imgdiff) must also be checked on small marks, since the net only runs on what it
   passes.
 - **State 2026-11-14:** small areas are the weak point: the current net finds 0 % of areas under 5 % of the frame
-  at the strict threshold (ml/step4-change-long-train/README.md).
+  at the strict threshold (leakcam-ml/step4-change-long-train/README.md).
 
 ### 5.3.26 A leak spreads: follow-up checks with a growing pause (user, 2026-11-15; net trained on made series, not on the board)
 
@@ -2004,8 +2008,8 @@ backoff can detect slower leaks."
   place, with the pauses known.
 - **Why it also helps against light:** two pictures 15 s or a minute apart are taken in almost the same light, and
   with the LEDs in exactly the same light. The hardest part of the single comparison, a light change between
-  slots hours apart (ml/ML.txt 4.5), is nearly absent between follow-ups.
-- **The net (decided 2026-11-15: "ok use maps"; measured in ml/ML.txt 4.9):** two stages.
+  slots hours apart (leakcam-ml/ML.txt 4.5), is nearly absent between follow-ups.
+- **The net (decided 2026-11-15: "ok use maps"; measured in leakcam-ml/ML.txt 4.9):** two stages.
   1. *The change net* (5.3.25, 5.3.28), run on seven pairs of pictures of the same tile (the three pause pairs
      by the short-gap change net: 5.3.29, decided 2026-11-19). With P0 the
      picture before the candidate and C1..C4 the four checks (candidate, +15 s, +1 min, +5 min):
@@ -2063,7 +2067,7 @@ backoff can detect slower leaks."
   moving shadow, the same everywhere for a lamp), and *revert*, how much a cell that changed against P0 earlier
   no longer does; and *sign2*, per pause pair the share of the cell's pixels clearly darker and clearly lighter
   (a cell mean averages a moving shadow's thin strips away, the shares keep them). Measured as variants
-  (ml/ML.txt 4.10): *sign2* is kept (decided 2026-11-17, three seeds), *sign*, *revert* and *time* gave nothing
+  (leakcam-ml/ML.txt 4.10): *sign2* is kept (decided 2026-11-17, three seeds), *sign*, *revert* and *time* gave nothing
   on made data. The made shadows of the training were random jumps of up
   to 40 px; they are now sun shadows at that speed (a third with a cloud), and a few jumping ones (a person or a
   thing moving outside the view).
@@ -2115,7 +2119,7 @@ backoff can detect slower leaks."
 - **To decide when it is built:** how many follow-ups before the first report (report at the candidate and add
   the series, or wait for growth: the first loses no time, the second saves uploads); the pauses' exact values and
   the growth factor; what "no further change" is in cells.
-- **ML side:** ml/ML.txt 4.9 (the made sequences, the test by leak speed, what goes into the net).
+- **ML side:** leakcam-ml/ML.txt 4.9 (the made sequences, the test by leak speed, what goes into the net).
 
 ### 5.3.27 The sensor stays 5 MP (OV5647) with the 222° lens (user, 2026-11-15)
 
@@ -2145,7 +2149,7 @@ and a finer sensor or a narrower lens would put more pixels on a leak. Decided: 
 - **To re-open** when real pictures through the mounted 222° lens show what size is found in the room: then
   8 MP on a next board revision is the one step up there is.
 
-### 5.3.28 The change net's network: MobileNetV2-0.35 (decided 2026-11-15; numbers in ml/ML.txt 4.3, 4.7, 4.8)
+### 5.3.28 The change net's network: MobileNetV2-0.35 (decided 2026-11-15; numbers in leakcam-ml/ML.txt 4.3, 4.7, 4.8)
 
 **Since 5.3.30 (decided 2026-11-17): the net is chosen anew without the board's limits; this MobileNetV2-0.35 is the baseline a server net must beat.**
 
@@ -2214,7 +2218,7 @@ block 12 + block 13 expand       15 x  20 x 192  TRAINED          (backbone: 98 
 
 **Since 5.3.30 (decided 2026-11-17): both change nets and the series net run on the server; no kmodels.**
 
-**DECIDED 2026-11-19 (user: "ok decided Best so far: two separate nets, not one joint net"; ml/ML.txt 4.12):** two
+**DECIDED 2026-11-19 (user: "ok decided Best so far: two separate nets, not one joint net"; leakcam-ml/ML.txt 4.12):** two
 change nets, both DINOv2-small with the last 4 blocks trained (5.3.30), trained apart: the **long-gap net** on pairs
 1-24 h apart (any light change), the **short-gap net** on pairs 15 s - 5 min apart (the same light; half of its
 light-only pairs carry a lamp, a cloud or a sun edge moving at the sun's speed; half of its changes a grown rim,
@@ -2244,20 +2248,20 @@ The two comparisons the board makes are different problems:
   half of those from 26 cm up run backwards (the mark shrinks, the dried rim is the change).
   Paying nothing for light, it should be far more sensitive to small changes.
 - **In the series (5.3.26):** the long net reads the four pairs against the picture before; the short net reads
-  the three pauses. Decided 2026-11-17 (ml/ML.txt 4.10, three seeds): the series net reads the long net's seven
+  the three pauses. Decided 2026-11-17 (leakcam-ml/ML.txt 4.10, three seeds): the series net reads the long net's seven
   maps, the short net's three pause maps and *sign2* (10 maps + 6 planes); against sign2 with the long net alone +2
   strict / +5 at 99 % on growing marks and shrinking +4 in every seed. On the board: three more short-net runs
   per candidate tile (0.5 ms each).
 - **1 h against 6 h is not split:** the same problem with a larger light change; to be checked on real slot
   pictures, not guessed.
-- **Judged** (ml/ML.txt 4.10) on the 1000 test series of 4.9: the pause pairs alone, by the long net and by the
+- **Judged** (leakcam-ml/ML.txt 4.10) on the 1000 test series of 4.9: the pause pairs alone, by the long net and by the
   short net (does anything show between checks, by size and speed); then the series net with the short net on the
   pauses, two seeds, against 33-40 % strict / 60-62 % at 1 % let through. The risk: a lamp switched or a hard
   shadow moving between checks is a light change the short net never saw; if it fires on them, lamp switches go
   into its training as "same".
 - **The server holds both nets** (board era: two kmodels on the KPU, retired by 5.3.30).
-- **Folders (ml-naming):** `ml/lib/` the shared code (`daylight.py`: the sun and the timed light), both nets
-  from `ml/step4-change-long-train/model_train_long_dinov2.py --gap long | short --timed 1` (test sets
+- **Folders (ml-naming):** `leakcam-ml/lib/` the shared code (`daylight.py`: the sun and the timed light), both nets
+  from `leakcam-ml/step4-change-long-train/model_train_long_dinov2.py --gap long | short --timed 1` (test sets
   `output/test-2560-long-timed`, `-short-timed`). The board-era step4-step6 folders are gone; the series net is to
   be rebuilt on the DINOv2 nets.
 
@@ -2265,7 +2269,7 @@ The two comparisons the board makes are different problems:
 another camera (640x480) or a made ceiling leak, scaled down to a few centimetres and put into a dry picture. A
 real drop of a few millimetres to a 5 cm spot does not look like a big puddle made small: a bright point of light on
 it, a dark ring, a thin trail. And no real short-gap pair exists at all. The data that fits both nets is one capture
-session under the device (`ml/step1-change-real/data_capture_session.py`, extended):
+session under the device (`leakcam-ml/step1-change-real/data_capture_session.py`, extended):
 
 - the steps it has: dry, light only, one drop, a cluster, a 5 cm spot, a 15 cm trail, a 10 cm patch, drying; each
   with the LEDs and in the room's light, both cameras, at full resolution;
@@ -2274,7 +2278,7 @@ session under the device (`ml/step1-change-real/data_capture_session.py`, extend
 - on several surfaces (painted ceiling, tiles, wood, a pipe) and in two or three room lights.
 
 It is the held-out test of both nets first (real small marks are what decides), and training data once there is
-enough of it. It needs the 222° lens and camera mounted (picture generation is stopped until then, ml/ML.txt 7),
+enough of it. It needs the 222° lens and camera mounted (picture generation is stopped until then, leakcam-ml/ML.txt 7),
 the board on the bench, and a person with a syringe for about an hour per surface.
 
 ### 5.3.30 Change detection on the server; the board takes and sends pictures (DECIDED, user, 2026-11-17)
@@ -2368,7 +2372,7 @@ The KPU rules of 5.3.25 / 5.3.28 no longer apply: float32, any layer, any size t
 finer maps (upsampling heads), two-pass comparison heads, whole frames. The judging stays: the same test sets and
 report (strict and at 99 %, the centimetre marks first, ML.txt 4.8 / 4.10), several seeds, a challenger must beat
 the board-era net by more than the spread. First proof of concept (2026-11-17): a frozen DINOv2 with no training
-(the per-patch feature change between the two pictures), `ml/step4-change-long-train/model_server_dinov2.py`;
+(the per-patch feature change between the two pictures), `leakcam-ml/step4-change-long-train/model_server_dinov2.py`;
 results ML.txt 4.11: it fails (light moves the untrained features as much as water). Then the board-era training without the KPU's limits: **MobileNetV2 width 1.0 (677 k weights) is the server's long-gap net for now (2026-11-18)**: 5-16 cm marks found strict 35 % (mean of 3 seeds, 28-45) against 25 % (22-27) for the board-era net, 26-65 cm level, made ceiling leaks 11 against 8 of 30; 1.06 s a full frame on a 5-core CPU. A finer 30x40 map gained nothing. **Decided 2026-11-18 (ML.txt 4.11, GPU machine): the long-gap net is a pretrained DINOv2-small with its last 4 blocks and a comparison head trained** on the same made pairs: 5-16 cm marks found strict 63 % (mean of 2 seeds: 50, 77) against 41 % for MobileNetV2-1.0 at 24 epochs and 22 % for the board-era net, 26-65 cm 84 % (58, 67), the 5 cm mark 40 % (0, 5). Frozen it found 27 %, every block trained 2 %. A full frame pair takes 2.5 s on an L4 GPU, several times that on a CPU: serving it needs a GPU (or a cheap CPU net answering first, the DINOv2 net on candidates). Further candidates: DINOv2 features with a trained head, MobileNetV2-1.0 / EfficientNet-B3 /
 ConvNeXt-tiny with a 30x40 or 60x80 map, the current net in float as the baseline.
 
@@ -2389,7 +2393,7 @@ next wake from k230 to bl616"):
   the follow-up's time; otherwise the K230 off on battery as before.
 - **The server (server/check.go, tests in check_test.go):** usable (failed, ignored, dark: mean below 16), the change
   service (server/change/change.py, 127.0.0.1:8092, `LEAKCAM_CHANGE`: DINOv2-small tune4 seed 1 exported to ONNX by
-  ml/step4-change-long-train/model_export_onnx.py, the "before" features kept), `unreliable` from 0.5, a candidate
+  leakcam-ml/step4-change-long-train/model_export_onnx.py, the "before" features kept), `unreliable` from 0.5, a candidate
   from 0.957 (above every light-only test frame, strict), the follow-ups at 15 s, 1 min, 5 min, 25 min, 2 h each to the
   water judge; water opens the leak; a change that stays without water becomes the slot's "before" after the last;
   a change gone ends it. Every check's pictures kept in media/check/ (training data). Not yet: the short-gap and
@@ -2416,7 +2420,7 @@ next wake from k230 to bl616"):
 **What goes from the board** (to remove when the K230 program is rewritten for this; tests 137, 144, 146, 013, 103
 change accordingly): job.c's comparison and history files, imgdiff, change.cc and the kmodel load, wb/exposure
 stay; focus.c's scoring and reference; the `dark` test; the ignore mask in flash and the `ignore` capture kind;
-ml/step7-change-kmodel/ (no kmodel is built).
+leakcam-ml/step7-change-kmodel/ (no kmodel is built).
 
 **Tests on the server** (Go, `server/`): the check upload judged and answered with `next`; a candidate answered with
 the follow-up schedule (`next`); light only renews the slot's "before" (an off-slot check never); `dark`, `unfocused`, `untuned` flagged from uploaded
@@ -2427,7 +2431,7 @@ server), test103 (timing: capture + upload + answer), test102 (current of a chec
 
 **No sun, time-zone or time inputs in the change nets: the light is judged from the picture (DECIDED, user,
 2026-11-20: "ok, lets abandon sun input by time. always better judge by picture"; replaces the 2026-11-19 decision
-to add them).** Measured on the use cases (ml/ML.txt 4.13 round 3, 2026-11-19): the pair alone was best (TINY 64 %,
+to add them).** Measured on the use cases (leakcam-ml/ML.txt 4.13 round 3, 2026-11-19): the pair alone was best (TINY 64 %,
 SMALL 89 % found at the strict line), the sun inputs swung between seeds (0 % and 38 % TINY strict) and the history
 picture broke the light-only pairs (median 0.93, 0 % found). The served long-gap net (no sun) stays; the work goes
 into that net (user: "concentrate on more experiment with that net"). The two sides split the work (user
@@ -2475,7 +2479,7 @@ fisheyes), 5.3.27's "the 222 degree lens stays", and 5.3.17's hand tuning for th
   this camera out of plastic"): a change of the frozen exterior, asked for by the user. Waits for the module's
   measured outline (the VCM can's size and height), then the base/cover openings in SolidWorks.
 - **The bench:** one side the 222 degree fisheye (part 4), the other side this camera, the same scenes, compared.
-- **The change net** was trained and judged on 222 degree frames (ml/ML.txt): a 120 degree view needs its own check
+- **The change net** was trained and judged on 222 degree frames (leakcam-ml/ML.txt): a 120 degree view needs its own check
   (and likely data) once real pictures exist.
 - **To build, in order:** the DW9714 driver on the K230 (I2C on each camera's bus), the contrast autofocus and its
   test, the slot's focus position kept, the enclosure openings, then the comparison with the fisheye.

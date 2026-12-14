@@ -18,14 +18,15 @@ alone decides what to do with it (light only, a candidate, follow-ups, the water
             15x20 cells), at row r, col c; unrel: the mean over the tiles of P(the picture cannot be judged: out of
             focus, fogged, covered)
 
-The net: DINOv2-small with its last 4 blocks trained and a comparison head (ml/step4-change-long-train,
+The net: DINOv2-small with its last 4 blocks trained and a comparison head (leakcam-ml/step4-change-long-train,
 model_train_long_dinov2.py; ML.txt 4.11, decided 2026-11-18), exported by model_export_onnx.py in two parts:
 change-feats.onnx (the backbone, once per picture) and change-head.onnx (the pair), run with OpenVINO (on the bench
 PC's i7-7700K 15.5 s for a picture's 64 tiles against onnxruntime's 24.2 s, the same features to 1e-4; 2026-11-18).
 Every picture's features are kept in memory (the last 8, by the picture's SHA-256: a picture judged "same" is the
 next "before"), and every named "before" on disk (kept/, one file per before, ~39 MB): the memory alone lost them by
 the slot's next check (2026-11-19). The pair's difference channels are the training's own code
-(lib -> ../../ml/lib, copied with the service on deploy).
+(lib -> ../../../leakcam-ml/lib: the ML repository cloned beside this one, since 2026-12-14; copied with the
+service on deploy).
 Needs: numpy, opencv-python-headless, openvino.
 """
 import hashlib

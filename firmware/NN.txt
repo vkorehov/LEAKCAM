@@ -2,7 +2,7 @@ LEAKCAM change net: design, retraining plan and field teacher loop
 ==================================================================
 
 RETIRED ON THE BOARD 2026-11-17 (DESIGN.md 5.3.30, decided): the change nets run on the server; the K230 only
-takes and uploads the pictures. Kept as the record of the board-side net; the state is ml/ML.txt.
+takes and uploads the pictures. Kept as the record of the board-side net; the state is leakcam-ml/ML.txt.
 
 The one neural net on the device. It runs on the K230D KPU inside leakcam_wake and answers
 one question: is the change imgdiff found a change of the scene, or only of the light? The
