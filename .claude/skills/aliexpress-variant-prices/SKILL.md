@@ -194,6 +194,10 @@ Traps:
   - The first rows are paid placements matching loosely (network switches for "DIN 6325"): the script skips them.
     A price of 0,01 EUR with "Noliktavā: 0" is a shop's placeholder, not an offer.
   - Each row: shop | title | delivery days and cost, pickup, stock. Add the delivery to the price.
+  - **The price shown is per piece; the minimum order is not shown.** semikom.lv and electrobase.lv (Bossard
+    fasteners) sell in lots of 100: the "0,45 EUR" 5 x 30 pin is a 45 EUR order (user 2026-12-15: "thy sell at 100
+    items, too expensive", after I quoted it as ~4 EUR for a couple). Open the shop's page and read the minimum
+    quantity / pack multiple before quoting; quote the smallest order's total, never the piece price alone.
   - Not part of `--vendor all`: name it.
 - **Single Latvian shops checked 2026-12-15 (5 mm axle pin):** gultni.lv (SIA Gultņi, Rīga: bearings, h6 pins and
   INA shafts cut to length; site search `index.php?lang=lv&search_text=`; shafts are named "Vadotne W<d>h6"),
