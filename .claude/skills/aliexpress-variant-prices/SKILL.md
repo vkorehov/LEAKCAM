@@ -1,6 +1,6 @@
 ---
 name: aliexpress-variant-prices
-description: Work out the REAL landed cost of a part - the true per-variant AliExpress price (search pages only ever publish the cheapest variant, which is routinely sold out or the wrong option) AND the EU-distributor price it must be compared against, because since 2026-07-01 every non-EU consignment pays EUR 3 per customs tariff line. Drives the user's own logged-in Chromium over the DevTools protocol. Use when asked to source a part, compare listings, find the cheapest module/cable/connector/battery, check whether buying from China still pays, or when a quoted price turns out not to match what the user sees. Companion to `find-cheapest-part` (LCSC/JLCPCB) and `jlcpcb-parts-cart` (same Chromium pattern). Scripts in ~/k230d-hw/LEAKCAM/tools/ali-research. Reference run 2026-09-20/21: LEAKCAM camera + RF sourcing; OV5647 222 deg found at EUR 8.93 against EUR 18.09 for the identical variant. Also searches DEPO (online.depo.lv, the Latvian DIY chain; invisible to web search) through the same browser: use it before saying a hardware-shop item (drill bit, rod, screws, tools) cannot be bought locally in Latvia.
+description: Work out the REAL landed cost of a part - the true per-variant AliExpress price (search pages only ever publish the cheapest variant, which is routinely sold out or the wrong option) AND the EU-distributor price it must be compared against, because since 2026-07-01 every non-EU consignment pays EUR 3 per customs tariff line. Drives the user's own logged-in Chromium over the DevTools protocol. Use when asked to source a part, compare listings, find the cheapest module/cable/connector/battery, check whether buying from China still pays, or when a quoted price turns out not to match what the user sees. Companion to `find-cheapest-part` (LCSC/JLCPCB) and `jlcpcb-parts-cart` (same Chromium pattern). Scripts in ~/k230d-hw/LEAKCAM/tools/ali-research. Reference run 2026-09-20/21: LEAKCAM camera + RF sourcing; OV5647 222 deg found at EUR 8.93 against EUR 18.09 for the identical variant. Also searches DEPO (online.depo.lv, the Latvian DIY chain; invisible to web search) through the same browser: use it before saying a hardware-shop item (drill bit, rod, screws, tools) cannot be bought locally in Latvia. And salidzini.lv, the Latvian price comparison across .lv shops: search it first for anything to be bought in Latvia.
 ---
 
 # Real landed cost: AliExpress variant price vs EU distributor
@@ -31,6 +31,7 @@ node ali_search.js "ntc thermistor" --match "ntc" --ship-from ES    # EU warehou
 node ali_item.js 1005003352074982                                   # EVERY variant, price, stock
 node eu_search.js "NTC 10K 3435" --vendor farnell --max 5           # EU distributor comparison
 node eu_search.js "urbis metālam 5mm" --vendor depo --max 10         # DEPO (Latvian DIY chain), same-day pickup
+node eu_search.js "DIN 6325" --vendor salidzini --max 200 --match "Ø: ?5mm"   # salidzini.lv: every .lv shop at once
 node ali_consolidate.js bom.txt --pages 1 --cands 5                 # group a BOM by SELLER
 ```
 
@@ -181,6 +182,22 @@ Traps:
   - Depo has no precision parts (no dowel pins, no ground rod). Stand-ins it does sell: an HSS drill bit as a
     ground h8 shaft (5 mm Jasper EUR 0.61, https://online.depo.lv/product/78462; measure the shank first).
   - Not part of `--vendor all` (it is a DIY shop, not a component distributor): name it.
+- **salidzini** - working (2026-12-15, user: "add to skill to use salidzini.lv"). salidzini.lv is the Latvian price
+  comparison over hundreds of .lv shops, the fastener and industrial ones included (skruves24.lv, semikom.lv and
+  electrobase.lv with Bossard parts, prof.lv). **Search it first for anything to be bought in Latvia**, before
+  single shops and before saying "not sold in Latvia". Rules learned:
+  - `node eu_search.js "DIN 6325" --vendor salidzini --max 200 --match "Ø: ?5mm"`: query by the standard number or
+    the shops' own wording (user: "DIN 6325 finds alot"); `--match REGEX` keeps the rows wanted (all vendors).
+  - Every query word must be in the title: "Cylindrical stud 5mm 30mm" finds the 5 x 30 pin, the same with
+    "Ø: 5mm L: 32mm", a Latvian description ("cilindriskā tapa 5mm") or an order code ("B5X32/BN858") finds nothing.
+    Try each length as its own query; one page holds ~40 offers, sorted by price.
+  - The first rows are paid placements matching loosely (network switches for "DIN 6325"): the script skips them.
+    A price of 0,01 EUR with "Noliktavā: 0" is a shop's placeholder, not an offer.
+  - Each row: shop | title | delivery days and cost, pickup, stock. Add the delivery to the price.
+  - Not part of `--vendor all`: name it.
+- **Single Latvian shops checked 2026-12-15 (5 mm axle pin):** gultni.lv (SIA Gultņi, Rīga: bearings, h6 pins and
+  INA shafts cut to length; site search `index.php?lang=lv&search_text=`; shafts are named "Vadotne W<d>h6"),
+  inoxbolt.lv (DIN 7 / DIN 6325 pins m6, most sizes order-only; 5 mm only up to 16 mm long).
 - `node` is not on PATH in tool shells: `~/.nvm/versions/node/v22.14.0/bin/node`.
 - Not yet implemented: Mouser, Digi-Key, Reichelt, Distrelec. All have the same shape -
   add a `{url, scrape}` entry to `VENDORS`.
