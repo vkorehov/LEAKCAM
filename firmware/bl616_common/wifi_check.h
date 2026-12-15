@@ -41,11 +41,24 @@ extern const struct wifi_check_target wifi_check_probe;   /* WIFI_CHK_PROBE_HOST
 
 /* the link of the running (or last) check: the AP the scan picked and the time of each step, 0 = not reached */
 struct wifi_check_link {
-    int8_t rssi;                         /* dBm, at the scan */
+    int8_t rssi;                         /* dBm, at the scan; the joined AP's own when no scan ran (the remembered AP) */
     uint8_t channel;
     uint32_t scan_ms, join_ms, dhcp_ms;
 };
 const struct wifi_check_link *wifi_check_last_link(void);
+
+/* THE REMEMBERED AP: the access point of the last join, flash key wifi_ap, for the SSID it belongs to. One record for
+ * both joins: the K230 bridge's (wifi_link.c, since test100 2026-10-25) and, since 2026-12-15, the BL616's own
+ * check (wifi_check_run: the presence check-in and the setup's checks), which scanned every channel until then
+ * (~1.0 s of a check-in, measured on the feeder's same code: scan step 1010 -> 22 ms). Written only when it changes */
+struct wifi_check_ap {
+    uint8_t channel;
+    uint8_t bssid[6];
+    uint8_t ssid_len;
+    char ssid[32];                       /* not NUL-terminated */
+};
+bool wifi_check_ap_recall(const char *ssid, size_t ssid_len, struct wifi_check_ap *ap);
+void wifi_check_ap_remember(const struct wifi_check_ap *ap);
 
 /* Blocking, from a task of its own; claims the radio (WIFI_OWNER_CHECK) for the run. One run at a time:
  * a second caller waits for the first (the BLE check and a presence check-in). Reports each step

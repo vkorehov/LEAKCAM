@@ -5,6 +5,8 @@
  * network (DESIGN.md 5.3.1). Also the mTLS credentials (tls_link.h): the CA certificate, the board's certificate and
  * its private key, DER, written once by tools/power-bringup/provision_tls.py in 48-byte hex chunks (the shell's line is
  * 120 characters) checked by length and CRC-32 before they are stored; only their lengths and CRCs are ever printed.
+ * `provision server <host[:port]>`: the server's address (api.h, the setup's parameter) set by hand; `provision`
+ * prints the one in use.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,6 +14,8 @@
 
 #include "easyflash.h"
 #include "shell.h"
+
+#include "api.h"
 
 /* zlib's CRC-32, as the test runners compute it over ~/.leakcam_wifi: the stored network is checked without ever
  * printing the passphrase */
@@ -146,6 +150,13 @@ static void cmd_provision(int argc, char **argv)
         store_pin(argv[2]);
         return;
     }
+    if (argc > 2 && !strcmp(argv[1], "server")) {      /* the bench and the factory: the setup's parameter by hand */
+        if (!api_addr_use(argv[2], strlen(argv[2])) || !api_addr_store())
+            printf("provision: server: host[:port], not stored\r\n");
+        else
+            printf("provision: server %s:%s stored\r\n", api_host(), api_port());
+        return;
+    }
     if (argc > 1 && !strcmp(argv[1], "erase")) {
         if (ef_del_env("wifi_ssid") != EF_NO_ERR || ef_del_env("wifi_psk") != EF_NO_ERR ||
             ef_del_env("wifi_ap") != EF_NO_ERR) {
@@ -161,8 +172,9 @@ static void cmd_provision(int argc, char **argv)
     printf("provision: pairing PIN %s\r\n", saved == 6 ? "stored" : "none (provision pin)");
     print_key("wifi_ssid");
     print_key("wifi_psk");
+    printf("provision: server %s:%s\r\n", api_host(), api_port());   /* not a secret (api.h) */
     print_blob("tls_ca");
     print_blob("tls_crt");
     print_blob("tls_key");
 }
-SHELL_CMD_EXPORT_ALIAS(cmd_provision, provision, stored network and credentials: length and CRC only [erase | pin <6 digits> | tls ...]);
+SHELL_CMD_EXPORT_ALIAS(cmd_provision, provision, stored network and credentials: length and CRC only [erase | pin <6 digits> | server <host[:port]> | tls ...]);

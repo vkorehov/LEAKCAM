@@ -43,9 +43,10 @@ The BL616's provisioning service (`firmware/bl616_setup/ble_pairing.h`), over an
 | passphrase | `...0003` | 8-63 bytes, or empty |
 | commit | `...0004` | `0x01`: check, then store; `0x02`: store without checking |
 | status | `...0005` | read/notify: state, detail (LE16), `firmware/bl616_common/wifi_check_calc.h` |
+| server | `...0006` | `host[:port]` ASCII: the server the board checks in at (`BuildConfig.BOARD_SERVER`, `-PleakcamBoardServer=`; DESIGN.md 5.3.34); skipped on a board without it |
 
 The app asks for an MTU of 247 first, so a 63-byte passphrase goes in one write (the board
-rejects offset writes), then pairs, subscribes to status, then writes the three in order and
+rejects offset writes), then pairs, subscribes to status, then writes SSID, passphrase, server and commit in order and
 follows status to the end.
 
 ## Building

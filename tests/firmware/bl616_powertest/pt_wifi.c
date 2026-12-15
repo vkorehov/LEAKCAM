@@ -366,7 +366,7 @@ static bool do_net(const char *host)
 }
 
 /* test100 (2026-10-25): the BL616-only server check, one cycle per RTC wake (pt_poll, main.c): radio up, the stored
- * credentials joined at the remembered AP (wifi_link.c's "wifi_ap" blob, same layout as its struct wifi_ap; a quick
+ * credentials joined at the remembered AP (the "wifi_ap" blob, same layout as wifi_check.h's struct wifi_check_ap; a quick
  * scan when none, then stored), DHCP on the BL616's lwIP, and the internet check standing in for the server's "is
  * anyone asking for a stream?". t[]: radio up, association + WPA, DHCP, DNS + TCP + HTTP (ms) */
 bool pt_wifi_poll_cycle(uint32_t t[4])

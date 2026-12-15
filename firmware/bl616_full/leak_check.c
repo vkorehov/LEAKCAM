@@ -98,7 +98,7 @@ static void request(const char *why)
         uint32_t day = (now + SLOT_S / 2) % 86400 / SLOT_S * SLOT_S;
         snprintf(slot, sizeof(slot), "%02lu%02lu", (unsigned long)(day / 3600), (unsigned long)(day % 3600 / 60));
     }
-    snprintf(arg, sizeof(arg), "%s,%s,%s,%s,%s", why, device_id(), API_HOST, API_MEDIA_PORT, slot);
+    snprintf(arg, sizeof(arg), "%s,%s,%s,%s,%s", why, device_id(), api_host(), API_MEDIA_PORT, slot);
     if (k230_session_active()) {
         printf("leak: check %s: CHECK to the running K230\r\n", arg);
     } else {

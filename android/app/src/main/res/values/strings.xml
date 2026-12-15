@@ -117,6 +117,7 @@
     <string name="err_write">Could not send the %1$s. Try again.</string>
     <string name="what_ssid">Wi-Fi name</string>
     <string name="what_psk">Wi-Fi password</string>
+    <string name="what_server">server address</string>
     <string name="what_commit">save command</string>
     <string name="what_setup">switch to setup</string>
 

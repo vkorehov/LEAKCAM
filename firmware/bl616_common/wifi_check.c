@@ -29,6 +29,8 @@
 #include "wifi_mgmr.h"
 #include "wifi_mgmr_ext.h"
 
+#include "easyflash.h"
+
 #include "api.h"
 #include "crash_rec.h"
 #include "metrics.h"
@@ -154,7 +156,33 @@ static int probe_connect(const struct addrinfo *ai)
 
 const struct wifi_check_link *wifi_check_last_link(void)
 {
+    if (run_link.rssi == 0 && run_link.channel != 0) {   /* a join without a scan (the remembered AP) has none yet, and
+                                                          * the radio reads 0 until the AP's first beacon after the
+                                                          * join (~0.1 s apart): read when asked for, which is when
+                                                          * the check-in's form is written, after the TLS handshake */
+        int rssi;
+        if (wifi_mgmr_sta_rssi_get(&rssi) == 0 && rssi < 0)
+            run_link.rssi = (int8_t)rssi;
+    }
     return &run_link;
+}
+
+#define AP_KEY       "wifi_ap"
+#define HINT_JOIN_MS 3000                /* a join at the remembered AP takes 0.2-0.5 s; then the scan, the old way */
+
+bool wifi_check_ap_recall(const char *ssid, size_t ssid_len, struct wifi_check_ap *ap)
+{
+    return ef_get_env_blob(AP_KEY, ap, sizeof(*ap), NULL) == sizeof(*ap) && ap->channel >= 1 && ap->channel <= 14 &&
+           ap->ssid_len == ssid_len && memcmp(ap->ssid, ssid, ssid_len) == 0;
+}
+
+void wifi_check_ap_remember(const struct wifi_check_ap *ap)
+{
+    struct wifi_check_ap old;
+    if (ef_get_env_blob(AP_KEY, &old, sizeof(old), NULL) == sizeof(old) && memcmp(&old, ap, sizeof(*ap)) == 0)
+        return;                          /* the same AP: no flash write */
+    if (ef_set_env_blob(AP_KEY, ap, sizeof(*ap)) != EF_NO_ERR)
+        LOG_W("remembered AP not stored\r\n");
 }
 
 /* every answer of the LEAKCAM server carries its time, X-Time: <unix s> (DESIGN.md 5.3.12: no NTP): the wall clock set
@@ -171,7 +199,7 @@ static void take_time(const char *headers)
 /* the LEAKCAM server's port: mTLS (tls_link.h); anything else (the connectivity probe) plain */
 static bool tls_target(const struct wifi_check_target *t)
 {
-    return strcmp(t->port, API_PORT) == 0;
+    return strcmp(t->port, api_port()) == 0 && strcmp(t->host, api_host()) == 0;
 }
 
 static bool tls_on;                      /* this request's session (one request at a time) */
@@ -195,6 +223,25 @@ static enum wifi_check_state internet(const struct wifi_check_target *t, uint16_
     int n = 0, want = (int)sizeof(buf) - 1;   /* the headers (X-Time) and a short answer's body */
     int rl;
 
+    memset(&hints, 0, sizeof(hints));
+    hints.ai_family = AF_INET;
+    hints.ai_socktype = SOCK_STREAM;
+    if (lwip_getaddrinfo(t->host, t->port, &hints, &ai) != 0 || ai == NULL)
+        return WIFI_CHK_NO_DNS;
+    int fd = probe_connect(ai);
+    lwip_freeaddrinfo(ai);
+    if (fd < 0)
+        return WIFI_CHK_NO_INTERNET;
+    tls_on = tls_target(t);
+    if (tls_on && !tls_link_start(fd)) {
+        tls_on = false;
+        (void)lwip_close(fd);            /* no session: nothing goes out plain to the server */
+        return WIFI_CHK_NO_INTERNET;
+    }
+    /* the request is written here, with the session up, not before the connect: a join without a scan (the remembered
+     * AP) has no signal reading until the AP's first beacon after the join (~0.1 s apart), and written right after
+     * DHCP the form carried rssi=0 (the feeder's check-ins of 2026-12-15); the connect and the TLS handshake are
+     * longer than a beacon period */
     /* the check-in's form: the metrics (433 B on 2026-11-12, metrics.h) + ssid (32 B, url-encoded up to 96) + the
      * image's version (36 B, up to 108): ~650 B at worst. 512 B overflowed into vAssertCalled() for a long or non-ASCII
      * network name (test136 2026-11-12: 433 B + the prefix past 512) */
@@ -214,21 +261,6 @@ static enum wifi_check_state internet(const struct wifi_check_target *t, uint16_
                       t->host);
     if (rl < 0 || rl >= (int)sizeof(req))
         vAssertCalled();                 /* a target too long for the request: a build-time mistake */
-    memset(&hints, 0, sizeof(hints));
-    hints.ai_family = AF_INET;
-    hints.ai_socktype = SOCK_STREAM;
-    if (lwip_getaddrinfo(t->host, t->port, &hints, &ai) != 0 || ai == NULL)
-        return WIFI_CHK_NO_DNS;
-    int fd = probe_connect(ai);
-    lwip_freeaddrinfo(ai);
-    if (fd < 0)
-        return WIFI_CHK_NO_INTERNET;
-    tls_on = tls_target(t);
-    if (tls_on && !tls_link_start(fd)) {
-        tls_on = false;
-        (void)lwip_close(fd);            /* no session: nothing goes out plain to the server */
-        return WIFI_CHK_NO_INTERNET;
-    }
     int sink_status = -1;
     bool streamed = false;
     if (io_send(fd, req, (size_t)rl) == rl) {
@@ -365,13 +397,23 @@ enum wifi_check_state wifi_check_run(const char *ssid, size_t ssid_len, const ch
     }
 
     struct seen s = { ssid, ssid_len, false, 0, 0, { 0 } };
-    if (!ssid_seen(&s, FAST_TU) && !ssid_seen(&s, 0)) {   /* the full dwell before "not seen" */
+    struct wifi_check_ap ap;
+    bool hinted = ssid_len <= sizeof(ap.ssid) && wifi_check_ap_recall(ssid, ssid_len, &ap);   /* no scan (wifi_check.h) */
+    EventBits_t b;
+    if (hinted) {
+        s.found = true;
+        s.channel = ap.channel;
+        memcpy(s.bssid, ap.bssid, sizeof(s.bssid));
+    }
+join:
+    if (!hinted && !ssid_seen(&s, FAST_TU) && !ssid_seen(&s, 0)) {   /* the full dwell before "not seen" */
         st = WIFI_CHK_NOT_FOUND;
         goto out;
     }
     run_link.rssi = s.rssi;
     run_link.channel = s.channel;
-    run_link.scan_ms = (uint32_t)xTaskGetTickCount() - t0;   /* 1 ms ticks (FreeRTOSConfig.h) */
+    run_link.scan_ms = (uint32_t)xTaskGetTickCount() - t0;   /* 1 ms ticks (FreeRTOSConfig.h); no scan: the radio's
+                                                              * start alone */
     memset(&p, 0, sizeof(p));
     memcpy(p.ssid, ssid, ssid_len);
     p.ssid_len = (uint8_t)ssid_len;
@@ -391,8 +433,27 @@ enum wifi_check_state wifi_check_run(const char *ssid, size_t ssid_len, const ch
         st = WIFI_CHK_JOIN_FAILED;
         goto out;
     }
-    EventBits_t b = wait(EV_CONNECTED | EV_DISCONNECTED, JOIN_MS);
+    b = wait(EV_CONNECTED | EV_DISCONNECTED, hinted ? HINT_JOIN_MS : JOIN_MS);
+    if (!(b & EV_CONNECTED) && hinted) {   /* the remembered AP did not take it (gone, moved, a new key): the old way */
+        LOG_I("no join on the remembered AP (channel %u): scanning\r\n", s.channel);
+        hinted = false;
+        s.found = false;
+        if (!leave()) {
+            st = WIFI_CHK_BUSY;
+            goto out;
+        }
+        goto join;
+    }
     run_link.join_ms = (uint32_t)xTaskGetTickCount() - t0 - run_link.scan_ms;
+    if (b & EV_CONNECTED) {                /* for the next join, the bridge's too */
+        memset(&ap, 0, sizeof(ap));
+        ap.channel = s.channel;
+        memcpy(ap.bssid, s.bssid, sizeof(ap.bssid));
+        ap.ssid_len = (uint8_t)ssid_len;
+        memcpy(ap.ssid, ssid, ssid_len <= sizeof(ap.ssid) ? ssid_len : sizeof(ap.ssid));
+        if (ssid_len <= sizeof(ap.ssid))
+            wifi_check_ap_remember(&ap);
+    }
     if (!(b & EV_CONNECTED)) {
         wifi_mgmr_connect_ind_stat_info_t info;
         memset(&info, 0, sizeof(info));

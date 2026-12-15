@@ -18,6 +18,10 @@ void provision_clear(void);
 /* 0, or -1: too long (SSID 32, passphrase 63) or a passphrase of 1..7 characters (WPA2: 8..63; empty = open) */
 int provision_ssid(const char *s, size_t n);
 int provision_psk(const char *k, size_t n);
+/* the server this setup is for, "host[:port]" (api.h); optional: without it the stored address stays (the default on
+ * a board never told one). 0, or -1: not an address. Used from the commit on: the check runs against it, and it is
+ * stored with the credentials; a failed check leaves the stored address in use */
+int provision_server(const char *s, size_t n);
 /* 1 = check then store, 2 = store as is; attempt = the phone's id, STATUS answers for it. 0, or -1: no SSID written or
  * an unknown command. During a check: 0, the running check reports */
 int provision_commit(uint8_t cmd, uint32_t attempt);

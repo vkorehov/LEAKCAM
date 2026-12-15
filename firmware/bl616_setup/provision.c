@@ -1,5 +1,6 @@
 #include "provision.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include <FreeRTOS.h>
@@ -16,6 +17,7 @@
 
 static char ssid[33];
 static char psk[64];
+static char server[API_ADDR_CAP];        /* "host[:port]" when the phone wrote one: this setup's server (api.h) */
 static uint8_t status[PROVISION_STATUS_LEN];
 static uint32_t attempt;                 /* the phone's id of the last commit: STATUS answers for it */
 static volatile bool checking;
@@ -38,7 +40,7 @@ static void set_status(enum wifi_check_state st, uint16_t detail)
 static void store(const char *s, const char *k)
 {
     if (ef_set_env_blob("wifi_ssid", s, strlen(s)) != EF_NO_ERR ||
-        ef_set_env_blob("wifi_psk", k, strlen(k)) != EF_NO_ERR) {
+        ef_set_env_blob("wifi_psk", k, strlen(k)) != EF_NO_ERR || !api_addr_store()) {
         set_status(WIFI_CHK_SAVE_FAILED, 0);
         return;
     }
@@ -71,9 +73,10 @@ static void check_task(void *arg)
     /* stored only once the LEAKCAM API answers over this network (the check's end goal, DESIGN.md 5.3.1) */
     api_poll_target(&api, path, s, strlen(s), NULL, 0);
     enum wifi_check_state st = wifi_check_run(s, strlen(s), k, strlen(k), &wifi_check_probe, &api, progress, &detail);
-    if (st != WIFI_CHK_INTERNET)
+    if (st != WIFI_CHK_INTERNET) {
+        api_addr_reload();               /* the address this check tried is not kept: back to the stored one */
         set_status(st, detail);
-    else                                 /* also with the phone gone: it reconnects and reads STATUS (tests/test110) */
+    } else                                /* also with the phone gone: it reconnects and reads STATUS (tests/test110) */
         store(s, k);
     checking = false;
     vTaskDelete(NULL);
@@ -83,6 +86,7 @@ void provision_clear(void)
 {
     memset(ssid, 0, sizeof(ssid));
     memset(psk, 0, sizeof(psk));
+    memset(server, 0, sizeof(server));
 }
 
 static int put(char *dst, size_t cap, const char *src, size_t n)
@@ -106,12 +110,24 @@ int provision_psk(const char *k, size_t n)
     return put(psk, sizeof(psk), k, n);
 }
 
+int provision_server(const char *s, size_t n)
+{
+    char was[API_ADDR_CAP];
+    snprintf(was, sizeof(was), "%s:%s", api_host(), api_port());
+    if (n >= sizeof(server) || !api_addr_use(s, n))   /* parsed here: a bad address is refused at the write */
+        return -1;
+    (void)api_addr_use(was, strlen(was));             /* in use only from the commit on */
+    return put(server, sizeof(server), s, n);
+}
+
 int provision_commit(uint8_t cmd, uint32_t id)
 {
     if ((cmd != 1 && cmd != 2) || ssid[0] == 0)
         return -1;
     if (checking)
         return 0;                        /* the running check reports */
+    if (server[0])
+        (void)api_addr_use(server, strlen(server));   /* the check below and the store are for this server */
     attempt = id;
     status[0] = WIFI_CHK_IDLE;               /* a new commit: its first state is always reported, also with the same id */
     if (cmd == 2) {

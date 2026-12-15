@@ -78,7 +78,7 @@ int __wrap_lwip_getaddrinfo(const char *node, const char *service, const struct 
         fired++;
         return EAI_FAIL;
     }
-    to_api = node != NULL && !strcmp(node, API_HOST);
+    to_api = node != NULL && !strcmp(node, api_host());
     return __real_lwip_getaddrinfo(node, service, hints, res);
 }
 

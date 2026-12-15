@@ -11,6 +11,8 @@
  *                                                                           the cable is pulled)
  *   SSID <hex>               -> OK | ERR SSID                              (after PIN; hex: any byte, nothing escaped)
  *   PSK <hex>                -> OK | ERR PSK                               (empty = an open network)
+ *   SERVER <hex>             -> OK | ERR SERVER                            (optional: the server's "host[:port]",
+ *                                                                           api.h; without it the stored one stays)
  *   COMMIT <1|2> <attempt>   -> OK | ERR COMMIT                            (1 check then store, 2 store as is)
  *   STATUS                   -> STATUS <state> <detail> <attempt>          (also sent by itself on every change)
  *   anything else            -> ERR CMD; before PIN: ERR AUTH
@@ -35,6 +37,7 @@
 #include "battery.h"
 #include "device_id.h"
 #include "k230_session.h"
+#include "api.h"
 #include "provision.h"
 
 #define PIN_TRIES 5
@@ -123,7 +126,7 @@ static void on_line(const struct link_msg *m)
         answer("ERR AUTH");
         return;
     }
-    char buf[64];
+    char buf[API_ADDR_CAP];
     int n;
     if (!strcmp(line, "SSID")) {
         n = unhex(arg, buf, 32);
@@ -132,6 +135,9 @@ static void on_line(const struct link_msg *m)
         n = unhex(arg, buf, 63);
         answer(n >= 0 && !provision_psk(buf, (size_t)n) ? "OK" : "ERR PSK");
         memset(buf, 0, sizeof(buf));
+    } else if (!strcmp(line, "SERVER")) {
+        n = unhex(arg, buf, API_ADDR_CAP - 1);
+        answer(n > 0 && !provision_server(buf, (size_t)n) ? "OK" : "ERR SERVER");
     } else if (!strcmp(line, "COMMIT")) {
         char *end;
         unsigned long cmd = strtoul(arg, &end, 10), id = strtoul(end, NULL, 10);

@@ -256,7 +256,7 @@ static void cmd_presence(int argc, char **argv)
         printf("presence: check-in now\r\n");
         return;
     }
-    printf("presence: id %s, server %s:%s, check-in every %lu s\r\n", device_id(), API_HOST, API_PORT,
+    printf("presence: id %s, server %s:%s, check-in every %lu s\r\n", device_id(), api_host(), api_port(),
            (unsigned long)checkin_s);
     if (last_ms)
         printf("presence: last check-in state 0x%02x detail %u, %lu s ago, missed %u of %u\r\n", last, last_detail,

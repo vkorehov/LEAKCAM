@@ -42,6 +42,7 @@
 
 #include "board_pins.h"
 #include "wifi_ctrl_proto.h"
+#include "wifi_check.h"
 #include "wifi_link.h"
 
 #define DBG_TAG "WIFI"
@@ -68,14 +69,8 @@ static void (*volatile local_ev)(int code);
 static volatile bool mgmr_ready;
 static bool rejoin;                         /* a check dropped the bridge's association */
 /* the remembered AP (test100, 2026-10-25): the connect's own scan of every channel was ~3 s of a 4 s join; with the
- * last AP's channel and BSSID the association + WPA took 0.23 s (quick scan, first AP with the SSID: 1.4 s). Kept in
- * easyflash beside the credentials, for the SSID it belongs to; written only when it changes */
-struct wifi_ap {
-    uint8_t channel;
-    uint8_t bssid[6];
-    uint8_t ssid_len;
-    char ssid[WCP_SSID_MAX];
-};
+ * last AP's channel and BSSID the association + WPA took 0.23 s (quick scan, first AP with the SSID: 1.4 s). The
+ * record is wifi_check.h's (one for this join and the BL616's own check) */
 enum join_mode { JOIN_REMEMBERED, JOIN_QUICK, JOIN_FULL };
 static enum join_mode join_mode;
 static char join_ssid[WCP_SSID_MAX], join_psk[WCP_PSK_MAX];   /* the running join, for its fallback */
@@ -187,17 +182,11 @@ static bool leave_and_wait(void)
     return state == WCP_STATE_DOWN || wifi_link_sta_leave();
 }
 
-static bool remembered_ap(const char *ssid, uint8_t ssid_len, struct wifi_ap *ap)
-{
-    return ef_get_env_blob("wifi_ap", ap, sizeof(*ap), NULL) == sizeof(*ap) && ap->channel >= 1 && ap->channel <= 14 &&
-           ap->ssid_len == ssid_len && memcmp(ap->ssid, ssid, ssid_len) == 0;
-}
-
 /* at CONNECTED: the AP joined, for the next join (written only when it changed: no flash wear on reconnects) */
 static void remember_ap(void)
 {
     wifi_mgmr_connect_ind_stat_info_t info;
-    struct wifi_ap ap, old;
+    struct wifi_check_ap ap;
 
     memset(&info, 0, sizeof(info));
     memset(&ap, 0, sizeof(ap));
@@ -207,17 +196,14 @@ static void remember_ap(void)
     memcpy(ap.bssid, info.bssid, sizeof(ap.bssid));
     ap.ssid_len = (uint8_t)strnlen(info.ssid, WCP_SSID_MAX);
     memcpy(ap.ssid, info.ssid, ap.ssid_len);
-    if (ef_get_env_blob("wifi_ap", &old, sizeof(old), NULL) == sizeof(old) && memcmp(&old, &ap, sizeof(ap)) == 0)
-        return;
-    if (ef_set_env_blob("wifi_ap", &ap, sizeof(ap)) != EF_NO_ERR)
-        LOG_W("remembered AP not stored\r\n");
+    wifi_check_ap_remember(&ap);
 }
 
 /* join: the remembered AP first (no scan), else a quick scan; a failed attempt falls back one step (bridge_event) */
 static int join_as(enum join_mode mode)
 {
     wifi_mgmr_sta_connect_params_t p;
-    struct wifi_ap ap;
+    struct wifi_check_ap ap;
 
     wl_trace(0x60);
     if (!leave_and_wait()) {
@@ -233,7 +219,7 @@ static int join_as(enum join_mode mode)
     p.key_len = join_psk_len;
     p.pmf_cfg = 1;      /* PMF capable, the SDK AT module's default for this Wi-Fi stack */
     p.use_dhcp = 0;     /* DHCP is the K230's, through the bridge */
-    if (mode == JOIN_REMEMBERED && !remembered_ap(join_ssid, join_ssid_len, &ap))
+    if (mode == JOIN_REMEMBERED && !wifi_check_ap_recall(join_ssid, join_ssid_len, &ap))
         mode = JOIN_QUICK;
     if (mode == JOIN_REMEMBERED) {
         p.freq1 = (uint16_t)(ap.channel == 14 ? 2484 : 2407 + 5 * ap.channel);

@@ -371,8 +371,8 @@ RTC wake (poll interval) -> radio up -> join the stored network at the remembere
   coexistence, no credential check during a K230 session, and the BLE controller's 32 KB exchange RAM goes back to
   Wi-Fi.
 
-- **One GATT service:** SSID, passphrase and commit (write only), and STATUS (read and notify: the
-  check's progress and result).
+- **One GATT service:** SSID, passphrase, commit and (since 2026-12-15) the server's address (write only, 5.3.34),
+  and STATUS (read and notify: the check's progress and result).
 - **Authenticated link: LE Secure Connections passkey entry (user, 2026-11-01).** Each board holds its
   own 6-digit PIN, pre-stored when its firmware is flashed (`make flash` runs provision_pin.py); only
   the flashing host and the presence server know how it is derived, and the app asks the server for it
@@ -696,7 +696,7 @@ Not over BLE or USB: the console still prints it at boot and with `crash`, as to
 - **A set-up board's Wi-Fi changed over the cable** (2026-11-07): the full firmware answers the cable too (5.3.11)
   but has no provisioning. Its `ID` answer ends in `full` (the setup firmware's in `setup`); the app then sends
   `PIN`, `SETUP` and waits through the switch (the K230's USB device goes and comes back with the setup firmware's
-  relay), asks `ID` again and, on `setup`, sends the setup firmware's `PIN`, `SSID`, `PSK`, `COMMIT` as for a new
+  relay), asks `ID` again and, on `setup`, sends the setup firmware's `PIN`, `SSID`, `PSK`, `SERVER` (5.3.34), `COMMIT` as for a new
   board. One press of Send for the user; the switch is the app's, not a screen.
 - The board's USB power reaches the app in the BLE advertisement: the flags byte's bit 1 (bit 0: a network stored),
   read when advertising starts (an unplug restarts it; a plug-in switches to the full firmware).
@@ -866,7 +866,7 @@ check-in is `POST /v1/poll?id=<id>` with a form (the earlier GET's query had no 
 | `tdie`, `vdd` | the BL616's die (0.1 C, -1000 none) and its supply (mV) | ADC TSEN, VBAT/2 channel |
 | `up`, `boots`, `rst`, `crash` | BL616 uptime (s, this firmware), boots since the battery, the reset cause (GLB reset recorder bits, hex), the crash record's count | metrics.c, crash_rec.c |
 | `free`, `minfree`, `blocks` | the BL616 heap: free, lowest since boot, live allocations | mem_stat.c |
-| `rssi`, `ch`, `scan`, `join`, `dhcp`, `fails` | this check-in's AP (dBm at the scan, channel), the time of each step (ms), failed check-ins before it | wifi_check.c |
+| `rssi`, `ch`, `scan`, `join`, `dhcp`, `fails` | this check-in's AP (dBm at the scan, or the joined AP's own without a scan; channel), the time of each step (ms; `scan` ~20 ms when the remembered AP is joined, 5.3.34), failed check-ins before it | wifi_check.c |
 | `sw`, `usbw`, `ks`, `kfail`, `kon` | since the last good check-in: firmware switches, USB plug wakes, K230 sessions, failed ones, the K230's rails-on time (ms) | metrics.c |
 | `klast`, `kms`, `kago` | the last K230 session: ok 1 / failed 0 / none -1, its length (ms), s since its end | k230_session.c |
 | `kver`, `kup`, `ktdie`, `kheap`, `kheapmin`, `kpages`, `ksago` | the K230's last STATUS: program version, uptime (s), die (0.1 C), kernel heap free and lowest free, free pages (B), s since (-1 = before this boot) | STATUS frame (k230_link.h) |
@@ -2538,6 +2538,35 @@ a wet-looking patch alone is not enough, a soft shadow looks the same in one pic
 
 State 2026-12-15: the pair maker and the report are written and checked on drawn pairs; no net is trained on them
 yet (leakcam-ml/ml-plan.txt R1b).
+
+### 5.3.34 The server's address is a setup parameter; the check-in joins without a scan (DECIDED, user, 2026-12-15)
+
+User (on the cat feeder, which shares this firmware): "setup should include server address", "same for leakcam";
+"you need to optimize wifi in leakcam in a similar way".
+
+- **The server's address, set at setup.** Until 2026-12-15 both BL616 firmwares carried the server as a constant
+  (192.168.1.131:8443); another server meant another build. Now the phone writes `host[:port]` with the Wi-Fi network:
+  BLE characteristic `...0006` (write, authenticated like SSID and passphrase) or the cable's `SERVER <hex>` line
+  (host: letters, digits, `.`, `-`, up to 63; port 1-65535, none = 8443). From the commit on the credential check runs
+  against it; only when that server answers are network and address stored together (flash key `api_addr`, written
+  only when it differs); a failed check leaves the stored one in use. Both firmwares read it (api.c `api_host()`,
+  `api_port()`): check-in, crash upload, OTA, and the K230's uploads (same host, `API_MEDIA_PORT`). The certificate's
+  name is checked as before, whatever the address.
+- **Without it nothing changes:** a board never told one uses the built-in default; the app skips the write on a setup
+  firmware without the characteristic or the line (`ERR CMD`). The app's value is its build setting `BOARD_SERVER`
+  (android/app/build.gradle.kts, `-PleakcamBoardServer=`), the LAN address in both build types. A dotted address is
+  preferred: a name costs a DNS query in every check-in. By hand: `provision server <host[:port]>`; `provision`
+  prints the one in use. A change of server needs a new setup.
+- **The check-in joins at the remembered AP, no scan.** The BL616's own check (wifi_check.c: the presence check-in
+  and the setup's checks) scanned every channel first, ~1.0 s of a ~1.3 s join; the K230 bridge's join already used the
+  remembered AP (test100). Now both share one record (`wifi_ap`, wifi_check.h): the check joins at that channel and
+  BSSID; a join that does not come within 3 s leaves and scans in the same run (wrong channel or BSSID tried on the
+  feeder's bench board: ~0.9 s longer, then the fast path again). Measured on the feeder (same code, 8 check-ins):
+  scan step 1010 -> 22 ms, join ~215 ms. The request is written after the TLS session is up, so `rssi` is the
+  joined AP's (it reads 0 right after a join without a scan).
+- **Not run on the LEAKCAM board yet:** built (full, setup, setup_test, powertest firmwares and the app); the test
+  firmware runs it first (tests/test040/test106 for the setup, test100/test148 for the check-in) when the board is on
+  the bench again.
 
 ### 5.4 K230-BL616 link and time
 

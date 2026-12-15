@@ -5,6 +5,8 @@
 
 #include "FreeRTOS.h"
 
+#include "easyflash.h"
+
 #include "crash_rec.h"
 #include "device_id.h"
 #include "leakcam_version.h"
@@ -29,6 +31,87 @@ static void url_encode(char *out, size_t cap, const char *in, size_t n)
     out[o] = 0;
 }
 
+static char addr_host[64], addr_port[6];
+static bool addr_loaded;
+
+static bool addr_parse(const char *s, size_t n, char host[64], char port[6])
+{
+    const char *colon = memchr(s, ':', n);
+    size_t hl = colon ? (size_t)(colon - s) : n, pl = colon ? n - hl - 1 : 0;
+    if (hl < 1 || hl > 63 || (colon && (pl < 1 || pl > 5)))
+        return false;
+    for (size_t i = 0; i < hl; i++) {
+        char c = s[i];
+        if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '-'))
+            return false;
+    }
+    unsigned long v = 0;
+    for (size_t i = 0; i < pl; i++) {
+        if (colon[1 + i] < '0' || colon[1 + i] > '9')
+            return false;
+        v = v * 10 + (unsigned long)(colon[1 + i] - '0');
+    }
+    if (colon && (v < 1 || v > 65535))
+        return false;
+    memcpy(host, s, hl);
+    host[hl] = 0;
+    if (colon)
+        snprintf(port, 6, "%lu", v);
+    else
+        snprintf(port, 6, "%s", API_PORT_DEFAULT);
+    return true;
+}
+
+void api_addr_reload(void)
+{
+    char v[API_ADDR_CAP];
+    size_t saved = 0;
+    size_t n = ef_get_env_blob(API_ADDR_KEY, v, sizeof(v), &saved);
+    if (saved == 0 || saved > sizeof(v) || !addr_parse(v, n, addr_host, addr_port)) {
+        snprintf(addr_host, sizeof(addr_host), "%s", API_HOST_DEFAULT);
+        snprintf(addr_port, sizeof(addr_port), "%s", API_PORT_DEFAULT);
+    }
+    addr_loaded = true;
+}
+
+const char *api_host(void)
+{
+    if (!addr_loaded)
+        api_addr_reload();
+    return addr_host;
+}
+
+const char *api_port(void)
+{
+    if (!addr_loaded)
+        api_addr_reload();
+    return addr_port;
+}
+
+bool api_addr_use(const char *s, size_t n)
+{
+    char h[64], p[6];
+    if (!addr_parse(s, n, h, p))
+        return false;
+    memcpy(addr_host, h, sizeof(addr_host));
+    memcpy(addr_port, p, sizeof(addr_port));
+    addr_loaded = true;
+    return true;
+}
+
+bool api_addr_store(void)
+{
+    char now[API_ADDR_CAP], old[API_ADDR_CAP];
+    size_t saved = 0;
+    int n = snprintf(now, sizeof(now), "%s:%s", api_host(), api_port());
+    size_t o = ef_get_env_blob(API_ADDR_KEY, old, sizeof(old), &saved);
+    if (saved == (size_t)n && o == (size_t)n && memcmp(old, now, (size_t)n) == 0)
+        return true;                         /* the same address: no flash write */
+    if (saved == 0 && !strcmp(api_host(), API_HOST_DEFAULT) && !strcmp(api_port(), API_PORT_DEFAULT))
+        return true;                         /* never set and still the default: nothing to keep */
+    return ef_set_env_blob(API_ADDR_KEY, now, (size_t)n) == EF_NO_ERR;
+}
+
 /* the check-in's form: what the board is (the network, its image and version) and its metrics (metrics.h), written
  * when the request goes out, so this run's Wi-Fi figures are in it */
 static char poll_ssid[3 * 32 + 1];
@@ -48,7 +131,7 @@ void api_poll_target(struct wifi_check_target *t, char *path, const char *ssid, 
     url_encode(poll_ssid, sizeof(poll_ssid), ssid, ssid_len);
     metrics_sample();                        /* the sensors before the radio starts: quiet rails */
     snprintf(path, API_PATH_CAP, "/v1/poll?id=%s", device_id());
-    *t = (struct wifi_check_target){ API_HOST, API_PORT, path, 200, body, body_cap, true, NULL, poll_form, NULL, NULL };
+    *t = (struct wifi_check_target){ api_host(), api_port(), path, 200, body, body_cap, true, NULL, poll_form, NULL, NULL };
 }
 
 /* at most 16 backtrace words: the request stays inside wifi_check.c's 768 bytes */
@@ -74,6 +157,6 @@ bool api_crash_target(struct wifi_check_target *t, char *path, char *form, uint3
     if (n <= 0 || n >= API_CRASH_FORM_CAP)
         vAssertCalled();                     /* the fields' sizes are fixed: a build-time mistake */
     *count = i.count;
-    *t = (struct wifi_check_target){ API_HOST, API_PORT, path, 200, NULL, 0, true, form };
+    *t = (struct wifi_check_target){ api_host(), api_port(), path, 200, NULL, 0, true, form };
     return true;
 }

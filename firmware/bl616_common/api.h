@@ -17,10 +17,29 @@
  * 2026-11-12: its 2.4 GHz Wi-Fi limited the video uploads); the product takes the
  * address from the K230 agent later (DESIGN 5.1). The boards' port is mTLS only (tls_link.h, server/mtls.go): the
  * server's name in its certificate is checked (TLS_SERVER_NAME), whatever the address */
-#define API_HOST "192.168.1.131"
-#define API_PORT "8443"
+#define API_HOST_DEFAULT "192.168.1.131"
+#define API_PORT_DEFAULT "8443"
 #define API_MEDIA_PORT "8090"   /* server/main.go Addr: the K230's uploads (media, the leak check's pictures); the
                                  * mTLS port has no such routes */
+
+/* THE SERVER'S ADDRESS is a setup parameter (user 2026-12-15, for the feeder and "same for leakcam": "setup should
+ * include server address"; DESIGN.md 5.3.34): the phone writes "host[:port]" with the Wi-Fi network (provision.c: BLE
+ * characteristic 6, the cable's SERVER line), the credential check runs against it and it is stored with the
+ * credentials, flash key api_addr. Both firmwares read it there; a board set up before this (no key) uses the
+ * defaults above. The port is the boards' mTLS port; the K230's uploads go to the same host on API_MEDIA_PORT. A
+ * dotted address costs no DNS query per check-in; a name works too (lwip_getaddrinfo) */
+#define API_ADDR_KEY "api_addr"
+#define API_ADDR_CAP 70                      /* "host:port", host up to 63 */
+/* the address in use: the stored one, else the default (read from flash at the first call) */
+const char *api_host(void);
+const char *api_port(void);
+/* another address from now on, in RAM (the check of a setup runs against it): "host[:port]", host of letters,
+ * digits, '.', '-' (1-63), port 1-65535 (none: the default's). false and nothing changed when it is not that */
+bool api_addr_use(const char *s, size_t n);
+/* the address in use into flash (written only when it differs); false: the write failed */
+bool api_addr_store(void);
+/* back to what flash holds (a setup's check failed) */
+void api_addr_reload(void);
 
 /* the check-in for this device (POST /v1/poll?id=<id>, the form ssid=<ssid>&<image>=<version>&<metrics.h's>: the
  * SSID for the app, never the passphrase), 200 expected; reads the sensors now (metrics_sample()); path (>=
