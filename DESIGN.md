@@ -2512,6 +2512,33 @@ User: "neural net should also output some rect where to look for leak along its 
 - **Cost:** a few hundred weights on the shared features (a 1x1 conv + pooling + dense 5); the server returns it with
   the verdict (check answer and leak record: `rect` per camera, absent when the score is below 0.5).
 
+### 5.3.33 Growing water is the change nets' first use case; shadows are told apart by how they move (DECIDED, user, 2026-12-15)
+
+User: "add shadow training to teach net separating water from shadows and especially moving water from moving
+shadows"; "they move differently"; "5 minutes will not move shadown by much, while leak will grow"; "in constant
+light shadows alwayts stay same"; "growing water traning should be priority! becase this is the most im0portant
+use caqse, add to design".
+
+**Decided.** A leak is water that grows. That is what the change nets (5.3.29) are trained and judged on first;
+a wet-looking patch alone is not enough, a soft shadow looks the same in one picture.
+
+- **Water** stays where it was and spreads: wet in the earlier picture, wet over a larger area in the later one.
+  The change is the newly wet area. Seconds to minutes apart (the follow-ups, 5.3.26) a leak has grown.
+- **A shadow** never grows from its own place. In constant light (the follow-ups: the same lamp, minutes apart)
+  it is the same in both pictures. When the light changed (slots hours apart) it appears, leaves, or slides as a
+  whole and leaves nothing behind; minutes apart it has hardly moved.
+- **Training (leakcam-ml/lib/scenes.py, ML.txt 4.21):** half of the water pairs (most of them for the short-gap
+  net, `LEAKCAM_GAP=short`) have the water in the earlier picture already, smaller; only the newly wet cells are
+  the change. Shadows, soft and sharp-edged, are never a change: the same in both pictures when the light is
+  the same, else in one only or slid; a share of the water pairs carries a shadow too.
+- **Judged on:** grown leaks found (the report's GROWN line) first; then new leaks; shadow pairs that would alarm
+  (the same shadow, a slid one, one beside a leak).
+- **The follow-ups (5.3.26) are where this decides an alarm:** a candidate that has not grown at the follow-ups is
+  not a leak; one that grows is. Not built on the server yet.
+
+State 2026-12-15: the pair maker and the report are written and checked on drawn pairs; no net is trained on them
+yet (leakcam-ml/ml-plan.txt R1b).
+
 ### 5.4 K230-BL616 link and time
 
 - **The UART carries session control.** UART1 at 2 Mbaud 8N1 (stable; 4 Mbaud lost short writes, tests/test039), frames `$<seq>,<CMD>[,args]*XX`
