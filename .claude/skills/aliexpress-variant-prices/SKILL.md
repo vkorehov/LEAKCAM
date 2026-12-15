@@ -1,6 +1,6 @@
 ---
 name: aliexpress-variant-prices
-description: Work out the REAL landed cost of a part - the true per-variant AliExpress price (search pages only ever publish the cheapest variant, which is routinely sold out or the wrong option) AND the EU-distributor price it must be compared against, because since 2026-07-01 every non-EU consignment pays EUR 3 per customs tariff line. Drives the user's own logged-in Chromium over the DevTools protocol. Use when asked to source a part, compare listings, find the cheapest module/cable/connector/battery, check whether buying from China still pays, or when a quoted price turns out not to match what the user sees. Companion to `find-cheapest-part` (LCSC/JLCPCB) and `jlcpcb-parts-cart` (same Chromium pattern). Scripts in ~/k230d-hw/LEAKCAM/tools/ali-research. Reference run 2026-09-20/21: LEAKCAM camera + RF sourcing; OV5647 222 deg found at EUR 8.93 against EUR 18.09 for the identical variant.
+description: Work out the REAL landed cost of a part - the true per-variant AliExpress price (search pages only ever publish the cheapest variant, which is routinely sold out or the wrong option) AND the EU-distributor price it must be compared against, because since 2026-07-01 every non-EU consignment pays EUR 3 per customs tariff line. Drives the user's own logged-in Chromium over the DevTools protocol. Use when asked to source a part, compare listings, find the cheapest module/cable/connector/battery, check whether buying from China still pays, or when a quoted price turns out not to match what the user sees. Companion to `find-cheapest-part` (LCSC/JLCPCB) and `jlcpcb-parts-cart` (same Chromium pattern). Scripts in ~/k230d-hw/LEAKCAM/tools/ali-research. Reference run 2026-09-20/21: LEAKCAM camera + RF sourcing; OV5647 222 deg found at EUR 8.93 against EUR 18.09 for the identical variant. Also searches DEPO (online.depo.lv, the Latvian DIY chain; invisible to web search) through the same browser: use it before saying a hardware-shop item (drill bit, rod, screws, tools) cannot be bought locally in Latvia.
 ---
 
 # Real landed cost: AliExpress variant price vs EU distributor
@@ -30,6 +30,7 @@ node ali_search.js "ov5647 camera module degree" --pages 2 --max 12 --match "ov5
 node ali_search.js "ntc thermistor" --match "ntc" --ship-from ES    # EU warehouse only
 node ali_item.js 1005003352074982                                   # EVERY variant, price, stock
 node eu_search.js "NTC 10K 3435" --vendor farnell --max 5           # EU distributor comparison
+node eu_search.js "urbis metālam 5mm" --vendor depo --max 10         # DEPO (Latvian DIY chain), same-day pickup
 node ali_consolidate.js bom.txt --pages 1 --cands 5                 # group a BOM by SELLER
 ```
 
@@ -166,6 +167,21 @@ Traps:
 - **tme** - PARTIALLY WORKING. Renders and consent dismisses, but rows lazy-load and the
   account defaults to "USD net" even on `/lv/`. Fix: set EUR once in the TME UI (profile
   persists), raise the wait, re-probe selectors (not `tr[data-productid]`).
+- **depo** - working (2026-12-15). `online.depo.lv` is a JS app (GraphQL behind `/search/<query>`): web search
+  and curl see nothing of its catalogue, so "not found by web search" says nothing about Depo - **always search it
+  through the browser** before telling the user a hardware-shop item cannot be had locally (user, 2026-12-15, after
+  two web searches came back empty). `./ali-chromium.sh 9223 https://online.depo.lv/` opens it; the script accepts
+  the cookie banner itself ("Akceptēt visu"). Rules learned:
+  - Query in Latvian, few plain words, the size as `5mm`: "urbis metālam 5mm" works, "urbis metālam 5.0",
+    "cilindriskā tapa", "štifts 5", "tērauda stienis 5mm" return nothing; a standard number ("DIN 7") matches
+    unrelated goods. Results are not filtered by size: grep the lines for it.
+  - Prices EUR with VAT per `gab` (piece) / `iepak` (pack) / `kompl` (set), a quantity price after "un vairāk".
+    "Ir pieejams" = in stock at the store in the page header (default Rīga, Krasta iela 36), "Citā veikalā" = only
+    in another store.
+  - Depo has no precision parts (no dowel pins, no ground rod). Stand-ins it does sell: an HSS drill bit as a
+    ground h8 shaft (5 mm Jasper EUR 0.61, https://online.depo.lv/product/78462; measure the shank first).
+  - Not part of `--vendor all` (it is a DIY shop, not a component distributor): name it.
+- `node` is not on PATH in tool shells: `~/.nvm/versions/node/v22.14.0/bin/node`.
 - Not yet implemented: Mouser, Digi-Key, Reichelt, Distrelec. All have the same shape -
   add a `{url, scrape}` entry to `VENDORS`.
 - `dismissConsent` must click **inside `page.evaluate`**. `elementHandle.click()` HANGS

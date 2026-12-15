@@ -2,7 +2,7 @@
 // Search EU distributors (no customs, no EUR 3 per-tariff-line duty) through the
 // logged-in Chromium, so an AliExpress price can always be compared like-for-like.
 //
-//   node eu_search.js "NTC 10K 3435" [--vendor farnell|tme|all] [--max N] [--json]
+//   node eu_search.js "NTC 10K 3435" [--vendor farnell|tme|depo|all] [--max N] [--json]
 //
 // Since 2026-07-01 every non-EU consignment pays EUR 3 per customs tariff LINE, so a
 // EUR 0.59 AliExpress pigtail really costs EUR 3.59 unless something else in the order
@@ -16,7 +16,7 @@ const val = (f, d) => { const i = args.indexOf(f); return i < 0 ? d : args[i + 1
 const vendor = (val("--vendor", "all") || "all").toLowerCase();
 const max = parseInt(val("--max", "8"), 10);
 const query = args.filter((a, i) => !a.startsWith("--") && !(i > 0 && args[i - 1].startsWith("--"))).join(" ");
-if (!query) { console.error('usage: eu_search.js "query" [--vendor farnell|tme|all] [--max N] [--json]'); process.exit(2); }
+if (!query) { console.error('usage: eu_search.js "query" [--vendor farnell|tme|depo|all] [--max N] [--json]'); process.exit(2); }
 
 // lv.farnell.com renders EUR for a Latvian account. NOTE: since 2026-07-01 Farnell
 // requires a valid EU VAT number on the account for some EU delivery options.
@@ -54,6 +54,26 @@ const VENDORS = {
       });
       return out;
     }
+  },
+  // DEPO (Latvian DIY chain), online.depo.lv: a JS app, invisible to web search and curl (2026-12-15: two web
+  // searches found nothing of its catalogue). Search page /search/<query>; the page fills from POST /graphql
+  // (productVariations). Prices EUR with VAT, per piece / pack as the card says; "Ir pieejams" = in stock at the
+  // store chosen in the page's header. Search in Latvian ("tapa", "urbis metālam 5"); not part of --vendor all.
+  depo: {
+    url: q => `https://online.depo.lv/search/${encodeURIComponent(q)}`,
+    scrape: () => {
+      const out = [], seen = new Set();
+      document.querySelectorAll('a[href*="/product/"]').forEach(a => {
+        if (seen.has(a.href)) return;
+        let card = a;
+        for (let i = 0; i < 8 && card && !/€/.test(card.innerText || ""); i++) card = card.parentElement;
+        if (!card || (card.innerText || "").length > 400) return;
+        seen.add(a.href);
+        const t = card.innerText.replace(/\s*\n\s*/g, " | ").trim();
+        out.push({ price: (t.match(/\d+[.,]\d{2}\s*\|?\s*€\/\S+/) || [""])[0].replace(/\s*\|\s*/g, " "), desc: t.slice(0, 170), url: a.href });
+      });
+      return out;
+    }
   }
 };
 
@@ -63,7 +83,7 @@ async function dismissConsent(pg) {
   try {
     return await pg.evaluate(() => {
       const cands = [...document.querySelectorAll('button,a,[role="button"]')];
-      const hit = cands.find(e => /accept|agree|allow all|piekr/i.test(e.innerText || e.id || ""));
+      const hit = cands.find(e => /accept|agree|allow all|piekr|akceptēt visu/i.test(e.innerText || e.id || ""));
       if (hit) { hit.click(); return true; }
       return false;
     });
@@ -73,7 +93,7 @@ async function dismissConsent(pg) {
 (async () => {
   const b = await p.connect({ browserURL: `http://127.0.0.1:${PORT}`, defaultViewport: null });
   const pg = await b.newPage();
-  const names = vendor === "all" ? Object.keys(VENDORS) : [vendor];
+  const names = vendor === "all" ? Object.keys(VENDORS).filter(n => n !== "depo") : [vendor];
   const results = {};
   for (const n of names) {
     const v = VENDORS[n];
