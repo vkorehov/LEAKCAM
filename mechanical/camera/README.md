@@ -63,6 +63,7 @@ Camera Module 3 has a bigger 10.9 mm can): the part is built from these numbers.
 | What | Measured |
 |---|---|
 | Board | 24.49 x 23.36 mm (smaller than the 222 degree board's 25.03 x 24.3) |
+| Mounting holes, centre to centre | 20.73 along the 24.49 edge x 12.33 along the 23.36 edge (222 degree board: 20.8 x 13.5) |
 
 ## Handling rules (2026-11-11, the first 222 degree unit failed)
 
