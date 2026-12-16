@@ -927,10 +927,13 @@ def main():
                 os.remove(fp_)
         report["shell"] = {}
         voids = {}
-        import camera_af120                  # the AF-120 camera's seat stays solid (its board 0.96 mm under the skin; the
+        import camera_af120                  # the AF-120 camera's seat stays solid (its board 3.3 mm under the skin; the
         for part, piece, other, walls in (("base", base, cover, walls_b), ("cover", cover, base, walls_c)):   # cuts: build_*.py)
+            seat = camera_af120.keep(part)
+            for s_ in (clamp_room[part] if P.get("leds") else []):   # but not in the LED clamps' ways: the seat
+                seat = seat - s_                                    # outlasts them (keep_extra) and clamp_3 / clamp_2
             h, pieces = hollow(form0, piece, other, part, P["shell"], list(walls) + user_fills[part] + (led_bosses[part] if P.get("leds") else []) +
-                               [camera_af120.keep(part)],
+                               [seat],                              # clashed in fit.SLDASM (0.9 / 2.0 mm3, 2026-12-16)
                                clamp_room[part] if P.get("leds") else [], support_boxes if part == "base" and P.get("leds") else [],
                                side_force[part])
             b.export_step(h, os.path.join(a.out, f"shell_{part}.step"))
