@@ -1,23 +1,22 @@
 """Build mechanical/enclosure/cover.SLDPRT: the ABS top part over the board, the two cells and the
-top camera. Run on the SolidWorks PC, after clips.py (seam lip, seam screws), through the solidworks-mcp run_python tool (it provides sw,
+top camera (the motorised-focus AF-120, camera_af120.py). Run on the SolidWorks PC, after clips.py (seam lip, seam screws), through the solidworks-mcp run_python tool (it provides sw,
 get, nothing, byref_int), like build_base.py, whose coordinates it shares:
 
   main board (MIFA.step x, y, z) -> X = x - 42.25, Y = -z, Z = y - 32.5; board back at Y 1.6
   cells (LiPo_503450, measured 53.0 x 35.0 x 5.3 with protection board and wires) lie on the board
     back, protection-board end at the board's camera-end edge (Z -32.5), far end Z 20.5 (board y 53.0,
     short of the antenna at y ~55)
-  top camera (Arducam_B0370 x, y, z) -> X = x, Y = CAM2_BACK - z, Z = y + 1.1 + CAM_Z
-    back to back with the bottom camera on the same axis, lens up through the top
+  top camera: its pose from mechanical/camera/af120_poses.json (camera_af120.py cuts it: camera_cover.step), the bottom
+    camera's point-symmetric twin, its can's square aligned with the bottom one's
 
-The cover sits on the base's top face (Y 4.7, the probe wires' centre height). Assembly: cells in their bed; top camera into its
-pocket with four M2 screws from its back into the cover; J4 flex from the board up the camera-end
-riser, over the cells into the camera connector; probe wires laid into their channels and tubes glued in; cover onto the base.
+The cover sits on the base's top face (Y 4.7, the probe wires' centre height). Assembly: cells in their bed; the top camera's can through its square
+opening from inside (it stops on the corner chamfer, a drop of glue), the board onto its three pegs and one M2x5
+thread-forming screw from its back; J4 flex from the board up the camera-end riser, over the cells (the route into the
+AF-120's connector is still open, 2026-12-16); probe wires laid into their channels and tubes glued in; cover onto the base.
 """
 M = 0.001
 PATH = r"C:\hw\LEAKCAM\mechanical\enclosure\cover.SLDPRT"
 
-END_CAM, END_ANT = -39.5, 37.3                          # as the base
-CAM_Z = (END_CAM + END_ANT) / 2
 PARTING = 4.7                                           # base top face: the probe wires' centre height
 OUTER_X, POCKET_X = 19.55, 18.45                        # as the base
 BED = 6.6                                               # cells' lowest point: 0.2 over S1-S3 (4.8 on the board back)
@@ -27,27 +26,11 @@ CELL_GAP = 0.7                                          # between the cells: the
 # up the lower cell's +X side, bent over it: the head lies in the cells' gap; the cell wires pass outside
 CELL_TOP = BED + CELL_T + CELL_GAP + CELL_T             # 17.9
 PCM_END = -32.5 + 10.2                                  # protection board: Z -32.5 .. -22.3
-HEADS = 1.9                                             # screw heads on the camera back over the cells: the holder screws (M2 pan, 1.6) + 0.3
-CAM2_BACK = CELL_TOP + HEADS                            # 19.8: right over the cells (holder screw heads 0.3 off); the form's
-                                                        # crater is round the lens there (lens_raise_mm 0); estimated lens
-CAM_T, FLANGE, BARREL, CEIL = 2.38232, 3.0, 2.2, 1.82   # as the bottom camera and the base floor
-LEDGE = CAM2_BACK + CAM_T                               # camera board lens-side face rests here
-BARREL_END = LEDGE + FLANGE + BARREL
-TOP = BARREL_END + CEIL                                 # 33.9: the old top over the barrel
-LENS_THREAD = 12.5 / 2
-LENS_BORE = 8.1                                         # past the old top: round the lens body (Ø15), up to the crater
-CAM_PILOT = 3.5                                         # camera screw pilot depth: M2x5 through the 2.4 board leaves 2.6 of
-                                                        # thread, 0.9 spare; >= 1 mm of plastic past the tip
-CAM_SCREWS = [(10.5, -7.52), (-10.5, -7.52), (10.5, 4.98), (-10.5, 4.98)]   # camera x, y of its Ø2.2 holes
-# The camera fits both ways round: as modelled and rotated 180 degrees about the lens axis (DESIGN.md "Camera
-# orientation", bugs/bug-005: rev 1 J4/J5 need it rotated with the standard cable). Rotated, camera y -> -2.2 - y:
-# the board spans y -9.18..14.68, its FFC connector y 10.2..15.4 (opening towards the antenna end), the holes move
-# 0.34 mm (y -7.18, 5.32). One pilot per hole half way between: 0.17 off either, inside the Ø2.2 hole's clearance.
-PILOTS = [(10.5, -7.35), (-10.5, -7.35), (10.5, 5.15), (-10.5, 5.15)]
-FFC_ROT = (9.9, 15.7 + 2.5)     # rotated connector pocket, camera y; 2.5 past it for the flex's turn round the board
-                                # edge into the connector (it comes from under the camera: S route, camera/README.md)
-FLEX_X = (-9.1, 8.4)                                    # J4 (x 33.8-49.3) and the camera FFC, as the base channel
-FLEX_TOP = CAM2_BACK + 4.39 + 0.3                       # over the camera's FFC connector
+OLD_CONN_Z = -16.6                                      # where the old (B0370) camera's connector was: the flex channel
+                                                        # still ends there; the AF-120's connector route is open (2026-12-16)
+CAMERA_STEP = r"C:\hw\LEAKCAM\mechanical\enclosure\camera_{}.step"   # camera_af120.py: pocket, can way, flex, pilot
+FLEX_X = (-9.1, 8.4)                                    # J4 (x 33.8-49.3), as the base channel
+FLEX_TOP = 24.49                                        # over the old camera's FFC connector
 RISER_TOP, FLEX_RAMP = 21.19, (-30.0, -17.9)            # the J4 riser stays low (the form is low at the end: 3.5 over the
                                                         # cells), then the ramp up to the camera's connector, Z
 MIC = (15.32, -29.94)                                   # U13 port hole (57.57, 2.56), opens on the board back
@@ -63,10 +46,6 @@ RAILS = [(16.4, CRADLE_X), (-CRADLE_X, -16.4)]          # alignment rails into t
 RAIL_Z, RAIL_BOTTOM = (-32.6, -28.75), 2.7                # 0.2 off the base pocket's end (Z -32.8)
 BOARD_HOLE = (-15.64, -6.64)                            # main board Ø2.6 hole: the board screw holds the cradle
 SCREW_HEAD_FLOOR = BED - 1.25                           # its button head (1.1) 0.15 under the flat cell, 0.6 cradle under it
-
-
-def cz(y):                # camera y -> base Z
-    return y + 1.1 + CAM_Z
 
 
 for d in get(sw, "GetDocuments") or ():
@@ -131,25 +110,9 @@ feature("J4 flex riser", dict(rects=[(FLEX_X[0], -37.5, FLEX_X[1], -32.7)]), lam
 feature("Flex channel over the cells", dict(rects=[(FLEX_X[0], -37.5, FLEX_X[1], FLEX_RAMP[0])]),
         lambda: span(CELL_TOP + 0.2, RISER_TOP), f"Y {CELL_TOP + 0.2:.1f}..{RISER_TOP:.2f}")
 rp_feature("Flex channel ramp", [(FLEX_RAMP[0], CELL_TOP + 0.2), (FLEX_RAMP[0], RISER_TOP), (FLEX_RAMP[1], FLEX_TOP),
-                                 (cz(-16.6), FLEX_TOP), (cz(-16.6), CELL_TOP + 0.2)], FLEX_X[0], FLEX_X[1], False,
-           f"up to the camera's connector, Y {FLEX_TOP:.2f} at Z {FLEX_RAMP[1]}")
-feature("Camera board pocket", dict(rects=[(-12.8, cz(-17.2), 12.8, cz(15.0))]), lambda: span(CELL_TOP + 0.2, LEDGE),
-        f"X +-12.8 Y ..{LEDGE:.2f}: the board either way round")
-feature("Holder pocket", dict(rects=[(-7.3, CAM_Z - 6.8, 7.3, CAM_Z + 6.8)]), lambda: span(LEDGE - 0.1, LEDGE + FLANGE),
-        f"Y ..{LEDGE + FLANGE:.2f}")
-feature("Holder ear pocket", dict(rects=[(-11.3, CAM_Z - 2.3, 11.3, CAM_Z + 2.3)]), lambda: span(LEDGE - 0.1, LEDGE + FLANGE),
-        f"Y ..{LEDGE + FLANGE:.2f}")
-feature("Camera FFC pocket", dict(rects=[(-9.1, cz(-17.9), 9.1, cz(-12.1))]), lambda: span(CELL_TOP + 0.2, FLEX_TOP),
-        f"Y ..{FLEX_TOP:.2f}")
-feature("Camera FFC pocket, rotated", dict(rects=[(-9.1, cz(FFC_ROT[0]), 9.1, cz(FFC_ROT[1]))]),
-        lambda: span(CELL_TOP + 0.2, FLEX_TOP), f"Y ..{FLEX_TOP:.2f}, with the flex's turn past it")
-feature("Barrel hole", dict(circles=[(0, CAM_Z, 7.3)]), lambda: span(CELL_TOP + 0.2, BARREL_END),
-        f"R 7.3 Y ..{BARREL_END:.2f}")
-feature("Lens thread hole", dict(circles=[(0, CAM_Z, LENS_THREAD)]), lambda: span(BARREL_END - 0.1),
-        f"R {LENS_THREAD} Y {BARREL_END:.2f}..")
-feature("Lens bore", dict(circles=[(0, CAM_Z, LENS_BORE)]), lambda: span(TOP), f"R {LENS_BORE} from Y {TOP:.2f} out: the lens body")
-feature("Camera screw pilots", dict(circles=[(x, cz(y), 0.8) for x, y in PILOTS]), lambda: span(LEDGE - 0.1, LEDGE + CAM_PILOT),
-        f"4x Ø1.6 Y {LEDGE:.2f}..{LEDGE + CAM_PILOT:.2f} (M2x5 thread-forming, button head)")
+                                 (OLD_CONN_Z, FLEX_TOP), (OLD_CONN_Z, CELL_TOP + 0.2)], FLEX_X[0], FLEX_X[1], False,
+           f"up to the old camera's connector, Y {FLEX_TOP:.2f} at Z {FLEX_RAMP[1]}")
+cut_bodies(CAMERA_STEP.format("cover"), "Camera (AF-120)")   # its seat is kept by the hollow (form_model.py)
 feature("Mic slot", dict(rects=[(POCKET_X - 0.1, MIC[1] - MIC_SLOT / 2, SKIN_OUT, MIC[1] + MIC_SLOT / 2)]),
         lambda: span(PARTING, MIC_TOP), f"the cradle's mic slot out through the +X wall, Y {PARTING}..{MIC_TOP}, open to the seam")
 # the cover holds neither the cells nor the board (the cells are glued to the cradle and to each other,

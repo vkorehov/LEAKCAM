@@ -20,7 +20,7 @@ No plane comes within 1 mm of the interior keep-outs KEEP (a plane that would is
 report says by how much). The form is frozen: a change here must leave form_outer.step identical.
 
 shell: each part is the 2 mm skin (its inner surface follows the outer) plus a band along the parting and
-a few simple structures (keep_base / keep_cover: the camera blocks, the board floor and pocket walls, the
+a few simple structures (the camera seats from camera_af120.py; keep_base / keep_cover: the board floor and pocket walls, the
 plate over the cells, screw bosses, USB-C blocks) and the legs' grips; everything else inside the skin is
 hollow (ribs where the user names them).
 
@@ -922,8 +922,10 @@ def main():
                 os.remove(fp_)
         report["shell"] = {}
         voids = {}
-        for part, piece, other, walls in (("base", base, cover, walls_b), ("cover", cover, base, walls_c)):
-            h, pieces = hollow(form0, piece, other, part, P["shell"], list(walls) + user_fills[part] + (led_bosses[part] if P.get("leds") else []),
+        import camera_af120                  # the AF-120 camera's seat stays solid (its board 0.96 mm under the skin; the
+        for part, piece, other, walls in (("base", base, cover, walls_b), ("cover", cover, base, walls_c)):   # cuts: build_*.py)
+            h, pieces = hollow(form0, piece, other, part, P["shell"], list(walls) + user_fills[part] + (led_bosses[part] if P.get("leds") else []) +
+                               [camera_af120.keep(part)],
                                clamp_room[part] if P.get("leds") else [], support_boxes if part == "base" and P.get("leds") else [],
                                side_force[part])
             b.export_step(h, os.path.join(a.out, f"shell_{part}.step"))

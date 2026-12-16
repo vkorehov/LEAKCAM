@@ -441,10 +441,10 @@
  "shell": {
   "base": {
    "pieces": 1,
-   "hollow_mm3": 44267,
+   "hollow_mm3": 47257,
    "joined": [
     [
-     7,
+     2,
      "X-",
      0.5
     ]
@@ -452,7 +452,7 @@
   },
   "cover": {
    "pieces": 1,
-   "hollow_mm3": 66529,
+   "hollow_mm3": 69803,
    "joined": []
   }
  }
