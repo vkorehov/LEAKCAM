@@ -49,7 +49,8 @@
    7.0,
    1.7
   ],
-  "led_drop_mm": 3.8
+  "led_drop_mm": 3.8,
+  "camera_flat_y_mm": -19.0
  },
  "grooves": false,
  "symmetry": "point",

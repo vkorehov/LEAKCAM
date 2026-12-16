@@ -6,7 +6,8 @@
   8.26,
   3.18,
   8.04,
-  2.12
+  2.12,
+  0.0
  ],
  "pair_lift_by": [
   [
@@ -86,6 +87,18 @@
     13.6,
     -7.2,
     37.6
+   ],
+   [
+    -12.8,
+    27.4,
+    -17.2
+   ]
+  ],
+  [
+   [
+    -12.8,
+    -12.4,
+    -17.2
    ],
    [
     -12.8,
@@ -200,8 +213,8 @@
   }
  ],
  "parting": {
-  "base_mm3": 72659,
-  "cover_mm3": 104045
+  "base_mm3": 71327,
+  "cover_mm3": 102713
  },
  "leds": [
   {
@@ -211,7 +224,7 @@
     0.0,
     -0.94
    ],
-   "area": 697,
+   "area": 613,
    "tries": 0,
    "failed": {
     "star": 0,
@@ -224,11 +237,28 @@
   {
    "lens": 1,
    "facet_facing": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "area": 729,
+   "tries": 47,
+   "failed": {
+    "star": 0,
+    "view": 47,
+    "avoid": 0,
+    "skin": 0,
+    "part": 0
+   }
+  },
+  {
+   "lens": 1,
+   "facet_facing": [
     -0.41,
     0.0,
     0.91
    ],
-   "area": 893,
+   "area": 829,
    "tries": 0,
    "failed": {
     "star": 0,
@@ -283,7 +313,7 @@
     0.0,
     -0.91
    ],
-   "area": 893,
+   "area": 829,
    "tries": 0,
    "failed": {
     "star": 0,
@@ -296,11 +326,28 @@
   {
    "lens": -1,
    "facet_facing": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "area": 729,
+   "tries": 47,
+   "failed": {
+    "star": 0,
+    "view": 47,
+    "avoid": 0,
+    "skin": 0,
+    "part": 0
+   }
+  },
+  {
+   "lens": -1,
+   "facet_facing": [
     -0.34,
     0.0,
     0.94
    ],
-   "area": 697,
+   "area": 613,
    "tries": 0,
    "failed": {
     "star": 0,
@@ -441,7 +488,7 @@
  "shell": {
   "base": {
    "pieces": 1,
-   "hollow_mm3": 47257,
+   "hollow_mm3": 44590,
    "joined": [
     [
      2,
@@ -452,7 +499,7 @@
   },
   "cover": {
    "pieces": 1,
-   "hollow_mm3": 69803,
+   "hollow_mm3": 67132,
    "joined": []
   }
  }

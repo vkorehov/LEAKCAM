@@ -14,10 +14,12 @@ and pitch (leaning along it) and set offset_mm outside the interior; two end pla
 own two tilts. With no two faces parallel the body tapers and twists. Each lens sits in a crater:
 crater.facets planes falling at crater.slope_deg from its front glass rim (21.5 keeps the 222 deg
 fisheye's view clear), the top and bottom faces reaching the lens bodies' ends so the lenses are
-buried to the glass.
+buried to the glass. Since 2026-12-16 crater.camera_flat_y_mm adds a flat square to the camera axis over each
+crater's peak (bottom at that Y, the top its twin): the AF-120 cameras come out of it (camera_af120.py).
 
 No plane comes within 1 mm of the interior keep-outs KEEP (a plane that would is pushed out, and the
-report says by how much). The form is frozen: a change here must leave form_outer.step identical.
+report says by how much). The form is frozen: a change here must leave form_outer.step identical (changes only with the user's approval;
+the last, 2026-12-16: the camera flat).
 
 shell: each part is the 2 mm skin (its inner surface follows the outer) plus a band along the parting and
 a few simple structures (the camera seats from camera_af120.py; keep_base / keep_cover: the board floor and pocket walls, the
@@ -204,6 +206,9 @@ def form_solid(P, report):
         master = [planes[i] for i, nm in enumerate(list(P["faces"]) + list(P["ends"]))
                   if nm in P.get("masters", ["bottom", "side_nx", "camera"])]
         master += [(p, n) for v, p, n in craters if v < 0]
+        if "camera_flat_y_mm" in P["crater"]:              # a flat square to the camera axis over the bottom crater's
+            master.append((np.array([0.0, P["crater"]["camera_flat_y_mm"], LENS_Z]), np.array([0.0, -1.0, 0.0])))
+            # peak, where the AF-120 can comes out (user, 2026-12-16: "more flatter surface ... more area"); twin below
         planes, report["pair_lift_mm"] = [], []
         for p, n in master:
             lift = max(outside_keep(p, n)[1], outside_keep(2 * c - p, -n)[1])

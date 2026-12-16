@@ -15,8 +15,8 @@ holder 22 x 14 mm z -7.58..-2.38, lens z -16.58..-7.58 (z negative towards the l
 
 ## Both orientations (2026-10-24; not for the motorised-focus cameras)
 
-Since 2026-12-16 (user) the AF-120 cameras fit **one way round only** (section "Placement of the motorised-focus
-cameras" below): turned 180 degrees the off-centre board would cross the skin. What follows is the rule for the old
+Since 2026-12-16 (user) the AF-120 cameras are placed **one way round only** (section "Placement of the
+motorised-focus cameras" below). What follows is the rule for the old
 222 degree / B0370 boards. The enclosure took each camera as modelled and rotated 180 degrees about the lens axis (camera y -> -2.2 - y;
 DESIGN.md "Camera orientation", bugs/bug-005). Rotated, the FFC connector sits at the antenna-end edge and the flex
 runs under the camera and turns round that edge into it (S route): ~83 mm cable for the top camera (J4), ~70 mm for
@@ -78,31 +78,40 @@ Camera Module 3 has a bigger 10.9 mm can): the part is built from these numbers.
 
 ## Placement of the motorised-focus cameras (2026-12-16)
 
-`place_af120.py` (build123d venv; ~1 min) searches the pose in the frozen form, both cameras together, and writes
-`af120_poses.json` (enclosure coordinates, mm). The user's rules, 2026-12-16:
+The form has a **camera flat** over each crater's peak since 2026-12-16 (user: "more flatter surface where camera
+sticks out", "more area", "keep symmetry"): a plane square to the camera axis, `crater.camera_flat_y_mm` -19.0 in
+form_params.json for the bottom, its point twin on the top (form_model.py). It cut 3.9 mm off the old peak (Y -22.88);
+the flat is a near-rectangle 17 x 42 mm, long edges at 112 deg, 729 mm2. LEDs, clamps, legs unchanged.
 
-- the can only 0.5 mm out of the skin at the skin's outermost point over it (more on the facet's low side), aimed
-  straight (axis -Y bottom, +Y top), the two cans' squares **aligned** (one turn for both);
-- the board as deep under the skin as it gets ("thicker plastic, board not visible"; 0.74 mm was the floor asked);
-- the board may tilt under the can, the flex takes it: 0.2..2.5 mm under each can corner (2.5 = the flex's limit);
-- **one orientation** per camera (turned 180 degrees the off-centre board crosses the skin: 0.57 mm for both ways,
-  0.96 mm for one; rev 1 J4/J5 are top contact since the bug-005 rework);
+`place_af120.py` (build123d venv; ~1 min) searches the bottom camera's pose (the top one is its point twin, both
+scored) and writes `af120_poses.json` (enclosure coordinates, mm). Run as
+`place_af120.py --board-turn --theta 112.0 --at -0.777 -1.173`. The user's rules, 2026-12-16:
+
+- the can straight out of the flat (axis -Y bottom, +Y top), 0.5 mm out all round, **centred on the flat** (`--at`,
+  the flat's centroid) and **turned parallel to its edges** (`--theta` 112.0, the long edges 111.7 / 112.35);
+- the board as deep under the skin as it gets ("thicker plastic, board not visible"); it may tilt under the can and
+  turn on its own (`--board-turn`), the flex takes it: 0.2..2.5 mm under each can corner (2.5 = the flex's limit);
+- **one orientation** per camera (the can is off-centre on its board; rev 1 J4/J5 are top contact since the bug-005
+  rework);
 - clear of the main board, USB-C blocks, seam screws (form_model.KEEP), the LED strips, clamps and probe legs.
 
-Result (DE search, two seeds agree; checked on the real solids with BRepExtrema):
+Result (checked on the real solids: OV5647_AF120_<part>.step from camera_af120.py against the form's skin):
 
 | | Bottom (J4) | Top (J5) |
 |---|---|---|
-| Board to the outer skin, closest | 0.96 mm | 0.96 mm |
-| Can centre X, Z | 2.81, -12.80 | -2.81, 10.60 |
-| Can top Y | -22.50 | 38.20 |
-| Turn (camera X axis, the 24.49 edges) | (-0.375, 0, 0.927): 112 deg from +X towards +Z | the same: aligned |
-| Board tilt under the can | 1.9 deg (normal (0.032, -0.999, 0.009)) | point-symmetric |
-| Flex gap under the can corners | 2.19..2.50 mm | 2.19..2.50 mm |
-| Can out of the skin | 0.50..1.99 mm | 0.50..1.99 mm |
+| Board to the outer skin, closest | 3.28 mm | 3.28 mm |
+| Can centre X, Z | -0.78, -1.17 | 0.78, -1.03 |
+| Can top Y | -19.50 | 35.20 |
+| Can turn | 112.0 deg from +X towards +Z: edges parallel to the flat's | the same |
+| Board turn (its 24.49 edges) | 111.2 deg (u (-0.361, 0.005, 0.933)): the flex twists 0.8 deg | the same |
+| Board tilt under the can | 3.1 deg (normal (0.049, -0.999, 0.025)) | point twin |
+| Flex gap under the can corners | 1.99..2.50 mm | 1.99..2.50 mm |
+| Can out of the skin | 0.50 mm all round | 0.50 mm |
 
-The two poses are point-symmetric like the form. Other kept bodies: FFC connector 2.0 mm, back parts 2.2 mm from the
-skin.
+Other kept bodies to the skin: stiffener 3.3, flex 3.5, back parts 4.5, FFC connector 4.8 mm.
+Before the flat (2026-12-16, same day): the can turned 112 deg on the crater peak, 0.96 mm over the board, the can
+0.5..2.0 mm out on the sloped facets, 12 mm off the old lens spot; with the square on the axes only 0.92 mm, centred
+within 0.5 mm of the old spot the board crossed the skin.
 
 ## Handling rules (2026-11-11, the first 222 degree unit failed)
 
