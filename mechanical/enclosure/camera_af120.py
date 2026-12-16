@@ -5,10 +5,9 @@ place_af120.py; README.md there, "Placement"): bottom camera in the base, top ca
               footprint grown by the wall, from just inside the board's back out through the skin
   cuts(part)  what build_base.py / build_cover.py cut off (camera_<part>.step, written by running this file):
               - the board pocket (+0.2 on the size), open inwards for the board going in along its normal
-              - the can's way: the 8.8 mm square (can 8.6 + 0.2) from the board up to the stop plane 0.5 under the
-                can top, then the same square with its corners chamfered (9.4 across the diagonal, the can's 9.2 +
-                0.2) out through the skin: only the can's chamfered top 0.5 mm passes, its square corners stop on
-                them (user, 2026-12-16; the can glued)
+              - the can's way: the plain 8.8 mm square (can 8.6 + 0.2) from the board out through the skin; the can
+                is glued at its height (user, 2026-12-16: no corner stop - on the sloped facets only one corner of a
+                stop would have caught)
               - the free flex's room between the board and the can, and the stiffener's recess in the floor
               - the screw pilot: one M2x5 thread-forming from the board's back, in the only hole with the plastic
                 for it (5.4 mm in front; the other three have 2.2 mm)
@@ -27,7 +26,7 @@ SIDE = {"base": "-1", "cover": "1"}
 FIT = 0.2                                   # +0.2 on the size (the printer's 0.2; user rule)
 WALL = 1.2                                  # pocket walls round the board
 BOARD_X, BOARD_Y, BOARD_T = 24.49, 23.36, 1.1
-CAN, CAN_H, CORNER_DEEP, CORNER_DIAG = 8.6, 4.0, 0.5, 9.2
+CAN, CAN_H = 8.6, 4.0
 BY_C = (5.5 + CAN / 2) - BOARD_Y / 2        # board centre y in the board frame
 Y0, Y1 = BY_C - BOARD_Y / 2, BY_C + BOARD_Y / 2
 BACK = 1.1 + 2.24                            # board + FFC connector behind the front
@@ -73,12 +72,8 @@ def cuts(part):
     stiff = box(-FLEX_W / 2 - 0.2, FLEX_W / 2 + 0.2, STIFF_END - 0.2, -CAN / 2 - FLEX_FREE + 0.2, -0.1, 0.45)
     pilot = b.Pos(*SCREW_HOLE[part], 0) * b.Cylinder(PILOT_R, PILOT_D, align=(b.Align.CENTER, b.Align.CENTER, b.Align.MIN))
     s = CAN + FIT
-    stop = CAN_H - CORNER_DEEP
-    way = box(-s / 2, s / 2, -s / 2, s / 2, -3.5, stop)                                  # up to the stop plane
-    d = CORNER_DIAG + FIT
-    mouth = box(-s / 2, s / 2, -s / 2, s / 2, stop, CAN_H + 15.0) & \
-        (b.Pos(0, 0, stop + (CAN_H + 15.0 - stop) / 2) * b.Rot(0, 0, 45) * b.Box(d, d, CAN_H + 15.0 - stop))
-    return [board * pocket, board * flex, board * stiff, board * pilot, can * way, can * mouth]
+    way = box(-s / 2, s / 2, -s / 2, s / 2, -3.5, CAN_H + 15.0)                         # board to past the skin
+    return [board * pocket, board * flex, board * stiff, board * pilot, can * way]
 
 
 if __name__ == "__main__":
