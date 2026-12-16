@@ -35,8 +35,6 @@ The real board arrived; the model above is the B0370's. **OV5647_222.SLDPRT** is
 | What | Measured | B0370 model |
 |---|---|---|
 | Board | 25.03 (the FFC edge; 25.1 first) x 24.3 mm | 25.0 x 23.9 |
-| Board thickness | 1.1 mm |
-| FFC connector | plastic body 22 x 5.5 mm, 2.24 mm high |
 | Mounting holes, centre to centre | 20.8 (along the FFC edge) x 13.5 mm | 21 x 12.5 |
 | Hole diameter | 2.25 mm (M2) | |
 | Board thickness | ~1.15 mm | |
@@ -65,6 +63,8 @@ Camera Module 3 has a bigger 10.9 mm can): the part is built from these numbers.
 | What | Measured |
 |---|---|
 | Board | 24.49 x 23.36 mm (smaller than the 222 degree board's 25.03 x 24.3) |
+| Board thickness | 1.1 mm |
+| FFC connector | plastic body 22 x 5.5 mm, 2.24 mm high |
 | Mounting holes, centre to centre | 20.73 along the 24.49 edge x 12.33 along the 23.36 edge (222 degree board: 20.8 x 13.5) |
 
 ## Handling rules (2026-11-11, the first 222 degree unit failed)
