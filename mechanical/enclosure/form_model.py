@@ -426,7 +426,7 @@ def legs(form, cfg, grow=0.0, blocks=()):
     return base_cuts, cover_cuts, models, info
 
 
-def leds(form, base, cover, P, avoid):
+def leds(form, base, cover, P, avoid, avoid_solids=None):
     """the LED strips (pcb/LEDS: 37 x 5 x 1.6 designed, 37.2 x 5.6 as made (cfg board), LEDs at LEDS_AT along it, 3.5 cubes 0.76 tall, domes), two per
     lens on crater facets facing apart, each as far from the lens as it fits: recessed in the skin, the
     board's front cfg skin under the facet (the cubes flush in square holes, only the domes out), every
@@ -523,10 +523,11 @@ def leds(form, base, cover, P, avoid):
                          "z": [round(float((cen - xd * L / 2)[2]), 1), round(float((cen + xd * L / 2)[2]), 1)]})
         if len(chosen) < 2:
             info.append({"lens": "top" if v > 0 else "bottom", "missing": 2 - len(chosen), "facets_tried": len(cand), "fits": len(fits)})
-    # the clamp, one per strip, in its middle: a flat plate pressing on the board's back as far along the
-    # strip as there is room (the board cannot wobble), one long rib on it for stiffness, an ear in the
-    # middle over a square boss rising from the skin beside the strip (on the side with room), one M2 screw
-    # through the ear into the boss (cfg levels: clamp top, screw length). Strip frame: x along, y across, z out along the normal, 0 at the facet
+    # the clamp, one per strip: a flat plate pressing on the board's back along the whole strip (the board
+    # cannot wobble), one long rib on it for stiffness, two ears a quarter in from the ends (where a quarter has no
+    # room, that ear anywhere along the strip >= 8 mm from the other; base clamp 1: -9.3 / +0.4), each over a square
+    # boss rising from the skin beside the strip (on the side with room), an M2 screw through each ear into
+    # its boss (cfg levels: clamp top, screw length). Strip frame: x along, y across, z out along the normal, 0 at the facet
     c = cfg["clamp"]
     he = c["ear_len"] / 2
     inner = b.offset(form, amount=-P["shell"]["skin_mm"], kind=b.Kind.INTERSECTION)   # the clamps stay off the skin
@@ -540,104 +541,104 @@ def leds(form, base, cover, P, avoid):
         piece = cover if part == "cover" else base
         P_ = lambda x, y, z: o + xd * x + yd * y + n * z
         band_ = bands[part]
+        sol_ = [(s_, s_.bounding_box()) for s_ in (avoid_solids or {}).get(part, [])]
+        def cam_hit(pts):                                    # inside an AF-120 camera or its cuts (camera_af120.py)
+            for s_, bb_ in sol_:
+                for q in pts:
+                    if bb_.min.X <= q[0] <= bb_.max.X and bb_.min.Y <= q[1] <= bb_.max.Y and bb_.min.Z <= q[2] <= bb_.max.Z \
+                            and s_.is_inside(b.Vector(*map(float, q))):
+                        return True
+            return False
         free = lambda pts, within=None, av_=None: (not any(in_avoid_one(np.array(pts), k_) for k_ in (avoid if av_ is None else av_))) and \
+            not cam_hit(pts) and \
             all((within or piece).is_inside(b.Vector(*map(float, q))) for q in (pts if within else pts[::7])) and \
             (within is None or not any(band_.is_inside(b.Vector(*map(float, q))) for q in pts))
-        # the plate over the whole strip, its tongue out past one end into a slot block standing on the skin
-        # there (the end where that block fits); the clamp slides along the strip into the slot, then the one
-        # screw in the ear. Strip frame: x along, y across, z out (depth = -z)
-        sb, sl_ = c["slot_block"], c["slot"]
-        def block_pts(sA):
-            x0_, x1_ = L / 2 + 0.3, L / 2 + 0.3 + sb
-            return [P_(sA * x_, y, -z) for x_ in np.arange(x0_, x1_ + 0.01, 0.5)
-                    for y in np.arange(-(Wp / 2 + 1.5), Wp / 2 + 1.51, 0.5) for z in np.arange(2.2, back + c["plate_t"] + 1.5 + 0.01, 0.5)]
-        def slot_pts(sA):
-            return [P_(sA * x_, y, -z) for x_ in np.arange(L / 2 + 0.2, L / 2 + 0.3 + sl_ + 0.01, 0.25)
-                    for y in np.arange(-(Wp / 2 + 0.2), Wp / 2 + 0.21, 0.25) for z in np.arange(back - 0.2, back + c["plate_t"] + 0.21, 0.2)]
-        real = avoid[:len(P["leds"]["avoid"])]                # the block is solid: it may merge into the kept screw blocks,
-        ends_ok = [sA for sA in (1, -1)                       # its slot (a cut) may not; both may merge into the skin
-                   if free(block_pts(sA), piece, real)
-                   and not any(in_avoid_one(np.array(slot_pts(sA)), k_) for k_ in avoid)]
-        sA = ends_ok[0] if ends_ok else 0
-        x34 = -sA * L / 4                                    # the screw 3/4 of the strip from the slot
-        tried = []
-        for xc, (top, slen) in [(xc_, lv) for xc_ in [x34 + d_ for d_ in (0, 1, -1, 2, -2, 3, -3, 4, -4)]
-                                for lv in c["levels"]]:   # 3/4 from the slot (full height, else low); a little off it if nothing fits
-            bt = top - c["ear_t"] - c["gap"]              # the boss's top: the ear on it, the screw's tip at pilot_end
-            for side in (1, -1):                          # either side of the strip
-                for by in c["boss_y"]:
-                    yb = side * by
-                    y0, y1 = sorted((-side * (W / 2), yb + side * max(c["boss_r"], ring)))
-                    grid = [P_(xc + dx, y, -z) for dx in np.arange(-he, he + 0.01, 0.5) for y in np.arange(y0, y1 + 0.01, 0.5)
-                            for z in np.arange(back, top + 0.01, 0.5)] + \
-                           [P_(xc + 1.75 * math.cos(t_), yb + 1.75 * math.sin(t_), -z) for t_ in np.linspace(0, 2 * math.pi, 12, endpoint=False)
-                            for z in (top + 0.5, top + 1.1)] + [P_(xc, yb, -top - 1.1)] + \
-                           [P_(xc + dx, yb + dy, -z) for dx in np.arange(-c["boss_r"], c["boss_r"] + 0.01, 0.5)
-                            for dy in np.arange(-c["boss_r"], c["boss_r"] + 0.01, 0.5) for z in np.arange(2.0, bt + 0.01, 0.5)]
-                    ring_ = [P_(xc + 1.8 * math.cos(t_), yb + 1.8 * math.sin(t_), -z) for t_ in np.linspace(0, 2 * math.pi, 16, endpoint=False)
-                             for z in np.arange(top - slen, bt + 0.01, 0.5)]     # >= 1 mm round the pilot, to its tip
-                    ok = free(grid) and all(piece.is_inside(b.Vector(*map(float, q))) for q in ring_)
-                    why_ = [] if ok else [list(map(float, k_)) for k_ in avoid if in_avoid_one(np.array(grid), k_)] or ["outside the part"]
-                    tried.append({"x": xc, "top": top, "side": side, "boss_y": by, "blocked": why_[:2]})
-                    if ok:
-                        break
-                else:
-                    continue
-                break
-            else:
-                continue
-            break
-        else:
-            info.append({"clamp": "no room", "part": part, "tried": tried}); continue
+        # the plate over the whole strip, held by two M2 screws through ears near its ends (user 2026-12-16: "two
+        # screws instead of slot"; before: a tongue into a slot block at one end + one screw, whose sideways way in
+        # cut into the AF-120 camera boards). The clamp goes straight in along -n. Strip frame: x along, y across,
+        # z out (depth = -z)
+        def find(x0, xs=None):                               # an ear + boss + pilot near x0: (xc, top, slen, side, yb, tried)
+            tried = []
+            for xc in xs or [x0 + d_ for d_ in (0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8, -8)]:   # nearest the quarter first
+                for top, slen in c["levels"]:
+                    bt = top - c["ear_t"] - c["gap"]          # the boss's top: the ear on it, the screw's tip at pilot_end
+                    for side in (1, -1):                      # either side of the strip
+                        for by in c["boss_y"]:
+                            yb = side * by
+                            y0, y1 = sorted((-side * (W / 2), yb + side * max(c["boss_r"], ring)))
+                            grid = [P_(xc + dx, y, -z) for dx in np.arange(-he, he + 0.01, 0.5) for y in np.arange(y0, y1 + 0.01, 0.5)
+                                    for z in np.arange(back, top + 0.01, 0.5)] + \
+                                   [P_(xc + 1.75 * math.cos(t_), yb + 1.75 * math.sin(t_), -z) for t_ in np.linspace(0, 2 * math.pi, 12, endpoint=False)
+                                    for z in (top + 0.5, top + 1.1)] + [P_(xc, yb, -top - 1.1)] + \
+                                   [P_(xc + dx, yb + dy, -z) for dx in np.arange(-c["boss_r"], c["boss_r"] + 0.01, 0.5)
+                                    for dy in np.arange(-c["boss_r"], c["boss_r"] + 0.01, 0.5) for z in np.arange(2.0, bt + 0.01, 0.5)]
+                            ring_ = [P_(xc + 1.8 * math.cos(t_), yb + 1.8 * math.sin(t_), -z) for t_ in np.linspace(0, 2 * math.pi, 16, endpoint=False)
+                                     for z in np.arange(top - slen, bt + 0.01, 0.5)]     # >= 1 mm round the pilot, to its tip
+                            ok = free(grid) and all(piece.is_inside(b.Vector(*map(float, q))) for q in ring_)
+                            why_ = [] if ok else [list(map(float, k_)) for k_ in avoid if in_avoid_one(np.array(grid), k_)] or ["outside the part"]
+                            tried.append({"x": xc, "top": top, "side": side, "boss_y": by, "blocked": why_[:2]})
+                            if ok:
+                                return (xc, top, slen, side, yb, tried)
+            return (None, None, None, None, None, tried)
+        found = [find(sx * L / 4) for sx in (-1, 1)]          # a quarter of the strip in from each end
+        for k_ in (0, 1):                                     # one blocked: the other anywhere along the strip, >= 8 mm
+            if found[k_][0] is None and found[1 - k_][0] is not None:   # from the first (fit 2026-12-16: a base strip's +x
+                x1_ = found[1 - k_][0]                                   # half sits between the board's screw block and the seam)
+                xs_ = sorted([x_ for x_ in np.arange(-(L / 2 - he - 0.5), L / 2 - he - 0.5 + 0.01, 0.5) if abs(x_ - x1_) >= 8.0],
+                             key=lambda x_: abs(abs(x_ - x1_) - L / 2))
+                f_ = find(None, xs_)
+                found[k_] = f_[:5] + (found[k_][5] + f_[5],)
+        if any(f_[0] is None for f_ in found):
+            info.append({"clamp": "no room", "part": part, "tried": [t_ for f_ in found for t_ in f_[5]]}); continue
+        top, slen = found[0][1], found[0][2]
+        if any(f_[1] != top for f_ in found):                 # one clamp, one top: the lower level for both
+            top, slen = min((f_[1], f_[2]) for f_ in found)
+        bt = top - c["ear_t"] - c["gap"]
         xa, xb = -(L / 2 - 0.5), L / 2 - 0.5
-        if sA > 0:
-            xb = L / 2 + 0.3 + sl_ - 0.2
-        elif sA < 0:
-            xa = -(L / 2 + 0.3 + sl_ - 0.2)
-        fr["side"], fr["xc"], fr["clamp_span"], fr["top"], fr["screw_len"] = side, xc, [float(xa), float(xb)], top, slen
-        info.append({"clamp": part, "x": float(xc), "top": top, "screw": f"M2x{slen:g}", "side": side, "slot_end": sA,
-                     "middle_tried": [t_ for t_ in tried if t_["x"] == c["x"] and t_["blocked"]], "boss_y": by, "plate": [round(float(xa), 1), round(float(xb), 1)]})
+        fr["side"], fr["xc"], fr["clamp_span"], fr["top"], fr["screw_len"] = found[0][3], 0.0, [float(xa), float(xb)], top, slen
+        info.append({"clamp": part, "screws": [{"x": float(f_[0]), "side": f_[3]} for f_ in found], "top": top,
+                     "screw": f"M2x{slen:g}", "plate": [round(float(xa), 1), round(float(xb), 1)]})
         loc = b.Location(b.Plane(origin=tuple(map(float, o)), x_dir=tuple(map(float, xd)), z_dir=tuple(map(float, n))))
-        boss = loc * b.Pos(xc, yb, -2.0 + 0.5) * b.Box(2 * c["boss_r"], 2 * c["boss_r"], bt - 2.0 + 0.5, align=(b.Align.CENTER, b.Align.CENTER, b.Align.MAX))
-        pilot = loc * b.Pos(xc, yb, -(top - slen)) * b.Cylinder(0.8, bt - (top - slen) + 0.5, align=(b.Align.CENTER, b.Align.CENTER, b.Align.MAX))
-        fr["boss"] = boss
-        cuts[part].append(pilot)
-        fr["screw"] = P_(xc, yb, -top - 1.1)               # its head's top (ISO 7380 M2: 1.1 high)
-        # the clamp, in place: plate + rib along the strip, the ear from the board's far edge to past the
-        # boss, the boss's room under the ear, the screw's hole, the wire pads' notches at both sides of the middle
-        y0, y1 = sorted((-side * (W / 2), yb + side * max(c["boss_r"], ring)))
+        bosses, fr["screws"], ears, rooms, holes_ = [], [], [], [], []
+        for xc, _, _, side, yb, _ in found:
+            bosses.append(loc * b.Pos(xc, yb, -2.0 + 0.5) * b.Box(2 * c["boss_r"], 2 * c["boss_r"], bt - 2.0 + 0.5,
+                                                                    align=(b.Align.CENTER, b.Align.CENTER, b.Align.MAX)))
+            cuts[part].append(loc * b.Pos(xc, yb, -(top - slen)) * b.Cylinder(0.8, bt - (top - slen) + 0.5,
+                                                                            align=(b.Align.CENTER, b.Align.CENTER, b.Align.MAX)))
+            fr["screws"].append(P_(xc, yb, -top - 1.1))      # its head's top (ISO 7380 M2: 1.1 high)
+            y0, y1 = sorted((-side * (W / 2), yb + side * max(c["boss_r"], ring)))
+            ears.append((xc, y0, y1))
+            rooms.append(b.Pos(xc, yb, -(bt - c["gap"] + 1.0) / 2) * b.Box(2 * he + 1, 2 * c["boss_r"] + 0.6, bt - c["gap"] + 1.0))
+            holes_.append(b.Pos(xc, yb, -top / 2) * b.Cylinder(1.1, top + 1))
+        fr["boss"] = bosses[0] + bosses[1]
+        # the clamp, in place: plate + rib along the strip, an ear over each boss, the bosses' room under the
+        # ears, the screws' holes, the wire pads' notches at both sides of the middle
         mid = (xa + xb) / 2
         plate = b.Pos(mid, 0, -back - c["plate_t"] / 2) * b.Box(xb - xa, Wp, c["plate_t"])
-        ra, rb = max(xa, -L / 2), min(xb, L / 2)                     # the rib stays out of the slot; full height
-        rw, low = c["rib_w"], back + c["plate_t"] + 0.4              # round the ear, chamfered down toward the ends
-        e0, e1 = max(ra, xc - he - 1.0), min(rb, xc + he + 1.0)
+        ra, rb = xa, xb                                              # the rib full height between the ears,
+        rw, low = c["rib_w"], back + c["plate_t"] + 0.4              # chamfered down toward the ends
+        e0, e1 = max(ra, min(e[0] for e in ears) - he - 1.0), min(rb, max(e[0] for e in ears) + he + 1.0)
         prof = [(ra, back), (rb, back), (rb, low), (e1, top), (e0, top), (ra, low)]
         rib = b.extrude(b.Face(b.Wire.make_polygon([b.Vector(x_, -rw / 2, -d_) for x_, d_ in prof], close=True)),
                         amount=rw, dir=(0, 1, 0))
-        if sA:                                                       # the slot block and its slot
-            bx0 = L / 2 + 0.3
-            blk_ = loc * b.Pos(sA * (bx0 + sb / 2), 0, -(1.0 + back + c["plate_t"] + 1.5) / 2) * \
-                b.Box(sb, Wp + 3.0, back + c["plate_t"] + 1.5 - 1.0)
-            slot_ = loc * b.Pos(sA * (bx0 - 0.1 + sl_ / 2 + 0.05), 0, -(back + c["plate_t"] / 2)) * \
-                b.Box(sl_ + 0.1, Wp + 0.4, c["plate_t"] + 0.4)
-            fr["slot_block"] = blk_
-            cuts[part].append(slot_)
-        ear = b.Pos(xc, (y0 + y1) / 2, -(back + top) / 2) * b.Box(2 * he, y1 - y0, top - back)
-        room = b.Pos(xc, yb, -(bt - c["gap"] + 1.0) / 2) * b.Box(2 * he + 1, 2 * c["boss_r"] + 0.6, bt - c["gap"] + 1.0)
-        hole = b.Pos(xc, yb, -top / 2) * b.Cylinder(1.1, top + 1)
+        body = plate + rib
+        for xc, y0, y1 in ears:
+            body = body + b.Pos(xc, (y0 + y1) / 2, -(back + top) / 2) * b.Box(2 * he, y1 - y0, top - back)
         wires = b.Pos(0, 0, -back - c["wire_channel"] / 2 + 0.01) * b.Box(c["wire_gap"], W + 2 * max(c["boss_y"]) + 6, c["wire_channel"] + 0.02)
         wires -= b.Pos(0, 0, -back - c["wire_channel"] / 2) * b.Box(c["wire_gap"] + 1, c["wire_keep"], c["wire_channel"] + 1)   # the middle keeps
         # touching the board (no bridge, user 2026-10-20): the wires leave through the two side notches only
-        clamp_ = loc * ((plate + rib + ear) - room - hole - wires)
+        for r_ in rooms + holes_:
+            body = body - r_
+        clamp_ = loc * (body - wires)
         fr["clamp"] = clamp_.clean()
-        g, wi, sd = 0.3, cfg["clamp_way"], sl_ + 0.5           # its envelope, 0.3 grown; its way in: down along -n
-        def env(ext):                                        # (the boxes deeper), slid back out of the slot (longer)
-            xa_e, xb_e = xa - (sd if sA > 0 and ext else 0), xb + (sd if sA < 0 and ext else 0)
-            m_ = (xa_e + xb_e) / 2
-            return loc * (
-                b.Pos(m_, 0, -back - c["plate_t"] / 2 - ext / 2) * b.Box(xb_e - xa_e + 2 * g, Wp + 2 * g, c["plate_t"] + 2 * g + ext) +
-                b.Pos(m_, 0, -(back + top) / 2 - ext / 2) * b.Box(xb_e - xa_e + 2 * g, c["rib_w"] + 2 * g, top - back + 2 * g + ext) +
-                b.Pos(xc, (y0 + y1) / 2, -(back + top) / 2 - ext / 2) * b.Box(2 * he + 2 * g + (sd if ext else 0), y1 - y0 + 2 * g, top - back + 2 * g + ext))
+        g, wi = 0.3, cfg["clamp_way"]                        # its envelope, 0.3 grown; its way in: straight down along -n
+        def env(ext):
+            m_ = (xa + xb) / 2
+            sh = b.Pos(m_, 0, -back - c["plate_t"] / 2 - ext / 2) * b.Box(xb - xa + 2 * g, Wp + 2 * g, c["plate_t"] + 2 * g + ext) + \
+                b.Pos(m_, 0, -(back + top) / 2 - ext / 2) * b.Box(xb - xa + 2 * g, c["rib_w"] + 2 * g, top - back + 2 * g + ext)
+            for xc, y0, y1 in ears:
+                sh = sh + b.Pos(xc, (y0 + y1) / 2, -(back + top) / 2 - ext / 2) * b.Box(2 * he + 2 * g, y1 - y0 + 2 * g, top - back + 2 * g + ext)
+            return loc * sh
         fr["clamp_env"], fr["clamp_way"] = env(0.0), env(wi)
     return cuts, info, frames
 
@@ -646,7 +647,7 @@ def hollow(form, piece, other, part, cfg, keep_extra=(), clear=(), extra_boxes=(
     """the part's hollow: everything inside the cfg skin_mm skin except what has a job - the band along the
     parting (cfg seam_band: lip, rebate, clips; open inside band_open_<part>), the blocks cfg keep_<part> and
     extra_boxes (rectangular, each joined to its nearest wall along X or Z: none stands alone) and keep_extra
-    (LED bosses and slot blocks, the legs' grips). Then the LED ways in (clear) are cut, a block they
+    (LED bosses, the legs' grips). Then the LED ways in (clear) are cut, a block they
     cross cut square (its box), the bosses and screw blocks kept."""
     inset = b.offset(form, amount=-cfg["skin_mm"], kind=b.Kind.INTERSECTION)
     sgn = -1 if part == "base" else 1                       # into the part from the seam (the band below/above it)
@@ -809,10 +810,12 @@ def main():
     b.export_step(b.Compound(seats + user_cuts["cover"]), os.path.join(a.out, "legs_cover.step"))     # JST pockets, marked cuts
     b.export_step(b.Compound(leg_models), os.path.join(a.out, "probe_legs.step"))       # tubes and wires, for the assembly
     if P.get("leds"):                        # the LED strips: in the skin under the crater facets
-        avoid = [list(k) for k in P["leds"]["avoid"]]   # the real features near them (camera pockets, screw pilots)
+        avoid = [list(k) for k in P["leds"]["avoid"]]   # the real features near them (seam screw blocks, leg ends)
         avoid += [list(k[:6]) for pt in ("base", "cover") for k in P["shell"]["keep_" + pt]
                   if isinstance(k, list) and len(k) > 6 and k[6] == "screw"]   # the screw blocks stay solid over the ways in
-        led_cuts, report["leds"], led_frames = leds(form0, base, cover, P, avoid)
+        import camera_af120                  # the clamps stay out of the AF-120 cameras and their cuts (2026-12-16)
+        cam_solids = {pt: [x_ for sh_ in camera_af120.cuts(pt) + camera_af120.camera(pt) for x_ in sh_.solids()] for pt in ("base", "cover")}
+        led_cuts, report["leds"], led_frames = leds(form0, base, cover, P, avoid, cam_solids)
         for part in ("base", "cover"):
             b.export_step(b.Compound(led_cuts[part]), os.path.join(a.out, f"leds_{part}.step"))
         # for the assembly (pcb/LEDS.SLDPRT placed per strip frame, the clamps in place)
@@ -828,7 +831,8 @@ def main():
             xd = xd if sd > 0 else -xd                        # side -1: the frame turned half round the normal
             poses.append({"part": fr["part"], "strip": [list(map(float, fr["x"])) + list(map(float, fr["y"])) + list(map(float, n)), list(map(float, fr["o"]))],
                           "clamp": [list(map(float, xd)) + list(map(float, yd)) + list(map(float, n)), list(map(float, fr["o"] + fr["x"] * fr.get("xc", 0.0)))],
-                          "screw": [list(map(float, n)) + list(map(float, xd)) + list(map(float, np.cross(n, xd))), list(map(float, fr.get("screw", fr["o"])))],
+                          "screws": [[list(map(float, n)) + list(map(float, xd)) + list(map(float, np.cross(n, xd))), list(map(float, sc_))]
+                                     for sc_ in fr["screws"]],
                           "normal": list(map(float, n)), "top": float(fr["top"]), "screw_len": float(fr["screw_len"])})
         json.dump(poses, open(os.path.join(a.out, "led_poses.json"), "w"), indent=1)
         # the board's supports (posts from the bottom skin up to it, edge tabs) in a base strip's way in go:
@@ -852,11 +856,12 @@ def main():
             clamp_room[fr["part"]].append(loc * b.Pos(0, 0, -cfg["skin"]) *
                                           b.Box(L_ + 0.6, W_ + 0.6, T_ + cfg["strip_way"], align=(b.Align.CENTER, b.Align.CENTER, b.Align.MAX)))
             clamp_room[fr["part"]].append(fr["clamp_way"])                # the clamp's way in
-            # the screw's: its head (Ø3.5) along the axis from inside to the clamp
-            sl = b.Location(b.Plane(origin=tuple(map(float, fr["screw"])), z_dir=tuple(map(float, -fr["n"]))))
-            clamp_room[fr["part"]].append(sl * b.Cylinder(2.2, cfg["clamp_way"] + 2, align=(b.Align.CENTER, b.Align.CENTER, b.Align.MIN)))
+            # the screws': their heads (Ø3.5) along the axis from inside to the clamp
+            for sc_ in fr["screws"]:
+                sl = b.Location(b.Plane(origin=tuple(map(float, sc_)), z_dir=tuple(map(float, -fr["n"]))))
+                clamp_room[fr["part"]].append(sl * b.Cylinder(2.2, cfg["clamp_way"] + 2, align=(b.Align.CENTER, b.Align.CENTER, b.Align.MIN)))
         led_bosses = {pt_: (supports if pt_ == "base" else []) + [fr[k_] for fr in led_frames if fr["part"] == pt_
-                                                                   for k_ in ("boss", "slot_block") if k_ in fr]
+                                                                   for k_ in ("boss",) if k_ in fr]
                       for pt_ in ("base", "cover")}
         # the board pocket (build_base.py Board pocket: X +-18.65, Y -4..4.7, Z +-32.8) as a body that leaves the clamp
         # bosses whole: clamp 3's boss reaches 2.2 mm into the pocket's bottom corner under the board's edge (no parts

@@ -397,58 +397,78 @@
   },
   {
    "clamp": "cover",
-   "x": 9.3,
+   "screws": [
+    {
+     "x": -9.3,
+     "side": -1
+    },
+    {
+     "x": 9.3,
+     "side": -1
+    }
+   ],
    "top": 7.4,
    "screw": "M2x6",
-   "side": -1,
-   "slot_end": -1,
-   "middle_tried": [],
-   "boss_y": 4.8,
    "plate": [
-    -21.9,
+    -18.1,
     18.1
    ]
   },
   {
    "clamp": "cover",
-   "x": -9.3,
+   "screws": [
+    {
+     "x": -9.3,
+     "side": 1
+    },
+    {
+     "x": 8.3,
+     "side": -1
+    }
+   ],
    "top": 7.4,
    "screw": "M2x6",
-   "side": 1,
-   "slot_end": 1,
-   "middle_tried": [],
-   "boss_y": 4.8,
    "plate": [
     -18.1,
-    21.9
+    18.1
    ]
   },
   {
    "clamp": "base",
-   "x": -9.3,
+   "screws": [
+    {
+     "x": -9.3,
+     "side": -1
+    },
+    {
+     "x": 0.3999999999999986,
+     "side": -1
+    }
+   ],
    "top": 7.4,
    "screw": "M2x6",
-   "side": -1,
-   "slot_end": 1,
-   "middle_tried": [],
-   "boss_y": 4.8,
    "plate": [
     -18.1,
-    21.9
+    18.1
    ]
   },
   {
    "clamp": "base",
-   "x": -9.3,
+   "screws": [
+    {
+     "x": -9.3,
+     "side": 1
+    },
+    {
+     "x": 9.3,
+     "side": 1
+    }
+   ],
    "top": 7.4,
    "screw": "M2x6",
-   "side": 1,
-   "slot_end": 1,
-   "middle_tried": [],
-   "boss_y": 4.8,
    "plate": [
     -18.1,
-    21.9
+    18.1
    ]
   }
  ],
@@ -482,13 +502,13 @@
   {
    "part": "base",
    "side": 1,
-   "y_at_wall": 2.7
+   "y_at_wall": 4.02
   }
  ],
  "shell": {
   "base": {
    "pieces": 1,
-   "hollow_mm3": 44622,
+   "hollow_mm3": 44765,
    "joined": [
     [
      2,
@@ -499,7 +519,7 @@
   },
   "cover": {
    "pieces": 1,
-   "hollow_mm3": 67179,
+   "hollow_mm3": 67150,
    "joined": []
   }
  }

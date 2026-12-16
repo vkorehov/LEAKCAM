@@ -18,7 +18,6 @@ WALL = 1.0
 # the screws (base frame mm): name, part(s), axis entry point, axis direction (into the material),
 # sections [(from, to, radius)] in mm along the axis from the entry point, blind end or through
 SEAM = [(x, z) for z in (-37.0, 35.2) for x in (-11.8, 11.8)]          # clips.py SEAM_SCREWS
-CAM = [(10.5, -7.52), (-10.5, -7.52), (10.5, 4.98), (-10.5, 4.98)]     # camera holes (X, Z)
 BOARD_HOLE = (-15.64, -6.64)
 
 
@@ -27,9 +26,14 @@ def holes(legs_dir):
     for x, z in SEAM:                       # from the bottom skin up: counterbore to Y -6, hole to the seam, pilot to 10.7
         out.append((f"seam screw X {x} Z {z}", ("base", "cover"), (x, -40.0, z), (0, 1, 0),
                     [(0.0, 34.0, 1.9), (34.0, 44.7, 1.05), (44.7, 50.7, 0.8)]))
-    for x, z in CAM:
-        out.append((f"bottom camera screw X {x} Z {z}", ("base",), (x, -7.18, z), (0, -1, 0), [(0.0, 3.5, 0.8)]))
-        out.append((f"top camera screw X {x} Z {z}", ("cover",), (x, 22.18, z), (0, 1, 0), [(0.0, 3.5, 0.8)]))
+    import camera_af120 as ca                # the AF-120 boards' two M2x5 each: pilots from the board's front along its normal
+    for part, cam in (("base", "bottom"), ("cover", "top")):
+        board, _ = ca.frames(part)
+        for h in ca.SCREW_HOLES:
+            q0, q1 = board * b.Pos(h[0], h[1], 0), board * b.Pos(h[0], h[1], 1)
+            p0 = np.array([q0.position.X, q0.position.Y, q0.position.Z])
+            d = np.array([q1.position.X, q1.position.Y, q1.position.Z]) - p0
+            out.append((f"{cam} camera screw {h}", (part,), tuple(p0), tuple(d), [(0.0, ca.PILOT_D, ca.PILOT_R)]))
     out.append(("board screw pilot", ("base",), (BOARD_HOLE[0], 0.0, BOARD_HOLE[1]), (0, -1, 0), [(0.0, 3.5, 0.8)]))
     out.append(("cradle board screw", ("cradle",), (BOARD_HOLE[0], 1.6, BOARD_HOLE[1]), (0, 1, 0),
                 [(0.0, 3.75, 1.1), (3.75, 5.0, 1.95)], "through"))   # hole from the board up, counterbore 5.35..6.6
@@ -37,12 +41,13 @@ def holes(legs_dir):
     if os.path.exists(poses):
         P = json.load(open(os.path.join(HERE, "form_params.json")))["leds"]["clamp"]
         for i, p in enumerate(json.load(open(poses)), 1):
-            n = np.array(p["screw"][0][0:3]); t = np.array(p["screw"][1])          # shank direction, head top
-            top = t + n * 1.1                                                      # the clamp's top
-            ear = P["ear_t"]                                                         # the clamp's ear, then gap, then the boss
-            out.append((f"LED clamp {i} hole", (f"led_clamp_{i}",), tuple(top), tuple(n), [(0.0, ear, 1.1)], "through"))
-            out.append((f"LED boss {i} pilot", (p["part"],), tuple(top + n * (ear + P["gap"])), tuple(n),
-                        [(0.0, p["screw_len"] - ear - P["gap"], 0.8)]))
+            for k, sc in enumerate(p["screws"], 1):                                # two per clamp since 2026-12-16
+                n = np.array(sc[0][0:3]); t = np.array(sc[1])                      # shank direction, head top
+                top = t + n * 1.1                                                  # the clamp's top
+                ear = P["ear_t"]                                                     # the clamp's ear, then gap, then the boss
+                out.append((f"LED clamp {i} hole {k}", (f"led_clamp_{i}",), tuple(top), tuple(n), [(0.0, ear, 1.1)], "through"))
+                out.append((f"LED boss {i} pilot {k}", (p["part"],), tuple(top + n * (ear + P["gap"])), tuple(n),
+                            [(0.0, p["screw_len"] - ear - P["gap"], 0.8)]))
     return out
 
 
