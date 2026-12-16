@@ -13,9 +13,11 @@ larger front element; its diameter and height come from measuring the part.
 In the model: board 25 x 23.9 mm (x -12.5..12.5, y -16.88..6.98), board + parts z -2.38..0,
 holder 22 x 14 mm z -7.58..-2.38, lens z -16.58..-7.58 (z negative towards the lens).
 
-## Both orientations (2026-10-24)
+## Both orientations (2026-10-24; not for the motorised-focus cameras)
 
-The enclosure takes each camera as modelled and rotated 180 degrees about the lens axis (camera y -> -2.2 - y;
+Since 2026-12-16 (user) the AF-120 cameras fit **one way round only** (section "Placement of the motorised-focus
+cameras" below): turned 180 degrees the off-centre board would cross the skin. What follows is the rule for the old
+222 degree / B0370 boards. The enclosure took each camera as modelled and rotated 180 degrees about the lens axis (camera y -> -2.2 - y;
 DESIGN.md "Camera orientation", bugs/bug-005). Rotated, the FFC connector sits at the antenna-end edge and the flex
 runs under the camera and turns round that edge into it (S route): ~83 mm cable for the top camera (J4), ~70 mm for
 the bottom one (J5), measured in fit.SLDASM with this model (10 cm cables for both). Re-check with the 222 degree
@@ -73,6 +75,34 @@ Camera Module 3 has a bigger 10.9 mm can): the part is built from these numbers.
 | Camera on its flex | can be lifted up to 2.5 mm off the board (the flex allows it; the user) |
 | Camera + flex | 17.3 mm long over the outer edges (the can's far edge to the flex's soldered end); the flex 7.8 mm wide where it leaves the camera |
 | Mounting holes, centre to centre | 20.73 along the 24.49 edge x 12.33 along the 23.36 edge (222 degree board: 20.8 x 13.5) |
+
+## Placement of the motorised-focus cameras (2026-12-16)
+
+`place_af120.py` (build123d venv; ~1 min) searches the pose in the frozen form, both cameras together, and writes
+`af120_poses.json` (enclosure coordinates, mm). The user's rules, 2026-12-16:
+
+- the can only 0.5 mm out of the skin at the skin's outermost point over it (more on the facet's low side), aimed
+  straight (axis -Y bottom, +Y top), the two cans' squares **aligned** (one turn for both);
+- the board as deep under the skin as it gets ("thicker plastic, board not visible"; 0.74 mm was the floor asked);
+- the board may tilt under the can, the flex takes it: 0.2..2.5 mm under each can corner (2.5 = the flex's limit);
+- **one orientation** per camera (turned 180 degrees the off-centre board crosses the skin: 0.57 mm for both ways,
+  0.96 mm for one; rev 1 J4/J5 are top contact since the bug-005 rework);
+- clear of the main board, USB-C blocks, seam screws (form_model.KEEP), the LED strips, clamps and probe legs.
+
+Result (DE search, two seeds agree; checked on the real solids with BRepExtrema):
+
+| | Bottom (J4) | Top (J5) |
+|---|---|---|
+| Board to the outer skin, closest | 0.96 mm | 0.96 mm |
+| Can centre X, Z | 2.81, -12.80 | -2.81, 10.60 |
+| Can top Y | -22.50 | 38.20 |
+| Turn (camera X axis, the 24.49 edges) | (-0.375, 0, 0.927): 112 deg from +X towards +Z | the same: aligned |
+| Board tilt under the can | 1.9 deg (normal (0.032, -0.999, 0.009)) | point-symmetric |
+| Flex gap under the can corners | 2.19..2.50 mm | 2.19..2.50 mm |
+| Can out of the skin | 0.50..1.99 mm | 0.50..1.99 mm |
+
+The two poses are point-symmetric like the form. Other kept bodies: FFC connector 2.0 mm, back parts 2.2 mm from the
+skin.
 
 ## Handling rules (2026-11-11, the first 222 degree unit failed)
 
