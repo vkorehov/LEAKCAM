@@ -36,6 +36,7 @@ The real board arrived; the model above is the B0370's. **OV5647_222.SLDPRT** is
 |---|---|---|
 | Board | 25.03 (the FFC edge; 25.1 first) x 24.3 mm | 25.0 x 23.9 |
 | Board thickness | 1.1 mm |
+| FFC connector | plastic body 22 x 5.5 mm |
 | Mounting holes, centre to centre | 20.8 (along the FFC edge) x 13.5 mm | 21 x 12.5 |
 | Hole diameter | 2.25 mm (M2) | |
 | Board thickness | ~1.15 mm | |
