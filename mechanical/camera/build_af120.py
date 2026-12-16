@@ -14,13 +14,14 @@ Writes OV5647_AF120_lift<lift x10>.step next to this file.
 """
 import sys
 from pathlib import Path
-from build123d import Box, Cylinder, Pos, Plane, Polygon, extrude, export_step, Compound
+from build123d import Box, Cylinder, Pos, Rot, Plane, Polygon, extrude, export_step, Compound
 
 LIFT = float(sys.argv[1]) if len(sys.argv) > 1 else 2.0
 
 BOARD_X, BOARD_Y, BOARD_T = 24.49, 23.36, 1.1     # measured
 CAN = 8.6                                         # measured, square
 CAN_TOP = 4.0                                     # measured: can top over the board, pressed down
+CORNER_DEEP, CORNER_DIAG = 0.5, 9.2               # measured: top corner chamfers, depth; diagonal across them
 CAN_FROM_TOP, CAN_FROM_BOTTOM = 5.5, 9.2          # measured (+Y edge, -Y edge)
 LENS_D = 5.2                                      # measured, the moving lens
 FLEX_W, CAM_FLEX_LEN = 7.8, 17.3                  # measured: flex width; can far edge to the flex's soldered end
@@ -44,6 +45,10 @@ for x, y in holes:
 
 # the can, lifted LIFT off the board; the lens disc marks the glass (flush, ASSUMED)
 can = Pos(0, 0, LIFT + CAN_TOP / 2) * Box(CAN, CAN, CAN_TOP)
+# the can's top corners are chamfered CORNER_DEEP down (3.5 mm high at the corners), 9.2 mm across the chamfers
+# on the diagonal (measured): cut the top slab outside a 45 degree square of side CORNER_DIAG
+slab = Pos(0, 0, LIFT + CAN_TOP - CORNER_DEEP / 2) * Box(CAN, CAN, CORNER_DEEP)
+can -= slab - Pos(0, 0, LIFT + CAN_TOP - CORNER_DEEP / 2) * Rot(0, 0, 45) * Box(CORNER_DIAG, CORNER_DIAG, CORNER_DEEP)
 lens = Pos(0, 0, LIFT + CAN_TOP - 0.05) * Cylinder(LENS_D / 2, 0.1)
 can -= lens
 
