@@ -14,7 +14,7 @@ Writes OV5647_AF120_lift<lift x10>.step next to this file.
 """
 import sys
 from pathlib import Path
-from build123d import Box, Cylinder, Pos, Rot, export_step, Compound
+from build123d import Box, Cylinder, Pos, Plane, Polygon, extrude, export_step, Compound
 
 LIFT = float(sys.argv[1]) if len(sys.argv) > 1 else 2.0
 
@@ -48,20 +48,16 @@ lens = Pos(0, 0, LIFT + CAN_TOP - 0.05) * Cylinder(LENS_D / 2, 0.1)
 can -= lens
 
 # the flex: free part from the can's -Y edge, a straight ramp from the can's bottom down to the board (the real S
-# bend lies inside this ramp's box), then the stiffener flat on the board to the soldered end
+# bend lies inside it), then the stiffener flat on the board to the soldered end
 y_can_edge = -CAN / 2
 y_end = CAN / 2 - CAM_FLEX_LEN                    # the soldered end
 y_stiff = y_can_edge - FLEX_FREE
 flex_parts = [Pos(0, (y_stiff + y_end) / 2, STIFF_T / 2) * Box(FLEX_W, y_stiff - y_end, STIFF_T)]
-if LIFT > 0:
-    import math
-    run, rise = FLEX_FREE, LIFT
-    L = math.hypot(run, rise)
-    ang = math.degrees(math.atan2(rise, run))
-    flex_parts.append(Pos(0, (y_can_edge + y_stiff) / 2, rise / 2 + FLEX_T / 2)
-                      * Rot(-ang, 0, 0) * Box(FLEX_W, L, FLEX_T))
-else:
-    flex_parts.append(Pos(0, (y_can_edge + y_stiff) / 2, FLEX_T / 2) * Box(FLEX_W, FLEX_FREE, FLEX_T))
+# the free flex as a side profile (Y, Z) extruded across its width: on the board at the stiffener, at the can's
+# bottom edge at the can (a rotated box had square-cut ends and its slope sign flipped, 2026-12-16 review)
+z_can = max(LIFT, FLEX_T)
+ramp = Polygon((y_stiff, 0), (y_can_edge, z_can - FLEX_T), (y_can_edge, z_can), (y_stiff, FLEX_T), align=None)
+flex_parts.append(extrude(Plane.YZ * ramp, amount=FLEX_W / 2, both=True))
 
 # the back: FFC connector at the +Y edge, components as one envelope clear of the hole corners
 ffc = Pos(0, y_top - FFC_IN - FFC_D / 2, -BOARD_T - FFC_H / 2) * Box(FFC_W, FFC_D, FFC_H)
