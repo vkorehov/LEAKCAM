@@ -26,10 +26,8 @@ HOSTS = {
     "LiPo_503450_1000mAh-1": ["cradle-1", "cover-1"],
     "LiPo_503450_1000mAh-2": ["LiPo_503450_1000mAh-1", "cradle-1", "cover-1"],
     "MF55_NTC-1": ["LiPo_503450_1000mAh-1", "LiPo_503450_1000mAh-2", "cradle-1"],
-    "Arducam_B0370_OV5647_M12-1": ["base-1", "cover-1"],
-    "Arducam_B0370_OV5647_M12-2": ["cover-1", "base-1"],
-    "M12_fisheye_222-1": ["Arducam_B0370_OV5647_M12-2", "cover-1"],
-    "M12_fisheye_222-2": ["Arducam_B0370_OV5647_M12-1", "base-1"],
+    "OV5647_AF120_base-1": ["base-1"],                      # the motorised-focus cameras (2026-12-16), glued
+    "OV5647_AF120_cover-1": ["cover-1"],
     "USB_Type-C_Plug-1": ["base-1"],
     "USB_Type-C_Plug-2": ["base-1"],
     "PHR-2-1": ["base-1", "cover-1", "cradle-1"],
@@ -50,8 +48,8 @@ HOSTS = {
 }
 # no clearance fit to state (user, 2026-10-14: cells glued, cameras, lenses, USB plugs; the probe legs are a tight fit):
 # held by their origin planes where they are, without reading their faces (thousands each: most of the run time)
-NO_FIT = ["LiPo_503450_1000mAh-1", "LiPo_503450_1000mAh-2", "MF55_NTC-1", "Arducam_B0370_OV5647_M12-1",
-          "Arducam_B0370_OV5647_M12-2", "M12_fisheye_222-1", "M12_fisheye_222-2", "USB_Type-C_Plug-1", "USB_Type-C_Plug-2",
+NO_FIT = ["LiPo_503450_1000mAh-1", "LiPo_503450_1000mAh-2", "MF55_NTC-1", "OV5647_AF120_base-1",
+          "OV5647_AF120_cover-1", "USB_Type-C_Plug-1", "USB_Type-C_Plug-2",
           "SPH-002T_wires-1", "SPH-002T_wires-2", "SPH-002T_wires-3", "probe_legs-1"]
 BOARD_SIZE = (36.5, 1.6, 65.0)          # the board substrate's box (mm): picked out of MIFA's bodies by it
 
