@@ -54,6 +54,16 @@ with the glass 16 mm across (build_lens.py estimated BODY_D 15, GLASS_D 11). The
 cylinder ~3 mm high, then the glass as an elliptic dome ~2 mm over it: the front ~5 mm in all from where the 16 mm
 starts.
 
+## The motorised-focus camera, measured (2026-12-16, the user, calipers)
+
+The product camera on both sides (EXTERNAL_PARTS.md part 6, "AF-120"). No usable 3D model exists online (Arducam
+B0176's STEP is truncated on the vendor's server; GrabCAD's "OV5647 AF" is a long-flex Pi Zero module; Raspberry Pi
+Camera Module 3 has a bigger 10.9 mm can): the part is built from these numbers.
+
+| What | Measured |
+|---|---|
+| Board | 24.49 x 23.36 mm (smaller than the 222 degree board's 25.03 x 24.3) |
+
 ## Handling rules (2026-11-11, the first 222 degree unit failed)
 
 - Plug or unplug a camera only with the K230 off (BL616 test firmware `pt_off`, product `k230 off`): the first unit
