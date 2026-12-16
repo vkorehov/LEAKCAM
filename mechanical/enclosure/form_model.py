@@ -15,11 +15,12 @@ own two tilts. With no two faces parallel the body tapers and twists. Each lens 
 crater.facets planes falling at crater.slope_deg from its front glass rim (21.5 keeps the 222 deg
 fisheye's view clear), the top and bottom faces reaching the lens bodies' ends so the lenses are
 buried to the glass. Since 2026-12-16 crater.camera_flat_y_mm adds a flat square to the camera axis over each
-crater's peak (bottom at that Y, the top its twin): the AF-120 cameras come out of it (camera_af120.py).
+crater's peak (bottom at that Y, the top its twin): the AF-120 cameras come out of it (camera_af120.py);
+crater.facet_turn turns one crater facet about a vertical axis so the flat is a trapezoid (short sides parallel).
 
 No plane comes within 1 mm of the interior keep-outs KEEP (a plane that would is pushed out, and the
 report says by how much). The form is frozen: a change here must leave form_outer.step identical (changes only with the user's approval;
-the last, 2026-12-16: the camera flat).
+the last, 2026-12-16: the camera flat, then its trapezoid).
 
 shell: each part is the 2 mm skin (its inner surface follows the outer) plus a band along the parting and
 a few simple structures (the camera seats from camera_af120.py; keep_base / keep_cover: the board floor and pocket walls, the
@@ -215,6 +216,12 @@ def form_solid(P, report):
             report.setdefault("pair_lift_by", []).append([CORNERS[int(np.argmax(CORNERS @ unit(n)))].round(2).tolist(),
                                                           CORNERS[int(np.argmax(CORNERS @ unit(-n)))].round(2).tolist()])
             p = p + unit(n) * lift
+            ft = P["crater"].get("facet_turn")   # one crater facet turned about a vertical axis through ft axis_at (X, Z;
+            if ft and np.linalg.norm(n - np.array(ft["normal"])) < 1e-2:   # a corner of the camera flat): the flat's long
+                K, Y_ = np.array([ft["axis_at"][0], 0.0, ft["axis_at"][1]]), np.array([0.0, 1.0, 0.0])   # edge on it slants,
+                p, n = K + rot(p - K, Y_, ft["deg"]), rot(n, Y_, ft["deg"])      # the flat a trapezoid with its short sides
+                report["facet_turn_keep_mm"] = round(max(outside_keep(p, n)[1], outside_keep(2 * c - p, -n)[1]), 2)
+                # parallel (user, 2026-12-16); leds.pinned holds the strip on it turned the same way. Must stay 0 (no lift)
             planes += [(p, n), (2 * c - p, -n)]
             report["pair_lift_mm"].append(round(lift, 2))
     else:

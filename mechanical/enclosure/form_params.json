@@ -50,7 +50,19 @@
    1.7
   ],
   "led_drop_mm": 3.8,
-  "camera_flat_y_mm": -19.0
+  "camera_flat_y_mm": -19.0,
+  "facet_turn": {
+   "normal": [
+    0.454,
+    -0.8725,
+    0.1807
+   ],
+   "axis_at": [
+    -0.4,
+    21.33
+   ],
+   "deg": 6.0
+  }
  },
  "grooves": false,
  "symmetry": "point",
@@ -1106,24 +1118,24 @@
    {
     "part": "cover",
     "x": [
-     0.031938470487226034,
+     -0.07087281599888684,
      -0.18669652062613926,
-     -0.9818983365344043
+     -0.9798578739482995
     ],
     "y": [
-     -0.8904364207010391,
+     -0.8796117690278914,
      -0.45153778816194634,
-     0.05689118166235889
+     0.14965547651001931
     ],
     "n": [
-     -0.45398558874931133,
+     -0.47038301387274983,
      0.8725010229494925,
-     -0.18066280790475478
+     -0.13221870220236456
     ],
     "o": [
-     -22.426190765102007,
-     23.375016797212233,
-     -20.861868283381053
+     -20.48293019981435,
+     24.16520792649564,
+     -18.75239502905804
     ]
    },
    {
@@ -1175,28 +1187,28 @@
    {
     "part": "base",
     "x": [
-     0.14733133473290497,
+     0.04398502316774258,
      -0.12646216500235538,
-     -0.9809693158446587
+     -0.9909957813027511
     ],
     "y": [
-     0.8787437413795685,
+     0.8813654962595947,
      0.4719632250239485,
-     0.07113473983386683
+     -0.02110867660636835
     ],
     "n": [
-     0.45398558874931133,
+     0.47038301387274983,
      -0.8725010229494925,
-     0.18066280790475478
+     0.13221870220236456
     ],
     "o": [
-     17.860747203089428,
-     -11.095302791489988,
-     13.616239601103189
+     18.673151368097272,
+     -10.024914176439736,
+     12.69850697250439
     ]
    }
   ],
-  "pinned_note": "the approved strip frames (x along the strip, y across, n out of the facet, o centre), fixed 2026-10-11: the LEDs go in before the legs are glued, nothing else moves them"
+  "pinned_note": "the approved strip frames (x along the strip, y across, n out of the facet, o centre), fixed 2026-10-11: the LEDs go in before the legs are glued, nothing else moves them; 2026-12-16 the +X base strip and its cover twin turned 6.0 deg with their facet (crater.facet_turn: the camera flat a trapezoid, user), then moved on it to stay in the facet, under the lens's view line and off the AF-120 (base 2.24 mm, cover 1.75 mm)"
  },
  "user_cuts": {
   "cover": [

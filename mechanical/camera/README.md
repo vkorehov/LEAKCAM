@@ -81,7 +81,11 @@ Camera Module 3 has a bigger 10.9 mm can): the part is built from these numbers.
 The form has a **camera flat** over each crater's peak since 2026-12-16 (user: "more flatter surface where camera
 sticks out", "more area", "keep symmetry"): a plane square to the camera axis, `crater.camera_flat_y_mm` -19.0 in
 form_params.json for the bottom, its point twin on the top (form_model.py). It cut 3.9 mm off the old peak (Y -22.88);
-the flat is a near-rectangle 17 x 42 mm, long edges at 112 deg, 729 mm2. LEDs, clamps, legs unchanged.
+the flat was a near-rectangle 17 x 42 mm, 729 mm2. Then (user: "make one side more like trapecia", "keep shorter sides
+parallel", no extra face) `crater.facet_turn` turns the +X crater facet 6.0 deg about a vertical axis through the flat's
+antenna-end corner: the flat is a trapezoid, its short sides parallel, 17 mm at the antenna end and ~12.6 mm at the
+camera end, 638 mm2 (the most that stays clear of the interior keep-outs). The LED strip on that facet and its cover twin
+turned with it, then moved on it (2.24 / 1.75 mm) to stay in the facet, under the lens's view line and off the camera.
 
 `place_af120.py` (build123d venv; ~1 min) searches the bottom camera's pose (the top one is its point twin, both
 scored) and writes `af120_poses.json` (enclosure coordinates, mm). Run as
