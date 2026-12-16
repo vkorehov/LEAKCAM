@@ -11,7 +11,7 @@ package main
 //   - serves boards and app on ONE TLS port, LEAKCAM_DEV_ADDR (8443; serveOne): the app as https://<name>:8443 with
 //     that certificate, the boards with mTLS and LEAKCAM's own CA as before - the BL616's check-in, crash record and
 //     OTA image and also the K230's uploads (the leak check's pictures, media, focus, its model and image: k230Routes,
-//     with the board's device certificate); no plain HTTP port. The app's side only for phones on the allowlist, by
+//     with the board's device certificate); plain HTTP 8090 stays on the LAN (the K230 has no TLS yet; never forwarded). The app's side only for phones on the allowlist, by
 //     each phone's own key (auth.go).
 // Without LEAKCAM_DOMAIN: as before, the boards' mTLS on 8443 and the app and the K230 on plain HTTP 8090 (the bench,
 // the LAN).

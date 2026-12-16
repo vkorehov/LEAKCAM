@@ -17,7 +17,8 @@ phones on LEAKCAM_ALLOWED (each phone's own key as its client certificate, code 
 403 not listed, its code logged) - open without a key: `GET /`, `/app`, `/app/leakcam.apk`, `/v1/app` (app.go,
 LEAKCAM_APP); any other name ("leakcam-server") -> mTLS with LEAKCAM's CA: the BL616's routes and the K230's
 (`POST .../check`, `POST /v1/media/<id>`, `POST /v1/focus/<id>/stream`, `GET /v1/focus/<id>/cmd`, `GET .../model`,
-`GET /v1/images/k230_rtt`), each only for its own device certificate. No plain port. Every allowed phone sees every
+`GET /v1/images/k230_rtt`), each only for its own device certificate. Plain HTTP 8090 stays on the LAN beside it (user 2026-12-16: the K230 has
+no TLS yet, its uploads go there; the bench's debug app and the tests): the router forwards only 8443. Every allowed phone sees every
 board and gets every alert (one server and name per home).
 
 Every answer carries the server's time as the header `X-Time: <unix s>`: the boards set their wall clock from whatever

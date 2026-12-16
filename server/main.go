@@ -900,15 +900,24 @@ func main() {
 	if domain, ok := startPublic(); ok { // public.go: DuckDNS + Let's Encrypt, boards (BL616 and K230) and app on one TLS port
 		dev := devRoutes()
 		k230Routes(dev, ownDevice) // the K230 shows the board's device certificate (mtls.go)
-		log.Printf("listening on %s only: boards (mTLS) and the app as https://%s%s", devAddr, domain, devAddr)
+		// plain HTTP stays on the LAN beside it (user 2026-12-16: the K230 has no TLS yet, firmware/k230_app/http_post.h;
+		// the bench's debug app and tests): the router forwards only the TLS port, never this one
+		go servePlain(addr)
+		log.Printf("listening on %s: boards (mTLS) and the app as https://%s%s; plain %s on the LAN", devAddr, domain,
+			devAddr, addr)
 		log.Fatal(serveOne(devAddr, domain, mustDevTLS(tlsDir), withTime(phoneKeyed(appRoutes())), withTime(dev)))
 	}
 	// the BL616's requests (the check-in, a crash record, the OTA image) only over mTLS (mtls.go); the plain port
 	// serves the app and the K230 (the LAN, the bench: SECURITY.txt 4)
 	go serveDevices(devAddr, tlsDir)
+	log.Printf("listening on %s (plain HTTP: no LEAKCAM_DOMAIN)", addr)
+	servePlain(addr)
+}
+
+// servePlain: the app's and the K230's routes on plain HTTP (the LAN, the bench: SECURITY.txt 4); never returns
+func servePlain(addr string) {
 	m := appRoutes()
 	k230Routes(m, func(h http.HandlerFunc) http.HandlerFunc { return h })
-	log.Printf("listening on %s (plain HTTP: no LEAKCAM_DOMAIN)", addr)
 	log.Fatal(http.ListenAndServe(addr, withTime(m)))
 }
 
