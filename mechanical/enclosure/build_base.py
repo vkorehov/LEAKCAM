@@ -9,8 +9,8 @@ Base coordinates (mm, SolidWorks works in metres):
   bottom camera: its pose from mechanical/camera/af120_poses.json (camera_af120.py cuts it: camera_base.step)
 Top Plane sketch (x, y) = model (X, -Z). Every feature's face box is printed next to what it should be.
 
-Assembly: the camera's can through its square opening from inside (it stops on the opening's corner chamfer, a drop of
-glue), the board onto its three pegs and one M2x5 thread-forming screw from its back (camera_af120.py); flex from the
+Assembly: the camera's can through its plain square opening from inside, glued at its height (no stop), the board
+onto its two pegs and two M2x5 thread-forming screws from its back (camera_af120.py); flex from the
 camera connector to the camera end, 180 degree loop up into J5 (the J4 flex shares that shaft; the route from the AF-120's
 connector is still open, 2026-12-16); the board goes straight down, the cell cradle on it, fixed together
 by one M2x10 screw (Ø2.6 hole; S2 is 2.19 mm from its centre, so the head is at most Ø4: ISO 7380 M2,

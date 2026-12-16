@@ -9,9 +9,10 @@ place_af120.py; README.md there, "Placement"): bottom camera in the base, top ca
                 is glued at its height (user, 2026-12-16: no corner stop - on the sloped facets only one corner of a
                 stop would have caught)
               - the free flex's room between the board and the can, and the stiffener's recess in the floor
-              - the screw pilot: one M2x5 thread-forming from the board's back, in the only hole with the plastic
-                for it (5.4 mm in front; the other three have 2.2 mm)
-              - square pegs left standing in the other three holes (they locate the board; no screws there)
+              - the screw pilots: two M2x5 thread-forming from the board's back, in the hole row next to the can
+                (5.65 / 5.76 mm of plastic in front at the flat's pose, 2026-12-16; the far row 4.75: too little for
+                4.2 + 1.2); user: "two screws if possible"
+              - square pegs left standing in the other two holes (they locate the board; no screws there)
   camera(part) the camera as placed (OV5647_AF120_<part>.step, written by running this file, inserted in
               fit/fit.SLDASM): board, back parts and stiffener in the board frame, the can in its own straight frame,
               the free flex lofted between the stiffener's end and the can's bottom edge
@@ -38,9 +39,8 @@ Y0, Y1 = BY_C - BOARD_Y / 2, BY_C + BOARD_Y / 2
 BACK = 1.1 + 2.24                            # board + FFC connector behind the front
 FLEX_W, FLEX_FREE, STIFF_END = 7.8, 3.5, CAN / 2 - 17.3
 HOLES = [(-10.365, -11.32), (-10.365, 1.01), (10.365, -11.32), (10.365, 1.01)]
-SCREW_HOLE = {"base": (10.365, 1.01), "cover": (-10.365, 1.01)}   # the one with 5.4 mm of plastic in front (the
-                                            # others 2.2); mirrored on the top camera (point symmetry)
-PILOT_R, PILOT_D = 0.8, 4.2                 # Ø1.6; M2x5 through the 1.1 board = 3.9 in, 0.3 spare, 1.2 plastic past
+SCREW_HOLES = [(-10.365, 1.01), (10.365, 1.01)]          # the row next to the can, both parts
+PILOT_R, PILOT_D = 0.8, 4.2                 # Ø1.6; M2x5 through the 1.1 board = 3.9 in, 0.3 spare; 1.45 / 1.56 plastic past (5.65 / 5.76 in front)
 PEG = 1.5                                   # square peg in a Ø2.25 hole (diagonal 2.12)
 
 
@@ -72,14 +72,14 @@ def cuts(part):
     f = FIT / 2
     pocket = box(-BOARD_X / 2 - f, BOARD_X / 2 + f, Y0 - f, Y1 + f, -BACK - 3.0, 0.0)
     for h in HOLES:
-        if h != SCREW_HOLE[part]:
+        if h not in SCREW_HOLES:
             pocket -= box(h[0] - PEG / 2, h[0] + PEG / 2, h[1] - PEG / 2, h[1] + PEG / 2, -BOARD_T + 0.1, 0.0)
     flex = box(-FLEX_W / 2 - 0.3, FLEX_W / 2 + 0.3, -CAN / 2 - FLEX_FREE - 0.4, 0.0, -0.1, 2.9)    # board to can
     stiff = box(-FLEX_W / 2 - 0.2, FLEX_W / 2 + 0.2, STIFF_END - 0.2, -CAN / 2 - FLEX_FREE + 0.2, -0.1, 0.45)
-    pilot = b.Pos(*SCREW_HOLE[part], 0) * b.Cylinder(PILOT_R, PILOT_D, align=(b.Align.CENTER, b.Align.CENTER, b.Align.MIN))
+    pilot = [b.Pos(*h, 0) * b.Cylinder(PILOT_R, PILOT_D, align=(b.Align.CENTER, b.Align.CENTER, b.Align.MIN)) for h in SCREW_HOLES]
     s = CAN + FIT
     way = box(-s / 2, s / 2, -s / 2, s / 2, -3.5, CAN_H + 15.0)                         # board to past the skin
-    return [board * pocket, board * flex, board * stiff, board * pilot, can * way]
+    return [board * pocket, board * flex, board * stiff] + [board * q for q in pilot] + [can * way]
 
 
 def camera(part):

@@ -10,8 +10,8 @@ get, nothing, byref_int), like build_base.py, whose coordinates it shares:
     camera's point-symmetric twin, its can's square aligned with the bottom one's
 
 The cover sits on the base's top face (Y 4.7, the probe wires' centre height). Assembly: cells in their bed; the top camera's can through its square
-opening from inside (it stops on the corner chamfer, a drop of glue), the board onto its three pegs and one M2x5
-thread-forming screw from its back; J4 flex from the board up the camera-end riser, over the cells (the route into the
+opening from inside, glued at its height (no stop), the board onto its two pegs and two M2x5 thread-forming screws
+from its back; J4 flex from the board up the camera-end riser, over the cells (the route into the
 AF-120's connector is still open, 2026-12-16); probe wires laid into their channels and tubes glued in; cover onto the base.
 """
 M = 0.001

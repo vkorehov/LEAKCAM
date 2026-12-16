@@ -108,7 +108,9 @@ Result (checked on the real solids: OV5647_AF120_<part>.step from camera_af120.p
 | Flex gap under the can corners | 1.99..2.50 mm | 1.99..2.50 mm |
 | Can out of the skin | 0.50 mm all round | 0.50 mm |
 
-Other kept bodies to the skin: stiffener 3.3, flex 3.5, back parts 4.5, FFC connector 4.8 mm.
+Fixing: two M2x5 thread-forming screws from the board's back in the hole row next to the can (5.65 / 5.76 mm of
+plastic in front of them: the 4.2 mm pilot leaves 1.45 / 1.56), square pegs in the other two holes (4.75 mm in front);
+the can glued in its plain 8.8 square. Other kept bodies to the skin: stiffener 3.3, flex 3.5, back parts 4.5, FFC connector 4.8 mm.
 Before the flat (2026-12-16, same day): the can turned 112 deg on the crater peak, 0.96 mm over the board, the can
 0.5..2.0 mm out on the sloped facets, 12 mm off the old lens spot; with the square on the axes only 0.92 mm, centred
 within 0.5 mm of the old spot the board crossed the skin.
