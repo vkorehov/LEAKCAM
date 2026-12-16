@@ -33,7 +33,8 @@ Y0, Y1 = BY_C - BOARD_Y / 2, BY_C + BOARD_Y / 2
 BACK = 1.1 + 2.24                            # board + FFC connector behind the front
 FLEX_W, FLEX_FREE, STIFF_END = 7.8, 3.5, CAN / 2 - 17.3
 HOLES = [(-10.365, -11.32), (-10.365, 1.01), (10.365, -11.32), (10.365, 1.01)]
-SCREW_HOLE = (10.365, 1.01)                 # the one with 5.4 mm of plastic in front (both cameras)
+SCREW_HOLE = {"base": (10.365, 1.01), "cover": (-10.365, 1.01)}   # the one with 5.4 mm of plastic in front (the
+                                            # others 2.2); mirrored on the top camera (point symmetry)
 PILOT_R, PILOT_D = 0.8, 4.2                 # Ø1.6; M2x5 through the 1.1 board = 3.9 in, 0.3 spare, 1.2 plastic past
 PEG = 1.5                                   # square peg in a Ø2.25 hole (diagonal 2.12)
 
@@ -66,11 +67,11 @@ def cuts(part):
     f = FIT / 2
     pocket = box(-BOARD_X / 2 - f, BOARD_X / 2 + f, Y0 - f, Y1 + f, -BACK - 3.0, 0.0)
     for h in HOLES:
-        if h != SCREW_HOLE:
+        if h != SCREW_HOLE[part]:
             pocket -= box(h[0] - PEG / 2, h[0] + PEG / 2, h[1] - PEG / 2, h[1] + PEG / 2, -BOARD_T + 0.1, 0.0)
     flex = box(-FLEX_W / 2 - 0.3, FLEX_W / 2 + 0.3, -CAN / 2 - FLEX_FREE - 0.4, 0.0, -0.1, 2.9)    # board to can
     stiff = box(-FLEX_W / 2 - 0.2, FLEX_W / 2 + 0.2, STIFF_END - 0.2, -CAN / 2 - FLEX_FREE + 0.2, -0.1, 0.45)
-    pilot = b.Pos(*SCREW_HOLE, 0) * b.Cylinder(PILOT_R, PILOT_D, align=(b.Align.CENTER, b.Align.CENTER, b.Align.MIN))
+    pilot = b.Pos(*SCREW_HOLE[part], 0) * b.Cylinder(PILOT_R, PILOT_D, align=(b.Align.CENTER, b.Align.CENTER, b.Align.MIN))
     s = CAN + FIT
     stop = CAN_H - CORNER_DEEP
     way = box(-s / 2, s / 2, -s / 2, s / 2, -3.5, stop)                                  # up to the stop plane

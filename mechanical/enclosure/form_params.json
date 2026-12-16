@@ -977,7 +977,7 @@
    ],
    "reach_mm": 8.0,
    "wall_mm": 1.0,
-   "note": "vertical screw holes (X, Z, hole radius): the seam screws, the board screw, the camera screws; reach: how far the bore may run on past the glued length; parts: boxes the tubes must clear (the main board)",
+   "note": "vertical screw holes (X, Z, hole radius): the seam screws, the board screw, the old B0370 camera screws (gone since 2026-12-16, kept: the legs were placed clear of them); reach: how far the bore may run on past the glued length; parts: boxes the tubes must clear (the main board)",
    "parts": [
     [
      -18.45,
