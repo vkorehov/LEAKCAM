@@ -20,7 +20,8 @@ ssh home "powershell -NoProfile -ExecutionPolicy Bypass -File C:\hw\leakcam-serv
 ```
 
 The last line of its output is `OK: answers 200 after 1 s, pid ..., exe <first 16 hex of its SHA-256>` (compare with
-`sha256sum` of the build). `start.bat`, `restart.ps1` and `judge\*` are copied with scp when they change.
+`sha256sum` of the build). `start.bat`, `restart.ps1` and `judge\*` are copied with scp when they change: `start.bat`
+only with the server stopped (`restart.ps1 -Down` first), see Obstacles.
 
 ## The leak judge
 
@@ -37,6 +38,10 @@ sets them again after a start.
 
 ## Obstacles
 
+- 2026-12-16: `start.bat` overwritten while the task's cmd still ran it: cmd reads a batch file as it goes, picked up
+  the new file mid-way and started a second server and judge, so `restart.ps1` saw "the server still runs" and kept
+  the old exe. Fix: a second `restart.ps1` run stopped the orphans and swapped the exe; copy `start.bat` only after
+  `restart.ps1 -Down`. The PC's copy also had a dead `LEAKCAM_ZONES` line (in no server code): gone with the repo's.
 - 2026-11-13: the server runs as SYSTEM, an ordinary `taskkill` is refused silently: everything through
   `restart.ps1` with administrator rights.
 - 2026-11-13: `restart.ps1` died at `Stop-Process` (the process already ended by stopping the task) and left the
