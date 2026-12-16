@@ -67,6 +67,11 @@ Power tree
 - Every power ball of every IC on a net. List per rail: which balls, which regulator.
 - Rail voltage vs the ball's spec (0.9 V on a 0.72-0.88 V core is a fail).
 - Divider arithmetic for every adjustable regulator; R2 within the datasheet limit; Cff.
+- Switch current limit at OUR operating point: compute the duty (boost D = 1 - Vin x eff / Vout at the lowest
+  input) and the peak current at the worst load, then read the limit's test conditions. A headline "4 A" at
+  VIN 5 V / 50 % duty with no minimum is not a rating (cat-feeder MT3608, bug-001: ~1.4 A at a low cell, 60-75 %
+  duty). Prefer a part that guarantees a minimum at our VIN (TLV61048: 2.9 A min at 3.3 V); a cheap part with only a
+  typical figure needs a bench test at the lowest input before the layout.
 - Output/input capacitance vs datasheet table; one 22 uF on an SoC core rail is thin.
 - Rails the guide marks "must be powered" (PLL analog, DDR VREF/ZQ) even if the block is unused.
 - Unused IO banks left unpowered only if the guide allows it; note which GPIOs die with them.
