@@ -12,14 +12,20 @@ place_af120.py; README.md there, "Placement"): bottom camera in the base, top ca
               - the screw pilot: one M2x5 thread-forming from the board's back, in the only hole with the plastic
                 for it (5.4 mm in front; the other three have 2.2 mm)
               - square pegs left standing in the other three holes (they locate the board; no screws there)
+  camera(part) the camera as placed (OV5647_AF120_<part>.step, written by running this file, inserted in
+              fit/fit.SLDASM): board, back parts and stiffener in the board frame, the can in its own straight frame,
+              the free flex lofted between the stiffener's end and the can's bottom edge
 Frames: board frame = origin on the board front under the can's centre, x = u (the 24.49 edges), z = n (out),
 y = n x u (towards the FFC edge); camera geometry as mechanical/camera/build_af120.py.
 """
 import json, math, os
+import sys
 import numpy as np
 import build123d as b
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "camera"))
+import build_af120                                              # noqa: E402  (the camera's solids)
 POSES = json.load(open(os.path.join(HERE, "..", "camera", "af120_poses.json")))
 SIDE = {"base": "-1", "cover": "1"}
 
@@ -76,6 +82,17 @@ def cuts(part):
     return [board * pocket, board * flex, board * stiff, board * pilot, can * way]
 
 
+def camera(part):
+    board, can = frames(part)
+    p = build_af120.pieces(0.0)                                 # can on the board's plane: placed by the can frame
+    fixed = [board * p[k] for k in ("board", "stiff", "ffc", "parts")]
+    ends = []
+    for loc, y, z in ((board, -CAN / 2 - FLEX_FREE, build_af120.FLEX_T / 2), (can, -CAN / 2, -build_af120.FLEX_T / 2)):
+        pl = b.Plane(origin=(0, y, z), x_dir=(1, 0, 0), z_dir=(0, 1, 0))
+        ends.append(loc * b.Face.make_rect(FLEX_W, build_af120.FLEX_T, pl))
+    return fixed + [can * p["can"], b.Solid.loft([b.Wire(e.outer_wire().edges()) for e in ends])]
+
+
 if __name__ == "__main__":
     form = b.import_step(os.path.join(HERE, "form_outer.step")).solids()[0]
     for part in ("base", "cover"):
@@ -83,3 +100,6 @@ if __name__ == "__main__":
         b.export_step(b.Compound(cs), os.path.join(HERE, f"camera_{part}.step"))
         k = keep(part)
         print(part, "cuts", [round(c.volume, 1) for c in cs], "keep", round(k.volume, 1))
+        cam = camera(part)
+        b.export_step(b.Compound(cam), os.path.join(HERE, f"OV5647_AF120_{part}.step"))
+        print(part, "camera", [round(c.volume, 1) for c in cam])

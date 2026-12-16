@@ -49,7 +49,7 @@ def spin(n, th):
     t = math.radians(th)
     return math.cos(t) * u0 + math.sin(t) * w           # world turn: towards +Z on both sides (aligned)
 G = np.linspace(-1, 1, 5)
-def side_score(side, TH, dx, dz, tx, tz, lift, report=False):
+def side_score(side, TH, dx, dz, tx, tz, lift, PH=None, report=False):
     a = np.array([0, float(side), 0])
     uc = spin(a, TH); vc = np.cross(a, uc)
     c = np.array([dx, 0.0, -1.1 + dz])
@@ -60,7 +60,7 @@ def side_score(side, TH, dx, dz, tx, tz, lift, report=False):
     canb = c + a * (topd - 4.0)
     rx, rz = math.radians(tx), math.radians(tz)
     n = np.array([math.sin(rz), math.cos(rx) * math.cos(rz), math.sin(rx)]) * side; n /= np.linalg.norm(n)
-    u = spin(n, TH); v = np.cross(n, u)
+    u = spin(n, TH if PH is None else PH); v = np.cross(n, u)   # PH: the board turned on its own (flex twists)
     q0 = canb - a * lift
     gaps = np.array([(canb + uc * p * 4.3 + vc * r * 4.3 - q0) @ n for p in (-1, 1) for r in (-1, 1)])
     pen = min(0, gaps.min() - 0.2) + min(0, 2.5 - gaps.max())
@@ -89,18 +89,25 @@ def side_score(side, TH, dx, dz, tx, tz, lift, report=False):
     return worst
 def total(x):
     TH = x[0]
-    return -min(side_score(-1, TH, *x[1:6]), side_score(1, TH, *x[6:11]))
+    return -min(side_score(-1, TH, *x[1:K + 1]), side_score(1, TH, *x[K + 1:2 * K + 1]))
 ap = argparse.ArgumentParser()
 ap.add_argument("--tilt", type=float, default=10.0, help="max board tilt under the can, deg")
 ap.add_argument("--both", action="store_true", help="each board must also fit turned 180 deg")
 ap.add_argument("--seed", type=int, default=4)
+ap.add_argument("--theta", type=float, help="fix the cans' turn, deg (0 / 90: square along the enclosure's axes)")
+ap.add_argument("--board-turn", action="store_true", help="each board turns on its own about its normal (the can keeps THETA)")
+ap.add_argument("--centre", type=float, help="max lens offset from the face centre (X 0, Z -1.1), mm")
 A = ap.parse_args()
 MT = A.tilt
-bounds = [(0, 180)] + [(-10, 10), (-16, 16), (-MT, MT), (-MT, MT), (0.3, 2.5)] * 2
+TB = (A.theta, A.theta + 1e-9) if A.theta is not None else (0, 180)
+CB = A.centre if A.centre is not None else 99
+K = 6 if A.board_turn else 5
+bounds = [TB] + ([(max(-10, -CB), min(10, CB)), (max(-16, -CB), min(16, CB)), (-MT, MT), (-MT, MT), (0.3, 2.5)] +
+                 [(0, 180)] * (K - 5)) * 2
 r = differential_evolution(total, bounds, popsize=40, maxiter=400, tol=1e-7, seed=A.seed, polish=True, workers=1)
 x = r.x
 out = {"theta": round(float(x[0]), 2), "score": round(float(-r.fun), 3)}
-for side, xs in ((-1, x[1:6]), (1, x[6:11])):
+for side, xs in ((-1, x[1:K + 1]), (1, x[K + 1:2 * K + 1])):
     w, info = side_score(side, x[0], *xs, report=True)
     out[str(side)] = dict(score=round(float(w), 3), x=np.round(xs, 3).tolist(), **info)
 out["args"] = vars(A)
