@@ -70,6 +70,8 @@ part can be re-sourced from any vendor.
 
 ## 4. Camera module OV5647, 222-degree fisheye
 
+- **Not in the product any more** (user, 2026-12-16: both cameras motorised, part 6); kept for bench use only.
+
 - Board: Raspberry Pi camera v1.3 clone, 25 x 24 mm, 15-pin FFC connector on the short
   edge, four mounting holes.
 - Sensor: OmniVision OV5647, 1/4 inch, 5 MP (2592 x 1944 stills), 1080p30 / 720p60 video,
@@ -100,9 +102,9 @@ below 1.10 V (tests/test034). Design rules found so far:
 ## 6. Camera module OV5647, motorised focus (VCM), 120 degrees: the primary camera
 
 - **The primary design since 2026-11-19** (user: "motorized focus is killer feature even lens are not so wide, it is
-  much more usefull to end customer. so make this primary design now"): every unit gets two of these, one per side;
-  the 222-degree fisheye (part 4) stays as the bench comparison ("will test fisheye on one side and motorized focus
-  on the other side"). DESIGN.md "Cameras".
+  much more usefull to end customer. so make this primary design now"): every unit gets two of these, one per side,
+  both motorised (user, 2026-12-16; the earlier plan of one fisheye side as a bench comparison is dropped, the
+  enclosure no longer takes part 4). DESIGN.md 5.3.31.
 - Ordered: 5 x "AF-120 Degrees", All Great Store, 19 Nov 2026 (order 3077933469917163), EUR 11.99 each, EUR 66.00
   with shipping. Only the variants named "AF-..." are motorised; the plain "65 / 120 / 160 Degrees" ones on the same
   listings are fixed focus.

@@ -2478,11 +2478,13 @@ fisheyes), 5.3.27's "the 222 degree lens stays", and 5.3.17's hand tuning for th
 - **Mechanics:** the lens stands out of the enclosure (user 2026-11-19: "need to adjust mechanical stuff to stick
   this camera out of plastic"): a change of the frozen exterior, asked for by the user. Waits for the module's
   measured outline (the VCM can's size and height), then the base/cover openings in SolidWorks.
-- **The bench:** one side the 222 degree fisheye (part 4), the other side this camera, the same scenes, compared.
+- **Both cameras motorised** (user, 2026-12-16: "both cameras will be motorized focus"): the enclosure is built for
+  two of these modules, top and bottom; the 222 degree fisheye (part 4) no longer has to fit it. (Before: one side
+  fisheye, the other this camera, as a bench comparison.)
 - **The change net** was trained and judged on 222 degree frames (leakcam-ml/ML.txt): a 120 degree view needs its own check
   (and likely data) once real pictures exist.
 - **To build, in order:** the DW9714 driver on the K230 (I2C on each camera's bus), the contrast autofocus and its
-  test, the slot's focus position kept, the enclosure openings, then the comparison with the fisheye.
+  test, the slot's focus position kept, the enclosure openings for both cameras.
 
 ### 5.3.32 Every leak net also says where to look: a rectangle (DECIDED, user, 2026-11-23)
 
