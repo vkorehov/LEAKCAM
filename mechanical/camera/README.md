@@ -67,7 +67,7 @@ Camera Module 3 has a bigger 10.9 mm can): the part is built from these numbers.
 | FFC connector | plastic body 22 x 5.5 mm, 2.24 mm high |
 | Sides | components (~1 mm high: crystal, regulators) and the FFC connector on the back; the camera on the other side, flat but for the camera itself (the user) |
 | Camera can (metal) | 8.6 x 8.6 mm; its top ~4 mm over the board with the camera pressed down onto it |
-| Lens (the moving part in the can) | ~5.2 mm across |
+| Lens (the moving part in the can) | ~5.2 mm across, with plastic round it: keep **6.5 mm** clear over it (the user); the opening widens outward for the 120 degree view |
 | Camera on its flex | can be lifted up to 2.5 mm off the board (the flex allows it; the user) |
 | Camera + flex | 17.3 mm long over the outer edges (the can's far edge to the flex's soldered end); the flex 7.8 mm wide where it leaves the camera |
 | Mounting holes, centre to centre | 20.73 along the 24.49 edge x 12.33 along the 23.36 edge (222 degree board: 20.8 x 13.5) |
