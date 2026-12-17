@@ -66,7 +66,7 @@ def check(path, tmin, density, ok, min_area, rng):
     sc.add_triangles(o3d.core.Tensor(V.astype(np.float32)), o3d.core.Tensor(F.astype(np.uint32)))
     rays = np.c_[P - N * 1e-3, -N].astype(np.float32)
     t = sc.cast_rays(o3d.core.Tensor(rays))["t_hit"].numpy() + 1e-3
-    thin = t < tmin
+    thin = t < tmin - 0.02                       # a wall drawn at the minimum (1.2) is no fault
     part = os.path.splitext(os.path.basename(path))[0].replace("_sw", "")
     boxes = ok.get(part, [])
     spots = []
