@@ -6,11 +6,11 @@ mm2) a ray goes straight in (against the outward normal); the distance to where 
 wall there, if the face it leaves through is within 45 deg of facing the start's face (else the two faces make a
 corner, not a wall: the seam's ~60 deg edges, where the parting leaves the form on the fold's bisector, read 0 at
 their tip). Points under --min (1.2 mm: free edges and rims thinner than that sag and melt, memory printed-edges-min-1-2mm)
-are grouped into spots (points within 0.8 mm of each other); each spot is printed with its area, thinnest wall,
-centre and box (part frame mm). A spot whose centre is in a box of --ok (default thin_ok.json beside this script:
-{"part": [[x0, x1, y0, y1, z0, z1, wall, "why"], ...]}, part = the file's stem without _sw) and is nowhere thinner
-than that box's wall (mm, less 0.03) is thin on purpose (the LED skin, the seam lip) and only counted. Exit 1 if any
-other spot is at least --area mm2.
+A point in a box of --ok (default thin_ok.json beside this script: {"part": [[x0, x1, y0, y1, z0, z1, wall, "why"],
+...]}, part = the file's stem without _sw) and not thinner than that box's wall (mm, less 0.03) is thin on purpose
+(the LED skin, the seam lip) and only counted. The other points are grouped into spots (points within 0.8 mm of each
+other); each spot is printed with its area, thinnest wall, centre and box (part frame mm). Exit 1 if any spot is at
+least --area mm2.
 
 Why (user, 2026-12-17: "there is again thin artifact, please audit it yourself everywhere always"): slivers left by
 cuts that no longer fit the form (the 2026-10-25 base hull at the cover's +X antenna-end corner after the 2026-12-17
@@ -79,6 +79,17 @@ def check(path, tmin, density, ok, min_area, rng):
     part = os.path.splitext(os.path.basename(path))[0].replace("_sw", "")
     boxes = ok.get(part, [])
     spots = []
+    # a point in an ok box at the box's thickness or more is that box's (per point, before the clustering: a speck
+    # next to the 0.65 seam lip once joined the lip's spot and made all of it a fault, 2026-12-17)
+    okw = np.full(len(P), None, dtype=object)
+    for bx in boxes:
+        inb = np.all([(P[:, d] >= bx[2 * d]) & (P[:, d] <= bx[2 * d + 1]) for d in range(3)], axis=0)
+        okw[thin & inb & (t >= bx[6] - 0.03) & (okw == None)] = bx[7]   # noqa: E711 (element-wise)
+    for why in dict.fromkeys(x for x in okw if x is not None):
+        s = okw == why
+        spots.append({"area": float(w[s].sum()), "min": float(t[s].min()), "c": P[s].mean(0), "lo": P[s].min(0),
+                      "hi": P[s].max(0), "ok": why, "pts": P[s]})
+    thin = thin & (okw == None)                                          # noqa: E711
     if thin.any():
         Q, tq, wq = P[thin], t[thin], w[thin]
         pairs = cKDTree(Q).query_pairs(0.8, output_type="ndarray")
@@ -97,9 +108,7 @@ def check(path, tmin, density, ok, min_area, rng):
             s = lab == l_
             q = Q[s]
             cen = q.mean(0)
-            mn = float(tq[s].min())
-            why = next((bx[7] for bx in boxes if all(bx[2 * d] <= cen[d] <= bx[2 * d + 1] for d in range(3)) and mn >= bx[6] - 0.03), None)
-            spots.append({"area": float(wq[s].sum()), "min": float(tq[s].min()), "c": cen, "lo": q.min(0), "hi": q.max(0), "ok": why, "pts": q})
+            spots.append({"area": float(wq[s].sum()), "min": float(tq[s].min()), "c": cen, "lo": q.min(0), "hi": q.max(0), "ok": None, "pts": q})
     spots.sort(key=lambda s_: -s_["area"])
     bad = [s_ for s_ in spots if not s_["ok"] and s_["area"] >= min_area]
     print(f"{part}: {len(P)} points, {thin.sum()} under {tmin} mm, {len(spots)} spots, {len(bad)} to fix "

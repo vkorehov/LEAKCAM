@@ -124,7 +124,9 @@ def seam_cover_features(pocket_x, z_cam, z_ant, side_gaps, end_gaps):
             for s, zs in side_gaps.items() for z0, z1 in zs]
     gaps += [((x0, z_ant - 0.1, x1, z_ant + LIP_T + 0.1) if e > 0 else (x0, z_cam - LIP_T - 0.1, x1, z_cam + 0.1))
              for e, xs in end_gaps.items() for x0, x1 in xs]
-    tp_feature("Seam lip gaps", gaps, PARTING - LIP_H - 0.1, PARTING, False, f"{len(gaps)}: what crosses the seam")
+    # to 0.02 above the seam: the lip reaches 0.01 into the body, and where no body is over a gap (the J4 riser) a gap
+    # to the seam alone left a 0.01 sheet (2026-12-17 thin-wall audit); a 0.02 step in the seam face elsewhere
+    tp_feature("Seam lip gaps", gaps, PARTING - LIP_H - 0.1, PARTING + 0.02, False, f"{len(gaps)}: what crosses the seam")
 
 
 def seam_base_features(pocket_x, z_cam, z_ant):
@@ -134,6 +136,7 @@ def seam_base_features(pocket_x, z_cam, z_ant):
     fills = [((pocket_x - 0.01, z0, pocket_x + REBATE_T + 0.05, z1) if side > 0 else (-pocket_x - REBATE_T - 0.05, z0, -pocket_x + 0.01, z1))
              for side, z0, z1 in REBATE_FILL]
     fills += [(x0, z_ant - 0.01, x1, z_ant + REBATE_T + 0.05) for x0, x1 in SCREW_LIP_GAPS]   # the antenna-end screws
+    fills += [(CAM_LEG_LIP_GAP[0], z_cam - REBATE_T - 0.05, CAM_LEG_LIP_GAP[1], z_cam + 0.01)]  # the camera-end leg bore
     tp_feature("Seam rebate fills", fills, PARTING - REBATE_H - 0.01, PARTING, True, f"{len(fills)}: flush where the cover has no lip")
 
 
@@ -185,6 +188,9 @@ REBATE_FILL = LIP_OFF                            # the rebate filled flush where
 # no lip over the antenna-end seam screws (2026-12-17 thin-wall audit): the rebate (to Z 33.65) left 0.45 of the base's wall
 # beside their holes (r 1.1 at Z 35.2); filled there, the hole is 1.3 from the board pocket's end (Z 32.8)
 SCREW_LIP_GAPS = [(x - 2.6, x + 2.6) for x, z in SEAM_SCREWS if z > 0]
+# no lip over the +X camera-end leg bore (2026-12-17 thin-wall audit): its top (Y 3.2 at X 18, Z -33.6) ran 0.3 under the
+# rebate's floor; the rebate filled and the rim kept there (build_base.py), the wall over the bore is 1.5
+CAM_LEG_LIP_GAP = (16.2, 19.9)
 
 
 def plug_gaps(pocket_x):

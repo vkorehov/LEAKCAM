@@ -126,8 +126,8 @@ plug_features("cover", OUTER_X)
 form_trim("cover")
 # the lip hangs below the seam, outside the cover's piece of the form: after the trim
 seam_cover_features(POCKET_X, *SEAM_Z, side_gaps=plug_gaps(POCKET_X),
-                    end_gaps={-1: [(FLEX_X[0] - 0.2, FLEX_X[1] + 0.2)], 1: SCREW_LIP_GAPS})   # the probe plugs; the J4 flex up
-                    # its riser; the antenna-end seam screws (clips.py SCREW_LIP_GAPS)
+                    end_gaps={-1: [(FLEX_X[0] - 0.2, FLEX_X[1] + 0.2), CAM_LEG_LIP_GAP], 1: SCREW_LIP_GAPS})   # the probe
+                    # plugs; the J4 flex up its riser, the +X camera-end leg bore; the antenna-end seam screws (clips.py)
 legs_cut("cover")
 leds_cut("cover")
 shell_cut("cover")

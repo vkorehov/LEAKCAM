@@ -180,7 +180,8 @@ feature("Board ribs", dict(rects=ribs), lambda: boss(True, True, 4.0), f"{len(ri
 seam_base_features(POCKET_X, *SEAM_Z)
 # the camera end: the board pocket ends at Z -32.8, the seam's ring at -33.6 (the cover's cell pocket): the 0.8 rim between them
 # stood 1.2 above the rebate's floor (2026-12-17 thin-wall audit): off down to that floor, the lip's inner face is free there
-tp_feature("Seam rim off at the camera end", [(-POCKET_X + 0.01, SEAM_Z[0] - 0.01, POCKET_X - 0.01, -32.79)],
+# (not over the +X leg bore, clips.py CAM_LEG_LIP_GAP: no lip there, the rim and the filled rebate stay over the bore)
+tp_feature("Seam rim off at the camera end", [(-POCKET_X + 0.01, SEAM_Z[0] - 0.01, CAM_LEG_LIP_GAP[0], -32.79)],
            PARTING - REBATE_H, PARTING + 0.1, False, "Y 3.5..4.7 Z -33.6..-32.8", optional=True)
 plug_features("base", OUTER_X)
 seam_screw_base_features(-SKIN_OUT)
