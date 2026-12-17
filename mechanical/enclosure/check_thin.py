@@ -3,7 +3,9 @@
 
 Wall thickness the way CAD wall-thickness checks measure it: from points spread over the whole surface (--density per
 mm2) a ray goes straight in (against the outward normal); the distance to where it leaves the material again is the
-wall there. Points under --min (1.2 mm: free edges and rims thinner than that sag and melt, memory printed-edges-min-1-2mm)
+wall there, if the face it leaves through is within 45 deg of facing the start's face (else the two faces make a
+corner, not a wall: the seam's ~60 deg edges, where the parting leaves the form on the fold's bisector, read 0 at
+their tip). Points under --min (1.2 mm: free edges and rims thinner than that sag and melt, memory printed-edges-min-1-2mm)
 are grouped into spots (points within 0.8 mm of each other); each spot is printed with its area, thinnest wall,
 centre and box (part frame mm). A spot whose centre is in a box of --ok (default thin_ok.json beside this script:
 {"part": [[x0, x1, y0, y1, z0, z1, wall, "why"], ...]}, part = the file's stem without _sw) and is nowhere thinner
@@ -23,6 +25,7 @@ import open3d as o3d
 from scipy.spatial import cKDTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+WALL_DEG = 45.0                                  # faces closer than this to opposite make a wall, wider apart a corner
 
 
 def load(path):
@@ -49,8 +52,8 @@ def check(path, tmin, density, ok, min_area, rng):
     a, b_, c, cr, area = a[keep], b_[keep], c[keep], cr[keep], area[keep]
     n = cr / (2 * area[:, None])
     vol = np.einsum("ij,ij->i", a, np.cross(b_, c)).sum() / 6
-    if vol < 0:                                  # inward-facing file: flip
-        n = -n
+    out_ = 1.0 if vol >= 0 else -1.0
+    n = n * out_                                 # an inward-facing file: flipped
     # points: per triangle round(area * density) (at least one at the centroid of every triangle: small facets count)
     k = np.maximum(1, np.round(area * density).astype(int))
     idx = np.repeat(np.arange(len(area)), k)
@@ -65,8 +68,14 @@ def check(path, tmin, density, ok, min_area, rng):
     sc = o3d.t.geometry.RaycastingScene()
     sc.add_triangles(o3d.core.Tensor(V.astype(np.float32)), o3d.core.Tensor(F.astype(np.uint32)))
     rays = np.c_[P - N * 1e-3, -N].astype(np.float32)
-    t = sc.cast_rays(o3d.core.Tensor(rays))["t_hit"].numpy() + 1e-3
-    thin = t < tmin - 0.02                       # a wall drawn at the minimum (1.2) is no fault
+    hit = sc.cast_rays(o3d.core.Tensor(rays))
+    t = hit["t_hit"].numpy() + 1e-3
+    nh = hit["primitive_normals"].numpy() * out_
+    # a wall: the ray leaves through a face within WALL_DEG of facing the start's face. Two faces meeting at a wider
+    # angle are a corner (the seam's ~60 deg edge where the parting leaves the form along the fold's bisector), not a
+    # thin wall: every corner under 90 deg reads 0 at its tip with rays
+    wall = np.einsum("ij,ij->i", N, nh) < -np.cos(np.radians(WALL_DEG))
+    thin = (t < tmin - 0.02) & wall              # a wall drawn at the minimum (1.2) is no fault
     part = os.path.splitext(os.path.basename(path))[0].replace("_sw", "")
     boxes = ok.get(part, [])
     spots = []

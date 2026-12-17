@@ -167,15 +167,21 @@ f = top_span(rects=[(-8.73, LOOP_END, 7.27, -32.5)], ya=-9.5, yb=PARTING + 0.1) 
 f.Name = "J4 flex notch"
 print(f"{f.Name:26s} {fbox(f)}  expect Y -9.5..{PARTING}: one shaft from the flex loop up to the cover's J4 riser")
 cut_bodies(CAMERA_STEP.format("base"), "Camera (AF-120)")   # its seat is kept by the hollow (form_model.py)
-feature("Flex channel and loop", dict(rects=[(-9.1, LOOP_END, 8.4, FLEX_RAMP[0])]), lambda: down(-LOOP_FLOOR),
+FLEX_X0 = -8.7            # the channel's -X side (was -9.1, as the cover's J4 riser): 1.2 to the -X camera-end seam screw's
+                          # counterbore (r 1.9 at X -11.8; 2026-12-17 thin-wall audit), still past the J4 notch (-8.73)
+feature("Flex channel and loop", dict(rects=[(FLEX_X0, LOOP_END, 8.4, FLEX_RAMP[0])]), lambda: down(-LOOP_FLOOR),
         f"Y {LOOP_FLOOR} Z {LOOP_END}..{FLEX_RAMP[0]}")
 rp_feature("Flex channel ramp", [(FLEX_RAMP[0], 0.1), (FLEX_RAMP[0], LOOP_FLOOR), (FLEX_RAMP[1], OLD_CONN_Y),
-                                 (OLD_CONN_Z, OLD_CONN_Y), (OLD_CONN_Z, 0.1)], -9.1, 8.4, False,
+                                 (OLD_CONN_Z, OLD_CONN_Y), (OLD_CONN_Z, 0.1)], FLEX_X0, 8.4, False,
            f"down to the old camera's connector, Y {OLD_CONN_Y} at Z {FLEX_RAMP[1]}")
 feature("Board support pad", dict(rects=[(8.55, -32.8, 16.25, -30.8)]), lambda: boss(True, True, 4.0),
         "X 8.55..16.25 Y -4..0 Z -32.8..-31.1")
 feature("Board ribs", dict(rects=ribs), lambda: boss(True, True, 4.0), f"{len(ribs)} ribs Y -4..0")
 seam_base_features(POCKET_X, *SEAM_Z)
+# the camera end: the board pocket ends at Z -32.8, the seam's ring at -33.6 (the cover's cell pocket): the 0.8 rim between them
+# stood 1.2 above the rebate's floor (2026-12-17 thin-wall audit): off down to that floor, the lip's inner face is free there
+tp_feature("Seam rim off at the camera end", [(-POCKET_X + 0.01, SEAM_Z[0] - 0.01, POCKET_X - 0.01, -32.79)],
+           PARTING - REBATE_H, PARTING + 0.1, False, "Y 3.5..4.7 Z -33.6..-32.8", optional=True)
 plug_features("base", OUTER_X)
 seam_screw_base_features(-SKIN_OUT)
 # board supports on the floor (Y -4): the USB-C receptacles' shell pads, the board screw's boss and its
@@ -188,7 +194,8 @@ RIB_Z = 38.9 - 32.5
 f = top_span(rects=[(-BOARD_X, RIB_Z - 1.0, -15.25, RIB_Z + 1.0)], ya=-4.01, yb=0.0, boss=True); f.Name = "Board rib, y 38.9"   # 2 mm, from the side
 f = top_span(rects=[(-BOARD_X, BOARD_HOLE[1] - 2.0, BOARD_HOLE[0] + 2.0, BOARD_HOLE[1] + 2.0)], ya=-4.01, yb=0.0, boss=True)
 f.Name = "Board screw boss"                             # square, out to the pocket's side (prints from the wall)
-f = top_span(circles=[(*BOARD_HOLE, 0.8)], ya=-3.5, yb=0.1); f.Name = "Board screw pilot"     # its block starts at -4.5
+f = top_span(circles=[(*BOARD_HOLE, 0.8)], ya=-3.3, yb=0.1); f.Name = "Board screw pilot"     # its block starts at -4.5:
+# 1.2 under it (was from -3.5: 1.0, 2026-12-17 audit); the M2x8's tip at Y -2.65
 print(f"{'Board screw boss':26s} {fbox(f)}  M2x8 thread-forming through the cradle and the board")
 form_trim("base")
 leds_cut("base")

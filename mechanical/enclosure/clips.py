@@ -13,7 +13,7 @@ SEAM_Z = (-33.6, 32.8)                          # the lip's inner outline at the
                                                 # the base's board pocket end (antenna); the sides at the pockets' X +-18.45
 REBATE_T, REBATE_H = 0.85, 1.2                  # base rebate: width into the wall, depth below the seam (lip 0.65 x 1.0)
 LIP_T, LIP_H = REBATE_T - LIP_CLEAR, REBATE_H - LIP_CLEAR
-SEAM_SCREWS = [(x, z) for z in (-37.0, 35.2) for x in (-11.8, 11.8)]   # X, Z: 1 mm of material round every hole (board pocket end 32.8, J4 flex X -9.1..8.4);
+SEAM_SCREWS = [(x, z) for z in (-37.0, 35.2) for x in (-11.8, 11.8)]   # X, Z: board pocket end 32.8, the base's flex channel X -8.7..8.4 (1.2 to the counterbores since 2026-12-17);
                                                                                  # 35.2: the cover's antenna end slab >= 1.4, counterbores 0.1 inside flat_rects (37.2)
 SCREW_SEAT, SCREW_L, HEAD_H = -6.0, 16.0, 1.1   # counterbore floor (the base is shallow at the ends), M2x16 button head
 SCREW_CB, SCREW_HOLE, SCREW_PILOT = 1.9, 1.1, 0.8   # radii: hole 0.2 round the M2 (Ø2.2), pilot Ø1.6
@@ -133,6 +133,7 @@ def seam_base_features(pocket_x, z_cam, z_ant):
                f"{REBATE_T} x {REBATE_H} round the seam: the cover's lip, no wobble")
     fills = [((pocket_x - 0.01, z0, pocket_x + REBATE_T + 0.05, z1) if side > 0 else (-pocket_x - REBATE_T - 0.05, z0, -pocket_x + 0.01, z1))
              for side, z0, z1 in REBATE_FILL]
+    fills += [(x0, z_ant - 0.01, x1, z_ant + REBATE_T + 0.05) for x0, x1 in SCREW_LIP_GAPS]   # the antenna-end screws
     tp_feature("Seam rebate fills", fills, PARTING - REBATE_H - 0.01, PARTING, True, f"{len(fills)}: flush where the cover has no lip")
 
 
@@ -181,6 +182,9 @@ def plug_pocket(side, pins_x, zc, outer_x):
 LIP_OFF = [(1, -22.9, 32.7)]      # no lip: +X beside the battery plate and S3: the cover is cut back to its band, the base
                                  # open or a 45 deg side fill there (fit 10-10c/d), up to the antenna-end seam wall
 REBATE_FILL = LIP_OFF                            # the rebate filled flush wherever the cover has no lip
+# no lip over the antenna-end seam screws (2026-12-17 thin-wall audit): the rebate (to Z 33.65) left 0.45 of the base's wall
+# beside their holes (r 1.1 at Z 35.2); filled there, the hole is 1.3 from the board pocket's end (Z 32.8)
+SCREW_LIP_GAPS = [(x - 2.6, x + 2.6) for x, z in SEAM_SCREWS if z > 0]
 
 
 def plug_gaps(pocket_x):

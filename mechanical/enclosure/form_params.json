@@ -112,7 +112,7 @@
   "skin_mm": 2.0,
   "wall_mm": 1.2,
   "seam_band": [
-   2.0,
+   2.4,
    2.0
   ],
   "min_void_mm3": 20.0,
@@ -157,7 +157,7 @@
     -8.700000000000001,
     -60.0,
     60.0,
-    32.2,
+    32.0,
     60.0,
     "screw"
    ],
@@ -175,7 +175,7 @@
     16.25,
     -60.0,
     60.0,
-    32.2,
+    32.0,
     60.0,
     "screw"
    ],
@@ -324,6 +324,15 @@
     -47.0,
     -33.9,
     "screw"
+   ],
+   [
+    18.4,
+    24.0,
+    5.9,
+    7.5,
+    -31.2,
+    -28.6,
+    "mic_bridge"
    ]
   ],
   "band_open_cover": [
@@ -417,7 +426,8 @@
     "y0_min": 2.7,
     "fill_to_z": 20.9
    }
-  ]
+  ],
+  "seam_band_note": "base 2.4 (was 2.0, 2026-12-17 thin-wall audit): the rebate (1.2 deep) needs 1.2 of floor under it; at 2.0 the floor was a 0.8 slab over the hollow along the sides and ends"
  },
  "parting": {
   "loop": [
@@ -488,6 +498,14 @@
     33.65,
     37.2,
     1.2
+   ],
+   [
+    -14.82,
+    13.96,
+    33.65,
+    37.6,
+    1.2,
+    -6.0
    ]
   ],
   "base_hulls": [
@@ -789,8 +807,125 @@
     20.0,
     34.0,
     "skin"
+   ],
+   [
+    [
+     [
+      -30.0,
+      -20.0
+     ],
+     [
+      -19.0,
+      -20.0
+     ],
+     [
+      -19.0,
+      4.7
+     ],
+     [
+      -30.0,
+      4.7
+     ]
+    ],
+    -42.0,
+    -13.0,
+    1.6
+   ],
+   [
+    [
+     [
+      -30.0,
+      -20.0
+     ],
+     [
+      -19.0,
+      -20.0
+     ],
+     [
+      -19.0,
+      4.7
+     ],
+     [
+      -30.0,
+      4.7
+     ]
+    ],
+    17.5,
+    42.0,
+    1.6
+   ],
+   [
+    [
+     [
+      -19.0,
+      -20.0
+     ],
+     [
+      -14.82,
+      -20.0
+     ],
+     [
+      -14.82,
+      4.7
+     ],
+     [
+      -19.0,
+      4.7
+     ]
+    ],
+    33.65,
+    42.0,
+    1.6
+   ],
+   [
+    [
+     [
+      13.96,
+      -20.0
+     ],
+     [
+      30.0,
+      -20.0
+     ],
+     [
+      30.0,
+      4.7
+     ],
+     [
+      13.96,
+      4.7
+     ]
+    ],
+    34.0,
+    42.0,
+    1.6
+   ],
+   [
+    [
+     [
+      19.0,
+      -20.0
+     ],
+     [
+      30.0,
+      -20.0
+     ],
+     [
+      30.0,
+      4.7
+     ],
+     [
+      19.0,
+      4.7
+     ]
+    ],
+    -42.0,
+    -32.9,
+    1.6
    ]
-  ]
+  ],
+  "base_prisms_note": "[XY polygon, z0, z1, skin]: the cover's part inside the prism moved to the base; skin \"skin\" = only inside the 2 mm skin, a number = inside that much skin (the cover keeps it as a skin flap). 2026-12-17 thin-wall audit: where the cover comes down past the seam (the -X side at both ends, the end corners) the base's wall between it and the board pocket / the seam rebate was 0.3-1.0 mm and the cover had a spike at the parting's V: the cover keeps a 1.6 mm skin there (the outer face is 2.9 mm or more outside the rebate), the base fills inside it up to the seam",
+  "flat_rects_note": "[x0, x1, z0, z1, chamfer, (y0)]: the base up to the seam (from y0, default -60) there, the cover cut square above. 2026-12-17: the second, from Y -6 (the counterbores' floor), Z1 37.6: the seam screw holes 1.3 from the end (0.9 at 37.2); the cover's end cap stays 1.3 or more"
  },
  "legs": {
   "tube_od": 3.8,
@@ -1039,7 +1174,7 @@
     4.8,
     5.2
    ],
-   "boss_r": 1.8,
+   "boss_r": 2.0,
    "gap": 0.2,
    "wire_gap": 6.8,
    "wire_keep": 1.2,
@@ -1072,7 +1207,8 @@
      -33.8,
      21.9
     ]
-   ]
+   ],
+   "boss_r_note": "2.0 (was 1.8, 2026-12-17 thin-wall audit): 1.2 round the \u00d81.6 pilot"
   },
   "strip_way": 3.0,
   "clamp_way": 4.0,
@@ -1307,7 +1443,7 @@
     "skin": 1.0
    },
    {
-    "name": "fit 10-10c Sketch1-4,7: +X beside the battery plate and the S3 plug, one plain cut: the cover keeps only its band above Y 8 (no lip there, the base fill and its roofed tongue slots below); from Z -22.9 (fit 10-11 Sketch1)",
+    "name": "fit 10-10c Sketch1-4,7: +X beside the battery plate and the S3 plug, one plain cut: the cover keeps only its band above Y 8 (no lip there, the base fill and its roofed tongue slots below); from Z -22.9 (fit 10-11 Sketch1) (skin 1.2 since 2026-12-17: 1.0 walls in the audit)",
     "pts": [
      [
       18.45,
@@ -1337,7 +1473,7 @@
     ],
     "d0": 0.0,
     "d1": 44.599999999999994,
-    "skin": 1.0
+    "skin": 1.2
    },
    {
     "name": "cover Sketch23 (10-14): knife edge on the -X side at the seam, Z 15.4..17.4: cut in to the face above it",

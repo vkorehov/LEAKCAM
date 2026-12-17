@@ -96,7 +96,9 @@ def feature(name, geo, make, expect):
 
 TONGUES = [(CRADLE_X - 0.01, 2.9, 23.39, 5.1), (CRADLE_X - 0.01, 9.9, 23.39, 14.25)]   # the battery plate's +X tongues: the
                                                         # cover drops over them (its slots, form_params user_cuts)
-FOOT_X0 = -17.75          # the board screw foot's -X edge: 1.0 round the Ø2.2 hole (S2's wire run passes over the tray)
+FOOT = (-CRADLE_X, BOARD_HOLE[1] - 2.35, BOARD_HOLE[0] + 2.35, -4.54)   # the board screw foot: out to the tray's -X edge,
+# 1.25 round the Ø2.2 hole on the other sides but +Z, where S2's header (board y 28.05 = Z -4.45) leaves 1.0 (2026-12-17
+# thin-wall audit; was 1.0 all round, -X edge -17.75)
 S_POCKETS = [(-POCKET_X, -4.75, -9.2, 1.75),       # S2 (x 25.2-32.8, y 28.05-33.95) with its plug to X -18.2
              (9.4, -23.82, POCKET_X, -17.32),      # S1 (x 51.87-59.47, y 8.98-14.88), plug to X 18.37
              (9.2, 14.25, POCKET_X, CRADLE_Z1 + 0.1)]   # S3 (x 51.7-59.3, y 47.05-52.95), out through the cradle's end
@@ -124,7 +126,8 @@ plug_features("cover", OUTER_X)
 form_trim("cover")
 # the lip hangs below the seam, outside the cover's piece of the form: after the trim
 seam_cover_features(POCKET_X, *SEAM_Z, side_gaps=plug_gaps(POCKET_X),
-                    end_gaps={-1: [(FLEX_X[0] - 0.2, FLEX_X[1] + 0.2)]})   # the probe plugs; the J4 flex up its riser
+                    end_gaps={-1: [(FLEX_X[0] - 0.2, FLEX_X[1] + 0.2)], 1: SCREW_LIP_GAPS})   # the probe plugs; the J4 flex up
+                    # its riser; the antenna-end seam screws (clips.py SCREW_LIP_GAPS)
 legs_cut("cover")
 leds_cut("cover")
 shell_cut("cover")
@@ -157,7 +160,7 @@ def build_cradle(path):
         ("J4 and its flex", dict(rects=[(FLEX_X[0], CRADLE_Z0 - 0.1, FLEX_X[1], -26.8)]), (CRADLE_BOTTOM - 0.1, rim + 0.1), False),
         ("Battery and NTC pad slot", dict(rects=[SOLDER_SLOT]), (CRADLE_BOTTOM - 0.1, rim + 0.1), False),
         ("Alignment rails", dict(rects=[(x0, RAIL_Z[0], x1, RAIL_Z[1]) for x0, x1 in RAILS]), (RAIL_BOTTOM, CRADLE_BOTTOM + 0.01), True),
-        ("Board screw foot", dict(rects=[(FOOT_X0, BOARD_HOLE[1] - 2.1, BOARD_HOLE[0] + 2.1, BOARD_HOLE[1] + 2.1)]),
+        ("Board screw foot", dict(rects=[FOOT]),
          (1.6, CRADLE_BOTTOM + 0.01), True),                                     # square, under the tray
         ("Board screw hole", dict(circles=[(*BOARD_HOLE, 1.1)]), (1.5, rim + 0.1), False),
         ("Board screw counterbore", dict(circles=[(*BOARD_HOLE, 1.95)]), (SCREW_HEAD_FLOOR, rim + 0.1), False),
@@ -165,6 +168,9 @@ def build_cradle(path):
          (CRADLE_BOTTOM - 0.1, rim + 0.1), False),
         ("Web by the S2 pocket", dict(rects=[(BOARD_HOLE[0] - 1.95, BOARD_HOLE[1], BOARD_HOLE[0] + 1.95, -4.75)]),
          (SCREW_HEAD_FLOOR, rim + 0.1), False),   # the counterbore widened to the S2 pocket: tangent, its depth only
+        ("Counterbore open to -X", dict(rects=[(-CRADLE_X - 0.1, BOARD_HOLE[1] - 1.95, BOARD_HOLE[0], BOARD_HOLE[1] + 1.95)]),
+         (SCREW_HEAD_FLOOR, rim + 0.1), False),   # its -X wall was 0.66 to the tray's edge (2026-12-17 audit): gone, the
+                                                  # head's floor stays on the foot below
         ("-X edge for the S2 wires", dict(rects=[(-CRADLE_X - 0.1, 1.75, -17.2, CRADLE_Z1 + 0.1)]), (CRADLE_BOTTOM - 0.1, rim + 0.1), False),   # fit Sketch3 (10-10)
         ("+X tongues", dict(rects=TONGUES), (CRADLE_BOTTOM, rim), True),   # fit Sketch4 (10-10): into the cover's slots opposite the screw
         ("+X foot on the board", dict(rects=[(17.05, -17.32, 18.25, -8.40)]), (1.6, CRADLE_BOTTOM + 0.01), True),   # fit Sketch5

@@ -413,6 +413,8 @@ def legs(form, cfg, grow=0.0, blocks=()):
             on_bore = b.Pos(*map(float, hit)) * b.Sphere(tube / 2) + cyl(hit, inner, thr, tube)
         bore = tube_bore + on_bore
         if grow:                                   # the grip: a rectangular block round the held length inside
+            if end_slot is not None:               # and round the end slot (2026-12-17 audit: S2's slot rose 0.97 under
+                held = held + end_slot              # the cover's hollow past the held length's box)
             bb = (held & form).bounding_box() if (held & form).solids() else held.bounding_box()
             blk = box(bb.min.X - grow, bb.max.X + grow, bb.min.Y - grow, bb.max.Y + grow, bb.min.Z - grow, bb.max.Z + grow)
             base_cuts.append(blk); cover_cuts.append(blk)
@@ -775,8 +777,9 @@ def main():
         s_ = 1.0 if ze > zi else -1.0                            # those triangles, its end cap thicker beside them)
         poly = [(x0, zi), (x1, zi), (x1, ze - s_ * c), (x1 - c, ze), (x0 + c, ze), (x0, ze - s_ * c)] if c else \
                [(x0, zi), (x1, zi), (x1, ze), (x0, ze)]
-        face = b.Face(b.Wire.make_polygon([b.Vector(x_, -60.0, z_) for x_, z_ in poly], close=True))
-        prism = b.extrude(face, amount=YS + 60.0, dir=(0, 1, 0))
+        y0_ = fr[5] if len(fr) > 5 else -60.0                    # optional: from that Y up (2026-12-17: above the screws'
+        face = b.Face(b.Wire.make_polygon([b.Vector(x_, y0_, z_) for x_, z_ in poly], close=True))   # counterbores)
+        prism = b.extrude(face, amount=YS - y0_, dir=(0, 1, 0))
         base = base + (prism & form0)
         cover = cover - prism
     inner_ = b.offset(form0, amount=-P["shell"]["skin_mm"], kind=b.Kind.INTERSECTION)   # the form less its skin
@@ -786,6 +789,9 @@ def main():
         prism = b.extrude(face, amount=z1 - z0, dir=(0, 0, 1))  # the cover cut flat at the seam there, user)
         if len(pr_) > 3 and pr_[3] == "skin":                    # only inside the skin: the cover's outer skin stays
             prism = prism & inner_                               # whole, the prism meets the base wall at its inner face
+        elif len(pr_) > 3 and isinstance(pr_[3], (int, float)):  # inside that much skin: the cover keeps a skin flap that
+            prism = prism & b.offset(form0, amount=-float(pr_[3]), kind=b.Kind.INTERSECTION)   # thick (2026-12-17: 1.6
+            # where the cover comes down past the seam: the base's wall beside the rebate >= 1.2, the flap too)
         base = base + (prism & form0)                            # (no sliver where the two did not quite meet, 12-17)
         cover = cover - prism
     for pts in P["parting"].get("base_hulls", []):              # regions moved from the cover to the base: the hull of
