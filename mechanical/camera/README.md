@@ -95,7 +95,10 @@ scored) and writes `af120_poses.json` (enclosure coordinates, mm). Run as
 `place_af120.py --board-turn --theta 112.0 --at -0.777 -1.173`. The user's rules, 2026-12-16:
 
 - the can straight out of the flat (axis -Y bottom, +Y top), 0.5 mm out all round, **centred on the flat** (`--at`,
-  the flat's centroid) and **turned parallel to its edges** (`--theta` 112.0, the long edges 111.7 / 112.35);
+  the flat's centroid) and **turned parallel to its edges** (`--theta` 112.0, the long edges 111.7 / 112.35). Since
+  the 2026-12-17 widening the can stays where it was: 1.35 mm from the trapezoid's centroid (X 0.11, Z -0.15) towards
+  the camera end, parallel to the unturned long edge (112.35; the turned one 106.7). User, shown the pose: "it is
+  perfect dont center" (re-centring at 109.5 deg would have left the board 2.86 mm under the skin);
 - the board as deep under the skin as it gets ("thicker plastic, board not visible"); it may tilt under the can and
   turn on its own (`--board-turn`), the flex takes it: 0.2..2.5 mm under each can corner (2.5 = the flex's limit);
 - **one orientation** per camera (the can is off-centre on its board; rev 1 J4/J5 are top contact since the bug-005
