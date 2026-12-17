@@ -51,15 +51,6 @@ static uint8_t *blob(const char *key, size_t *n)
     return b;
 }
 
-bool tls_link_provisioned(void)
-{
-    size_t saved = 0;
-    uint8_t x;
-    return ef_get_env_blob("tls_ca", &x, 1, &saved) >= 0 && saved > 0 &&
-           (saved = 0, ef_get_env_blob("tls_crt", &x, 1, &saved) >= 0 && saved > 0) &&
-           (saved = 0, ef_get_env_blob("tls_key", &x, 1, &saved) >= 0 && saved > 0);
-}
-
 /* days since 1970-01-01 of a civil date (H. Hinnant's algorithm) */
 static int64_t days(int y, int m, int d)
 {

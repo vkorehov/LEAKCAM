@@ -23,7 +23,4 @@ bool tls_link_start(int fd);
 int tls_link_send(const void *buf, size_t len);   /* the bytes sent, < 0 an error */
 int tls_link_recv(void *buf, size_t len);         /* the bytes read, 0 the end, < 0 an error */
 void tls_link_end(void);                          /* close_notify, everything freed */
-/* the board holds the CA, its certificate and key (`provision`) */
-bool tls_link_provisioned(void);
-
 #endif

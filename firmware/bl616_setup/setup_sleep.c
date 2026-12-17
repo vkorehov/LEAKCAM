@@ -55,12 +55,6 @@ void __wrap_vApplicationSleep(TickType_t idle)
     __real_vApplicationSleep(idle);
 }
 
-/* the SDK's power manager asks whether the app holds buffers that keep it awake */
-int bflb_pm_app_check(void)
-{
-    return pm_pbufc_check();
-}
-
 /* The parked BLE controller (2026-11-08/09, skill bl616-ble-low-power 5): asleep with the host advertising, the
  * controller never woke the chip (one PDS sleep per window, LPFW active 0 ms) and no phone found the board, on any
  * firmware, until a power loss. Every advertising event wakes the app (LPFW_WAKEUP_BLE), so none in WEDGE_CHECK_MS

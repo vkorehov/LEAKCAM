@@ -11,15 +11,6 @@
 
 extern int bl_sys_reset_por(void);
 
-/* bflb_boot2_init() reads the partition table into RAM; again here, so `slot` works before the firmware's start ran it */
-int slot_active(void)
-{
-    bflb_partition_config_t fw;
-    if (bflb_boot2_init() != 0 || bflb_boot2_get_active_entries(BOOT2_PARTITION_TYPE_FW, &fw) != 0)
-        return -1;
-    return fw.activeIndex;
-}
-
 /* boot2 picks the partition table with the higher age; bflb_boot2_update_ptable() flips the FW entry's active index
  * and writes it to the other table with age + 1 (one 4 KB erase + write). Then the same reset as `isp`: USB detached
  * first and 500 ms before the reset, so the host sees the next firmware as a new attach (wdg_guard.c cmd_isp). */
