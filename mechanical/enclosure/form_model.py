@@ -16,11 +16,11 @@ crater.facets planes falling at crater.slope_deg from its front glass rim (21.5 
 fisheye's view clear), the top and bottom faces reaching the lens bodies' ends so the lenses are
 buried to the glass. Since 2026-12-16 crater.camera_flat_y_mm adds a flat square to the camera axis over each
 crater's peak (bottom at that Y, the top its twin): the AF-120 cameras come out of it (camera_af120.py);
-crater.facet_turn turns one crater facet about a vertical axis so the flat is a trapezoid (short sides parallel).
+crater.facet_turn turns one crater facet about a vertical axis so the flat is a trapezoid (short sides kept).
 
 No plane comes within 1 mm of the interior keep-outs KEEP (a plane that would is pushed out, and the
 report says by how much). The form is frozen: a change here must leave form_outer.step identical (changes only with the user's approval;
-the last, 2026-12-16: the camera flat, then its trapezoid).
+the last, 2026-12-16/17: the camera flat, then its trapezoid, widened 5 deg towards the antenna end).
 
 shell: each part is the 2 mm skin (its inner surface follows the outer) plus a band along the parting and
 a few simple structures (the camera seats from camera_af120.py; keep_base / keep_cover: the board floor and pocket walls, the
@@ -217,11 +217,12 @@ def form_solid(P, report):
                                                           CORNERS[int(np.argmax(CORNERS @ unit(-n)))].round(2).tolist()])
             p = p + unit(n) * lift
             ft = P["crater"].get("facet_turn")   # one crater facet turned about a vertical axis through ft axis_at (X, Z;
-            if ft and np.linalg.norm(n - np.array(ft["normal"])) < 1e-2:   # a corner of the camera flat): the flat's long
-                K, Y_ = np.array([ft["axis_at"][0], 0.0, ft["axis_at"][1]]), np.array([0.0, 1.0, 0.0])   # edge on it slants,
-                p, n = K + rot(p - K, Y_, ft["deg"]), rot(n, Y_, ft["deg"])      # the flat a trapezoid with its short sides
+            if ft and np.linalg.norm(n - np.array(ft["normal"])) < 1e-2:   # near a corner of the camera flat): the flat's
+                K, Y_ = np.array([ft["axis_at"][0], 0.0, ft["axis_at"][1]]), np.array([0.0, 1.0, 0.0])   # long edge on it
+                p, n = K + rot(p - K, Y_, ft["deg"]), rot(n, Y_, ft["deg"])      # slants, the flat a trapezoid, its short
                 report["facet_turn_keep_mm"] = round(max(outside_keep(p, n)[1], outside_keep(2 * c - p, -n)[1]), 2)
-                # parallel (user, 2026-12-16); leds.pinned holds the strip on it turned the same way. Must stay 0 (no lift)
+                # sides the same facets (user, 2026-12-16/17); leds.pinned holds the strip on it, turned and moved onto it.
+                # Must stay 0 (no lift)
             planes += [(p, n), (2 * c - p, -n)]
             report["pair_lift_mm"].append(round(lift, 2))
     else:
@@ -566,8 +567,8 @@ def leds(form, base, cover, P, avoid, avoid_solids=None):
         # z out (depth = -z)
         def find(x0, xs=None):                               # an ear + boss + pilot near x0: (xc, top, slen, side, yb, tried)
             tried = []
-            for xc in xs or [x0 + d_ for d_ in (0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8, -8)]:   # nearest the quarter first
-                for top, slen in c["levels"]:
+            for top, slen in c["levels"]:                    # the deepest level anywhere before a shallower one
+                for xc in xs or [x0 + d_ for d_ in (0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8, -8)]:   # nearest the quarter first
                     bt = top - c["ear_t"] - c["gap"]          # the boss's top: the ear on it, the screw's tip at pilot_end
                     for side in (1, -1):                      # either side of the strip
                         for by in c["boss_y"]:
@@ -581,8 +582,19 @@ def leds(form, base, cover, P, avoid, avoid_solids=None):
                                     for dy in np.arange(-c["boss_r"], c["boss_r"] + 0.01, 0.5) for z in np.arange(2.0, bt + 0.01, 0.5)]
                             ring_ = [P_(xc + 1.8 * math.cos(t_), yb + 1.8 * math.sin(t_), -z) for t_ in np.linspace(0, 2 * math.pi, 16, endpoint=False)
                                      for z in np.arange(top - slen, bt + 0.01, 0.5)]     # >= 1 mm round the pilot, to its tip
-                            ok = free(grid) and all(piece.is_inside(b.Vector(*map(float, q))) for q in ring_)
-                            why_ = [] if ok else [list(map(float, k_)) for k_ in avoid if in_avoid_one(np.array(grid), k_)] or ["outside the part"]
+                            # the ear off the skin (fit 2026-12-17: an ear's outer end 1.05 mm from the outside, in the 2 mm skin)
+                            # and the rib's top along the whole strip clear of cfg rib_avoid (the same fit: a cover clamp's rib in the cells)
+                            y_out = yb + side * max(c["boss_r"], ring)     # the ear's outer end, over the boss, near its top
+                            ear_c = [P_(xc + dx, y_out, -z) for dx in (-he, 0, he) for z in (top - 1.5, top)]
+                            rib_t = [P_(x_, y_, -top) for x_ in np.arange(-(L / 2 - 0.5), L / 2 - 0.5 + 0.01, 1.0) for y_ in (-c["rib_w"] / 2, c["rib_w"] / 2)]
+                            why_ = [list(map(float, k_)) for k_ in avoid if in_avoid_one(np.array(grid), k_)]
+                            if not why_:
+                                why_ = ["camera"] if cam_hit(grid) else \
+                                    ["outside the part"] if not free(grid) else \
+                                    ["pilot wall"] if not all(piece.is_inside(b.Vector(*map(float, q))) for q in ring_) else \
+                                    ["ear in the skin"] if not all(inner.is_inside(b.Vector(*map(float, q))) for q in ear_c) else \
+                                    [list(map(float, k_)) for k_ in c.get("rib_avoid", []) if in_avoid_one(np.array(rib_t), k_)][:1]
+                            ok = not why_
                             tried.append({"x": xc, "top": top, "side": side, "boss_y": by, "blocked": why_[:2]})
                             if ok:
                                 return (xc, top, slen, side, yb, tried)
@@ -817,7 +829,7 @@ def main():
     b.export_step(b.Compound(seats + user_cuts["cover"]), os.path.join(a.out, "legs_cover.step"))     # JST pockets, marked cuts
     b.export_step(b.Compound(leg_models), os.path.join(a.out, "probe_legs.step"))       # tubes and wires, for the assembly
     if P.get("leds"):                        # the LED strips: in the skin under the crater facets
-        avoid = [list(k) for k in P["leds"]["avoid"]]   # the real features near them (seam screw blocks, leg ends)
+        avoid = [list(k) for k in P["leds"]["avoid"]]   # the real features near them (seam screw blocks, leg ends, the main board, the cells)
         avoid += [list(k[:6]) for pt in ("base", "cover") for k in P["shell"]["keep_" + pt]
                   if isinstance(k, list) and len(k) > 6 and k[6] == "screw"]   # the screw blocks stay solid over the ways in
         import camera_af120                  # the clamps stay out of the AF-120 cameras and their cuts (2026-12-16)

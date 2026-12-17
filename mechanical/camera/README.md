@@ -82,10 +82,13 @@ The form has a **camera flat** over each crater's peak since 2026-12-16 (user: "
 sticks out", "more area", "keep symmetry"): a plane square to the camera axis, `crater.camera_flat_y_mm` -19.0 in
 form_params.json for the bottom, its point twin on the top (form_model.py). It cut 3.9 mm off the old peak (Y -22.88);
 the flat was a near-rectangle 17 x 42 mm, 729 mm2. Then (user: "make one side more like trapecia", "keep shorter sides
-parallel", no extra face) `crater.facet_turn` turns the +X crater facet 6.0 deg about a vertical axis through the flat's
-antenna-end corner: the flat is a trapezoid, its short sides parallel, 17 mm at the antenna end and ~12.6 mm at the
-camera end, 638 mm2 (the most that stays clear of the interior keep-outs). The LED strip on that facet and its cover twin
-turned with it, then moved on it (2.24 / 1.75 mm) to stay in the facet, under the lens's view line and off the camera.
+parallel", no extra face; 2026-12-17 "5 deg wider is ok") `crater.facet_turn` turns the +X crater facet 5.0 deg about
+a vertical axis at X 17.31, Z -23.175 (just past the flat's camera-end corner), so the flat widens towards the antenna
+end: a trapezoid whose short sides are the same two facets as before, 17.6 mm at the camera end and 21.7 mm at the
+antenna end, 828 mm2 (an axis further along the edge brings the turned facet onto the cell cradle's +X tongues). The LED
+strip on that facet and its cover twin turned with it about their own centres, then moved on it (base 2.12 mm, cover
+3.36 mm) to stay in the facet, under the lens's view line and off the camera. The S3 probe leg leaves the form at the
+corner the turn moved (2.1 mm lower, now a straight tube).
 
 `place_af120.py` (build123d venv; ~1 min) searches the bottom camera's pose (the top one is its point twin, both
 scored) and writes `af120_poses.json` (enclosure coordinates, mm). Run as

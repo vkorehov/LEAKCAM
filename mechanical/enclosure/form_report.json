@@ -112,7 +112,7 @@
   {
    "side": -1,
    "triangles": 8,
-   "shortest_fold_mm": 21.4,
+   "shortest_fold_mm": 24.1,
    "depths": [
     2.07,
     -3.0
@@ -122,7 +122,7 @@
   {
    "side": 1,
    "triangles": 8,
-   "shortest_fold_mm": 21.4,
+   "shortest_fold_mm": 23.2,
    "depths": [
     3.97,
     -3.0
@@ -161,29 +161,29 @@
   {
    "plug": "S3",
    "star": [
-    25.15,
-    -2.74,
-    37.69
+    25.48,
+    -4.85,
+    37.53
    ],
    "hit": [
-    16.532,
-    -1.024,
-    34.818
+    16.092,
+    -2.322,
+    32.606
    ],
-   "through_mm": 18.25,
-   "off_corner_axis_deg": null,
+   "through_mm": 5.47,
+   "off_corner_axis_deg": 2.0,
    "inner_dir": [
-    0.139,
-    0.283,
-    -0.949
+    -0.862,
+    0.232,
+    -0.451
    ],
-   "bend_deg": 77.4,
+   "bend_deg": null,
    "tube_axis": [
-    0.932,
-    -0.186,
-    0.311
+    0.862,
+    -0.232,
+    0.451
    ],
-   "tube_held_mm": 9.2
+   "tube_held_mm": 10.9
   },
   {
    "plug": "S2",
@@ -193,29 +193,29 @@
     15.19
    ],
    "hit": [
-    -20.023,
-    6.756,
-    15.264
+    -20.031,
+    6.808,
+    15.265
    ],
-   "through_mm": 2.13,
+   "through_mm": 2.16,
    "off_corner_axis_deg": 0.0,
    "inner_dir": [
-    0.99,
-    0.144,
+    0.988,
+    0.152,
     0.011
    ],
    "bend_deg": null,
    "tube_axis": [
-    -0.99,
-    -0.144,
+    -0.988,
+    -0.152,
     -0.011
    ],
    "tube_held_mm": 6.4
   }
  ],
  "parting": {
-  "base_mm3": 69524,
-  "cover_mm3": 101560
+  "base_mm3": 72914,
+  "cover_mm3": 104619
  },
  "leds": [
   {
@@ -225,7 +225,7 @@
     0.0,
     -0.94
    ],
-   "area": 625,
+   "area": 684,
    "tries": 0,
    "failed": {
     "star": 0,
@@ -242,11 +242,11 @@
     0.0,
     0.0
    ],
-   "area": 638,
-   "tries": 28,
+   "area": 828,
+   "tries": 60,
    "failed": {
     "star": 0,
-    "view": 28,
+    "view": 60,
     "avoid": 0,
     "skin": 0,
     "part": 0
@@ -259,7 +259,7 @@
     0.0,
     0.91
    ],
-   "area": 763,
+   "area": 830,
    "tries": 0,
    "failed": {
     "star": 0,
@@ -272,20 +272,20 @@
   {
    "lens": "top",
    "part": "cover",
-   "from_lens_axis_mm": 27.0,
+   "from_lens_axis_mm": 27.6,
    "facet_facing": [
     -0.47,
     0.87,
-    -0.13
+    -0.14
    ],
    "centre": [
-    -20.5,
-    24.2,
-    -18.8
+    -21.1,
+    26.3,
+    -18.9
    ],
    "z": [
-    -0.5,
-    -37.0
+    -0.7,
+    -37.2
    ]
   },
   {
@@ -314,7 +314,7 @@
     0.0,
     -0.91
    ],
-   "area": 763,
+   "area": 830,
    "tries": 0,
    "failed": {
     "star": 0,
@@ -331,11 +331,11 @@
     0.0,
     0.0
    ],
-   "area": 638,
-   "tries": 28,
+   "area": 828,
+   "tries": 60,
    "failed": {
     "star": 0,
-    "view": 28,
+    "view": 60,
     "avoid": 0,
     "skin": 0,
     "part": 0
@@ -348,7 +348,7 @@
     0.0,
     0.94
    ],
-   "area": 625,
+   "area": 684,
    "tries": 0,
    "failed": {
     "star": 0,
@@ -380,20 +380,20 @@
   {
    "lens": "bottom",
    "part": "base",
-   "from_lens_axis_mm": 23.2,
+   "from_lens_axis_mm": 24.1,
    "facet_facing": [
     0.47,
     -0.87,
-    0.13
+    0.14
    ],
    "centre": [
-    18.7,
-    -10.0,
-    12.7
+    20.0,
+    -11.9,
+    12.3
    ],
    "z": [
-    31.1,
-    -5.7
+    30.7,
+    -6.1
    ]
   },
   {
@@ -401,15 +401,15 @@
    "screws": [
     {
      "x": -9.3,
-     "side": 1
+     "side": -1
     },
     {
      "x": 9.3,
      "side": -1
     }
    ],
-   "top": 7.4,
-   "screw": "M2x6",
+   "top": 5.4,
+   "screw": "M2x4",
    "plate": [
     -18.1,
     18.1
@@ -419,7 +419,7 @@
    "clamp": "cover",
    "screws": [
     {
-     "x": -9.3,
+     "x": -13.3,
      "side": 1
     },
     {
@@ -442,12 +442,12 @@
      "side": -1
     },
     {
-     "x": 0.3999999999999986,
+     "x": 2.3000000000000007,
      "side": -1
     }
    ],
-   "top": 7.4,
-   "screw": "M2x6",
+   "top": 6.4,
+   "screw": "M2x5",
    "plate": [
     -18.1,
     18.1
@@ -503,13 +503,13 @@
   {
    "part": "base",
    "side": 1,
-   "y_at_wall": 5.79
+   "y_at_wall": 5.6
   }
  ],
  "shell": {
   "base": {
    "pieces": 1,
-   "hollow_mm3": 44018,
+   "hollow_mm3": 45989,
    "joined": [
     [
      2,
@@ -520,7 +520,7 @@
   },
   "cover": {
    "pieces": 1,
-   "hollow_mm3": 66304,
+   "hollow_mm3": 68313,
    "joined": []
   }
  }
