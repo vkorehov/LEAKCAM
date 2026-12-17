@@ -214,8 +214,8 @@
   }
  ],
  "parting": {
-  "base_mm3": 72914,
-  "cover_mm3": 104619
+  "base_mm3": 72896,
+  "cover_mm3": 104637
  },
  "leds": [
   {
@@ -509,7 +509,7 @@
  "shell": {
   "base": {
    "pieces": 1,
-   "hollow_mm3": 45989,
+   "hollow_mm3": 45864,
    "joined": [
     [
      2,
@@ -520,7 +520,7 @@
   },
   "cover": {
    "pieces": 1,
-   "hollow_mm3": 68313,
+   "hollow_mm3": 68427,
    "joined": []
   }
  }

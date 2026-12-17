@@ -779,14 +779,19 @@ def main():
         prism = b.extrude(face, amount=YS + 60.0, dir=(0, 1, 0))
         base = base + (prism & form0)
         cover = cover - prism
-    for poly, z0, z1 in P["parting"].get("base_prisms", []):    # regions moved from the cover to the base (a crag in
-        face = b.Face(b.Wire.make_polygon([b.Vector(x_, y_, z0) for x_, y_ in poly], close=True))   # the seam filled)
-        prism = b.extrude(face, amount=z1 - z0, dir=(0, 0, 1))
-        base = base + (prism & form0)
+    inner_ = b.offset(form0, amount=-P["shell"]["skin_mm"], kind=b.Kind.INTERSECTION)   # the form less its skin
+    for pr_ in P["parting"].get("base_prisms", []):            # regions moved from the cover to the base (a crag in
+        poly, z0, z1 = pr_[:3]                                   # the seam filled; 2026-12-17: the seam's V at the +X
+        face = b.Face(b.Wire.make_polygon([b.Vector(x_, y_, z0) for x_, y_ in poly], close=True))   # antenna-end corner,
+        prism = b.extrude(face, amount=z1 - z0, dir=(0, 0, 1))  # the cover cut flat at the seam there, user)
+        if len(pr_) > 3 and pr_[3] == "skin":                    # only inside the skin: the cover's outer skin stays
+            prism = prism & inner_                               # whole, the prism meets the base wall at its inner face
+        base = base + (prism & form0)                            # (no sliver where the two did not quite meet, 12-17)
         cover = cover - prism
     for pts in P["parting"].get("base_hulls", []):              # regions moved from the cover to the base: the hull of
-        hs = hull_solid(pts)                                     # marked faces (fit 2026-10-25: no thin base slab beside
-        base = base + (hs & form0)                               # the cover's skirt at the +X antenna-end corner)
+        hs = hull_solid(pts)                                     # marked faces (fit 2026-10-26: small V crags in the seam;
+        base = base + (hs & form0)                               # the 10-25 +X antenna-end corner hull left cover slivers
+                                                                 # after the 2026-12-17 widening: gone, a base_prisms box)
         cover = cover - hs
     base, cover, form = base.solids()[0].clean(), cover.solids()[0].clean(), form.solids()[0].clean()   # coplanar faces merged
     b.export_step(form, os.path.join(a.out, "form_outer.step"))
@@ -796,7 +801,6 @@ def main():
 
     # cuts the user marked with sketches in the fit (profile in part coordinates, swept along dir from d0 to d1;
     # skin: not nearer the outside than the 2 mm skin)
-    inner_ = b.offset(form0, amount=-P["shell"]["skin_mm"], kind=b.Kind.INTERSECTION)
     def user_prism(uc):                                  # a marked sketch: its profile from d0 to d1 along dir
         if "dir" not in uc:                              # (no dir: the hull of the marked points)
             return hull_solid(uc["pts"])

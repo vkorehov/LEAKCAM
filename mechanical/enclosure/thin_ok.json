@@ -1,0 +1,10 @@
+{
+ "cover": [
+  [12.0, 21.0, 20.0, 34.0, -5.0, 33.5, 0.96, "LED skin 0.96 over the cover strips (form_params leds.skin)"],
+  [-25.0, -16.0, 20.5, 31.5, -38.0, 0.5, 0.96, "LED skin 0.96 over the cover strips (form_params leds.skin)"],
+  [-19.2, 19.2, 3.6, 4.8, -35.0, 33.6, 0.65, "seam lip 0.65 x 1.0 in the base's rebate (clips.py LIP_T)"]
+ ],
+ "base": [
+  [15.5, 24.0, -16.0, -4.0, -7.0, 31.5, 0.96, "LED skin 0.96 over the base strips (form_params leds.skin)"]
+ ]
+}
