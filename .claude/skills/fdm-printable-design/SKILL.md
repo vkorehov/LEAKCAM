@@ -120,6 +120,33 @@ apart) than along the extrusion lines, so a neck lying in a layer plane breaks f
   (workflow step 2). A load-bearing section parallel to the layers is a failed design: fix it before
   slicing.
 
+## 3f. One cut at a time: enumerate its faces, no accidental contacts
+
+User rule, 2026-12-17 ("after each cut! please watch for accidental contacts, and make sure you dont do them!",
+"enumerate faces which result from cut"). A day of batched thin-wall rules each made new slivers, openings and
+corner cuts elsewhere; the parts went from "almost correct" to "disaster" and were restored (cd7e70bb4).
+
+- **One cut (or fill) per step**, inside only (the outside is frozen: never a seat, chamfer, truncation or bulge on
+  the outer surface, even under "work on your own").
+- **After each cut, enumerate the faces it made** (SolidWorks: the feature's `GetFaces`; build123d: faces of the
+  result not in the part before) and, for each: its box, its area, and its nearest distance to every other face of
+  the part (other cavities, the outer skin, the seam, screw holes, legs, LED seats).
+- **Any new face closer than 1.2 mm to another face, or touching one, is an accidental contact**: a sliver, fin,
+  knife or opening. Change or undo that cut before the next one; never leave it for the next round.
+- **No tiny faces, no thin features, no cuts on unrelated surfaces** (user, 2026-12-17): a cut touches only the
+  faces of the feature it is for. A new face under ~1 mm2 or narrower than 1.2 mm, a strip/step/notch it leaves on a
+  face it had no business with, or any new thin feature fails the step: reshape the cut (extend it to the next real
+  face, or keep it off that surface) instead.
+- **Thin cuts are collateral damage** (user, 2026-12-17): every sliver, fin and knife edge so far was a side effect
+  of a cut made for something else (the hollow, a pocket, a bore, a seat) reaching too close to another face, and the
+  "fix" cuts (hulls of thin points, user_cuts rounds 2-3) made more of them. So: shape each cut from the start to
+  stay 1.2 mm off every face it is not for (stop it short, or run it on into the neighbouring cavity so no wall is
+  left between them); never clean up a thin leftover with another cut - remove its cause (the cut that made it) or
+  fill it (more plastic, inside only).
+- Also each step: the outer surface unchanged (point test against the form) and the thin-wall audit diffed against
+  the step before (a new spot = a contact the cut made).
+- Show the user only a step that passed all of this.
+
 ## 4. Snap fits
 
 - Cantilever clips continuous with a wall or lip (printed in one piece), bending in the layer

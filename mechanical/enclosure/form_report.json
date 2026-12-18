@@ -156,7 +156,8 @@
     -0.188,
     -0.544
    ],
-   "tube_held_mm": 10.0
+   "tube_held_mm": 10.0,
+   "cover_slot_out_mm": null
   },
   {
    "plug": "S3",
@@ -183,7 +184,8 @@
     -0.232,
     0.451
    ],
-   "tube_held_mm": 10.9
+   "tube_held_mm": 10.9,
+   "cover_slot_out_mm": null
   },
   {
    "plug": "S2",
@@ -210,7 +212,8 @@
     -0.152,
     -0.011
    ],
-   "tube_held_mm": 6.4
+   "tube_held_mm": 6.4,
+   "cover_slot_out_mm": 4.75
   }
  ],
  "parting": {
@@ -400,7 +403,7 @@
    "clamp": "cover",
    "screws": [
     {
-     "x": -9.3,
+     "x": -8.3,
      "side": -1
     },
     {
@@ -409,49 +412,49 @@
     }
    ],
    "top": 5.4,
-   "screw": "M2x4",
+   "head": 7.4,
+   "screw": "M2x6",
    "plate": [
     -18.1,
     18.1
-   ]
+   ],
+   "slot_end": 0
   },
   {
    "clamp": "cover",
    "screws": [
     {
-     "x": -13.3,
+     "x": -5.600000000000001,
      "side": 1
-    },
-    {
-     "x": 8.3,
-     "side": -1
     }
    ],
-   "top": 7.4,
+   "top": 6.4,
+   "head": 7.4,
    "screw": "M2x6",
    "plate": [
     -18.1,
-    18.1
-   ]
+    16.6
+   ],
+   "slot_end": 0,
+   "slot_blocked_by": "block"
   },
   {
    "clamp": "base",
    "screws": [
     {
-     "x": -9.3,
-     "side": -1
-    },
-    {
-     "x": 2.3000000000000007,
+     "x": -6.100000000000001,
      "side": -1
     }
    ],
    "top": 6.4,
-   "screw": "M2x5",
+   "head": 7.4,
+   "screw": "M2x6",
    "plate": [
     -18.1,
-    18.1
-   ]
+    17.9
+   ],
+   "slot_end": 0,
+   "slot_blocked_by": "block"
   },
   {
    "clamp": "base",
@@ -466,11 +469,13 @@
     }
    ],
    "top": 7.4,
+   "head": 7.4,
    "screw": "M2x6",
    "plate": [
     -18.1,
     18.1
-   ]
+   ],
+   "slot_end": 0
   }
  ],
  "board_supports_dropped": [
@@ -503,13 +508,13 @@
   {
    "part": "base",
    "side": 1,
-   "y_at_wall": 5.6
+   "y_at_wall": 5.67
   }
  ],
  "shell": {
   "base": {
    "pieces": 1,
-   "hollow_mm3": 45636,
+   "hollow_mm3": 46031,
    "joined": [
     [
      2,
@@ -520,7 +525,7 @@
   },
   "cover": {
    "pieces": 1,
-   "hollow_mm3": 68183,
+   "hollow_mm3": 68573,
    "joined": []
   }
  }

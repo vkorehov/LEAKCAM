@@ -2,7 +2,7 @@
 place_af120.py; README.md there, "Placement"): bottom camera in the base, top camera in the cover.
 
   keep(part)  the seat that stays solid round the camera board (form_model.py passes it to the hollow): the board's
-              footprint grown by the wall, from just inside the board's back out through the skin
+              footprint grown by the wall, from the board's back plane out through the skin
   cuts(part)  what build_base.py / build_cover.py cut off (camera_<part>.step, written by running this file):
               - the board pocket (+0.2 on the size), open inwards for the board going in along its normal
               - the can's way: the plain 8.8 mm square (can 8.6 + 0.2) from the board out through the skin; the can
@@ -64,7 +64,9 @@ def box(x0, x1, y0, y1, z0, z1):
 def keep(part):
     board, _ = frames(part)
     g = FIT / 2 + WALL
-    return board * box(-BOARD_X / 2 - g, BOARD_X / 2 + g, Y0 - g, Y1 + g, -BOARD_T - 0.5, 30.0)
+    # from the board's back plane: the walls stop flush with the PCB (user, fit 2026-12-18 Sketch11/12: 0.5 past the
+    # back, the rim stood in the FFC cable's way out at board level)
+    return board * box(-BOARD_X / 2 - g, BOARD_X / 2 + g, Y0 - g, Y1 + g, -BOARD_T, 30.0)
 
 
 def cuts(part):
@@ -80,6 +82,19 @@ def cuts(part):
     s = CAN + FIT
     way = box(-s / 2, s / 2, -s / 2, s / 2, -3.5, CAN_H + 15.0)                         # board to past the skin
     return [board * pocket, board * flex, board * stiff] + [board * q for q in pilot] + [can * way]
+
+
+FFC_WAY = 8.0                               # the FFC cable's way out past the board's FFC edge
+
+
+def ffc_way(part):
+    """the room the FFC cable needs leaving the connector at the board's +Y edge: the connector's width + 0.5 each
+    side, from the connector's front out FFC_WAY past the edge, from the board's back down past the connector.
+    Nothing is cut here: the LED clamps' ears and bosses stay out of it (user 2026-12-17: a clamp screw blocked
+    the flex's way out of both cameras)"""
+    board, _ = frames(part)
+    w = build_af120.FFC_W / 2 + 0.5
+    return board * box(-w, w, Y1 - build_af120.FFC_D, Y1 + FFC_WAY, -BACK - 2.0, -BOARD_T)
 
 
 def camera(part):

@@ -1,6 +1,6 @@
 """Build mechanical/enclosure/cover.SLDPRT: the ABS top part over the board, the two cells and the
 top camera (the motorised-focus AF-120, camera_af120.py). Run on the SolidWorks PC, after clips.py (seam lip, seam screws), through the solidworks-mcp run_python tool (it provides sw,
-get, nothing, byref_int), like build_base.py, whose coordinates it shares:
+get, nothing, byref_int, typed), like build_base.py, whose coordinates it shares:
 
   main board (MIFA.step x, y, z) -> X = x - 42.25, Y = -z, Z = y - 32.5; board back at Y 1.6
   cells (LiPo_503450, measured 53.0 x 35.0 x 5.3 with protection board and wires) lie on the board
@@ -96,9 +96,10 @@ def feature(name, geo, make, expect):
 
 TONGUES = [(CRADLE_X - 0.01, 2.9, 23.39, 5.1), (CRADLE_X - 0.01, 9.9, 23.39, 14.25)]   # the battery plate's +X tongues: the
                                                         # cover drops over them (its slots, form_params user_cuts)
-FOOT = (-CRADLE_X, BOARD_HOLE[1] - 2.35, BOARD_HOLE[0] + 2.35, -4.54)   # the board screw foot: out to the tray's -X edge,
-# 1.25 round the Ø2.2 hole on the other sides but +Z, where S2's header (board y 28.05 = Z -4.45) leaves 1.0 (2026-12-17
-# thin-wall audit; was 1.0 all round, -X edge -17.75)
+FOOT = (-CRADLE_X, BOARD_HOLE[1] - 2.35, BOARD_HOLE[0] + 2.35, -4.6)   # the board screw foot: out to the tray's -X edge,
+# 1.25 round the Ø2.2 hole on the other sides but +Z, where S2's plug (from Z -4.4) needs 0.2 clear: 0.94 there (fit
+# 2026-12-17: -4.54 left the plug 0.14; 2026-12-17 thin-wall audit: was 1.0 all round, -X edge -17.75)
+FOOT_FILLET = 2.0                                       # radius under the tray along the foot's +X and -Z sides
 S_POCKETS = [(-POCKET_X, -4.75, -9.2, 1.75),       # S2 (x 25.2-32.8, y 28.05-33.95) with its plug to X -18.2
              (9.4, -23.82, POCKET_X, -17.32),      # S1 (x 51.87-59.47, y 8.98-14.88), plug to X 18.37
              (9.2, 14.25, POCKET_X, CRADLE_Z1 + 0.1)]   # S3 (x 51.7-59.3, y 47.05-52.95), out through the cradle's end
@@ -184,6 +185,25 @@ def build_cradle(path):
             raise RuntimeError(f"cradle {name}: feature failed")
         f.Name = name
         print(f"  cradle {name:28s} {fbox(f)}")
+    # the board screw foot's joint to the tray: a fillet in the corners along its +X and -Z sides under the tray (user,
+    # fit 2026-12-18 Sketch10: too little plastic in that joint). Room: S2 0.3 off the +X one's end (it stops at the S2
+    # pocket, Z -4.75), no other board part within 3 mm, the base pocket open there
+    def r2(*p):
+        return tuple(round(v, 2) for v in p)
+    ends = [{r2(FOOT[2], CRADLE_BOTTOM, S_POCKETS[0][1]), r2(FOOT[2], CRADLE_BOTTOM, FOOT[1])},
+            {r2(FOOT[2], CRADLE_BOTTOM, FOOT[1]), r2(FOOT[0], CRADLE_BOTTOM, FOOT[1])}]
+    model.ClearSelection2(True)
+    picked = 0
+    for ed in typed(model.GetBodies2(0, True)[0], "IBody2").GetEdges():
+        ed = typed(ed, "IEdge")
+        p = [v / M for v in ed.GetCurveParams2()[:6]]
+        if {r2(*p[:3]), r2(*p[3:])} in ends:
+            picked += bool(typed(ed, "IEntity").Select4(True, None))
+    f = fm.FeatureFillet3(195, FOOT_FILLET * M, 0, 0, 0, 0, 0) if picked == 2 else None
+    if f is None:
+        raise RuntimeError(f"cradle foot fillet: {picked} of 2 edges found, or the fillet failed")
+    f.Name = "Foot fillet"
+    print(f"  cradle {'Foot fillet':28s} {fbox(f)}")
     sm.AddToDB = False
     print("cradle box", [round(q * 1000, 2) for q in model.GetPartBox(True)])
     e, w = byref_int(), byref_int()

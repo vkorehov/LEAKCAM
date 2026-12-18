@@ -124,6 +124,20 @@ also matches your own shell's command line.
   templates; a template path that no longer exists fails with the generic error 1. On this PC the
   2019 paths were stale; fixed to `SOLIDWORKS 2026\templates\MBD\...` and `data\templates\iso.drwdot`.
 - `sw.CloseDoc(title)` closes without saving; `CloseAllDocuments(True)` closes everything.
+- An assembly's stored component positions, unchanged by mates against rebuilt parts: set "rebuild assembly on
+  load" to never first (`sw.SetUserPreferenceIntegerValue(81, 1)`, swPerformanceAssemRebuildOnLoad; read the old
+  value and set it back after), open, read `Transform2`. An older version comes out of git on the PC with
+  `git show HEAD:<path>` piped into `git lfs smudge`. Opening with view-only (option 4) lists no components.
+  Check component boxes against the enclosure before re-mating: mate_fit takes the positions it finds as design
+  (2026-12-17: fit.SLDASM had no mates and the cover, cradle, cells, board, a strip and two clamps out of place).
+- Fillet on given edges: `SelectByID2("", "EDGE", x, y, z, ...)` picks whatever edge is nearest along the view ray,
+  often the wrong one. Find the edges by their end points instead (`typed(body, "IBody2").GetEdges()`,
+  `GetCurveParams2()[:6]`, compared rounded on both sides), select each with `typed(edge, "IEntity").Select4(True,
+  None)` (`nothing()` is refused there), then `FeatureManager.FeatureFillet3(195, r, 0, 0, 0, 0, 0)`. Used for the
+  cradle foot fillet, build_cover.py (2026-12-18).
+- Closest distance between two components (true clearance, not mate_fit's plane-to-plane gap):
+  `model.ClosestDistance(comp1, comp2, p1, p2)` with `p1 = VARIANT(pythoncom.VT_BYREF | pythoncom.VT_VARIANT, None)`
+  (same for p2); metres, p1.value the point on comp1.
 
 ## 5. LEAKCAM models on the PC
 

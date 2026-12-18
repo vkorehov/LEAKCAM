@@ -192,10 +192,16 @@ The full, current slicer settings, where each key lives and symptom -> setting: 
   posts, pockets and ribs came out imprecise on the first cover. Instead: the object `fuzzy_skin: disabled_fuzzy`, and
   a modifier `add_modifier(object_id, mesh_path, {"fuzzy_skin": "external", "fuzzy_skin_thickness": 0.25,
   "fuzzy_skin_point_distance": 0.4})` whose mesh is a ~1 mm shell just inside the outer visible skin, minus every face
-  that mates or fits (fuzz grows walls about +-0.1 mm; fits are 0.2): for the cover, the base/cover split faces extruded
-  1.2 mm both ways (that also covers the lip). Build the shell from the form (outer form minus its 1 mm inward offset),
-  in plate coordinates of the chosen orientation. Check in the G-code: outer-wall moves inside the shell short
+  that mates or fits (fuzz grows walls about +-0.1 mm; fits are 0.2). For the LEAKCAM base and cover:
+  `mechanical/enclosure/print/fuzz_regions.py` makes `<part>_fuzz_on.stl` (the skin faces thickened 1 mm in, 0.5 out)
+  and `<part>_fuzz_off.stl` (seam band +-1.2 and every opening through the skin, grown 1.2: LED windows, camera can,
+  leg bores, USB mouths, mic slot); `print/orient.py PART DIR down_x down_y down_z OUT` turns the part and both into
+  plate coordinates; add fuzz_on, then fuzz_off `{"fuzzy_skin": "disabled_fuzzy"}`. (OpenCascade's solid offset fails
+  on the form pieces: faces are thickened one by one.) Check in the G-code: outer-wall moves inside the shell short
   (~0.4 mm), elsewhere plain. Modifiers work since the Remote API fix 1ceafed (before, the slicer ignored them).
 - **Orientation for visible parts:** outer visible surfaces face up and print last; supports inside are fine.
+  LEAKCAM enclosure: cover down = model (0.185, -0.976, -0.116) (2026-10-16 print), base the same mirrored across the
+  seam (0.185, 0.976, -0.116) (2026-12-18 print). Tilted like this, the sloped seam faces get tree supports outside
+  (round the bed edge of the part).
 - **ABS zenja clamps failed (2026-10-31):** organic tree supports (layers 1-90, 18 mm tall, outside the part's ends) broke off the bed: small feet, no brim, the ABS part warped and the nozzle (z-hop 0) knocked them over. ABS with tall trees on the bed needs anchoring (raft, or a support style that gets a brim), no part fan and/or z-hop; PETG got away with the same setup.
 - **Brim with tree supports:** Orca's organic tree supports (support_style default) get no brim on their feet, whatever tree_support_brim_width says; Tree Strong slices far heavier (fan duct: 22 h, 87 g support vs 13.5 h, 39 g). A brim only works where the part itself touches the bed, so for a tall part pick an orientation with real bed contact. Supports "on build plate only" keep them out of enclosed air channels (FANG duct).
