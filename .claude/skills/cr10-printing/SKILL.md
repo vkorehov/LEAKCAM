@@ -7,9 +7,9 @@ description: Print a part on the user's Creality CR-10 (Marlin 2.1.2.8, inductiv
 
 ## 1. The setup
 
-- **Printer:** Creality CR-10 with a **BTT SKR Mini E3 V3.0** (STM32G0B1, TMC2209; fitted 2026-12-07, the Melzi is gone). It is on **COM4 of the Windows PC 192.168.1.131** (USB CDC 0483:5740) at 115200 baud. OctoPrint connects on COM4 (set and saved 2026-12-10). The firmware on the board is the 2026-12-08 22:48 build (commit 0bcc3efb4, flashed over USB 2026-12-10, EEPROM kept). Opening the port does not reset this board. The box fan (FAN2) runs at 100 % while a motor or the bed heater is on (`M710 S255 I0 A1` + `M500`, user 2026-12-13: otherwise the power supply's own fan starts, which is far louder; it was off from 2026-12-08, `M710 S0 I0`). PIDs since 2026-12-08: hot end 29.74 / 3.68 / 60.07, bed 150.54 / 28.51 / 529.92 (older values below are the Melzi's). Details: `tools/cr10-marlin/README.md`.
+- **Printer:** Creality CR-10 with a **BTT SKR Mini E3 V3.0** (STM32G0B1, TMC2209; fitted 2026-12-07, the Melzi is gone). It is on **COM4 of the Windows PC 192.168.1.131** (USB CDC 0483:5740) at 115200 baud. OctoPrint connects on COM4 (set and saved 2026-12-10). The firmware on the board is the 2026-12-08 22:48 build (commit 0bcc3efb4, flashed over USB 2026-12-10, EEPROM kept). Opening the port does not reset this board. The box fan (FAN2) runs at 100 % while a motor or the bed heater is on (`M710 S255 I0 A1` + `M500`, user 2026-12-13: otherwise the power supply's own fan starts, which is far louder; it was off from 2026-12-08, `M710 S0 I0`). PIDs: hot end 24.43 / 2.48 / 60.11 since 2026-12-19 (new heater block, nozzle, thermistor; 29.74 / 3.68 / 60.07 from 2026-12-08), bed 150.54 / 28.51 / 529.92 (older values below are the Melzi's). Details: `tools/cr10-marlin/README.md`.
   - Firmware: Marlin 2.1.2.8, config in `~/k230d-hw/LEAKCAM/tools/cr10-marlin`.
-  - Inductive probe on Z-min, inverted. Probe offset X-47 Y-3 **Z-2.35** (2026-11-21: the ABS first layer had holes at -2.15; paper test on the 100 °C bed with the nozzle at 240 °C (user), drag at -2.35; EEPROM + Configuration.h). Before: -2.15 (2026-10-19, 80 °C bed, nozzle 150). 5x5 bilinear mesh, stored in EEPROM. EEPROM on.
+  - Inductive probe on Z-min, inverted. Probe offset X-47 Y-3 **Z-1.85** (2026-12-19: hot paper test after a new heater block, nozzle and thermistor; good drag at Z 0.1 with -1.95; an oozed drop on the 240 °C tip had made the paper stick lower down: wipe the tip first). Before: -2.15 (2026-12-18: hot paper test, 80 °C bed, nozzle 240 °C, after the hot end was cleaned and hot-tightened; drag at Z 0.2 with -2.35). Before: -2.35 (2026-11-21: the ABS first layer had holes at -2.15; paper test on the 100 °C bed with the nozzle at 240 °C (user), drag at -2.35; EEPROM + Configuration.h). Before: -2.15 (2026-10-19, 80 °C bed, nozzle 150). 5x5 bilinear mesh, stored in EEPROM. EEPROM on.
   - Bed 300 x 300 x 400. The plate reaches 7.8 mm left of X0 and 10 mm past Y300.
   - **Bed clips = keep-out zones (2026-11-14, after the diagonal lift rail print pushed the clips off):** four binder
     clips, 25 mm along the edge x 15 mm onto the plate x 2.5 mm high (user), on the LEFT and RIGHT plate edges, 40 mm from the front and
@@ -37,8 +37,8 @@ description: Print a part on the user's Creality CR-10 (Marlin 2.1.2.8, inductiv
     - A part too long for the bed is split and pinned (lift rail: two 180 mm halves, square 3 mm pins), never laid
       diagonally into the corners.
   - **Always centre the print on the bed** (user, 2026-11-12): the whole plate's layout, brims and skirt included, centred on X150 Y150, clear of the clips at the sides. Several parts: pack them as a centred group (nest small parts in another part's window or hole); if they do not fit centred, split into more plates instead of pushing parts to the edges.
-  - **No part-cooling fan.** The hot end is E3D V6-style; its 40 mm heatsink fan must always run when hot. Since 2026-10-11 it has a fresh brass nozzle and a **stainless heat break with a PTFE liner**:
-    **max 240 °C** (PTFE breaks down from about 250 °C). The extruder is a Bowden; the bed is insulated and reaches 120 °C fine (user); the firmware caps it at 110 (BED_MAXTEMP 120 − 10), firmware 43bc1c1 (flashed 2026-10-12) allows bed 120 and nozzle 300; ac1099e (2026-11-01, in main; its branch cr10-bed-watch-180 was deleted 2026-11-30) WATCH_BED_TEMP_PERIOD 180 s (was 60). Marlin source is not kept: build from the 2.1.2.8 tarball + the 4 files with a pip-installed platformio (129970 / 130048 bytes); the PC fetches the hex from Gitea main (cutoff 320, custom thermistor 1000 fitted to table 1).
+  - **No part-cooling fan.** The hot end is E3D V6-style; its 40 mm heatsink fan must always run when hot. From 2026-10-11 to 2026-10-19 it had a stainless heat break with a PTFE liner (max 240 °C); since 2026-10-19 a
+    **bi-metal (Ti + Cu) heat break**, no PTFE in the hot zone: up to the firmware's 300 °C (255 °C purges fine). The extruder is a Bowden; the bed is insulated and reaches 120 °C fine (user); the firmware caps it at 110 (BED_MAXTEMP 120 − 10), firmware 43bc1c1 (flashed 2026-10-12) allows bed 120 and nozzle 300; ac1099e (2026-11-01, in main; its branch cr10-bed-watch-180 was deleted 2026-11-30) WATCH_BED_TEMP_PERIOD 180 s (was 60). Marlin source is not kept: build from the 2.1.2.8 tarball + the 4 files with a pip-installed platformio (129970 / 130048 bytes); the PC fetches the hex from Gitea main (cutoff 320, custom thermistor 1000 fitted to table 1).
   - **Hot-end autotune WITH the part fan on** (user, 2026-11-20: "autotune with fan seems right"): at the print temperature
     with the fan at the print's level (`M106 S128` = 50 %, then `M303 E0 S<temp> C8 U1`, `M107` after, `M500`): the PID and
     the bias (= the power needed while printing) then match real printing. Script: `C:\hw\prints\pid_tune.ps1` (resets the
@@ -50,7 +50,7 @@ description: Print a part on the user's Creality CR-10 (Marlin 2.1.2.8, inductiv
   - **Clog 2026-10-26** halfway through a 12 h PETG print at 230 °C (zenja clamps, 6 walls, slow walls): the extruder chewed the filament. Only differences from the last good long print (cover, 10-16): overhang fan 100 % (back to 70 % now) and retraction 1.2+0.2 (was 1.5+0); "only retract when crossing perimeters" was already on. First long print on the new hot end. The user removed the baffle and tape near the block. Never insulate the heat break, only the block (sock).
   - After a nozzle or heat-break swap: purge ~50 mm at printing temperature first, then G29 + paper test, then the PID autotune.
   - **Paper test: the user decides when it is done.** Keep stepping until they say so; never end it, save, lift or turn the heaters off on my own (2026-10-19: ended at "little drag", the user wanted more).
-  - **Retraction 0.8 mm, no restart extra** (every retraction key is set EXPLICITLY in each filament preset, never inherited (user, 2026-11-02); since 2026-11-04 ABS uses the same movement values as PETG: 0.8 mm, restart extra 0, 25/25 mm/s, no wipe, z-hop 0) (user, 2026-10-26, after the clog: the 0.2 extra put ~6 % more plastic in at restarts; printer preset keys retraction_length / retract_restart_extra). Before: 1.2 mm + 0.2 mm restart extra at 25 mm/s (user, 2026-10-21: no oozing any more, gaps at
+  - **PETG retraction 1.0 mm since 2026-12-19** (user; `filament_retraction_length` in PETG CR-10). 0.2 mm the same day strung and starved the small perimeters (thin, broken rings round the clamp screw holes): too little for a Bowden. Before: **Retraction 0.8 mm, no restart extra** (every retraction key is set EXPLICITLY in each filament preset, never inherited (user, 2026-11-02); since 2026-11-04 ABS uses the same movement values as PETG: 0.8 mm, restart extra 0, 25/25 mm/s, no wipe, z-hop 0) (user, 2026-10-26, after the clog: the 0.2 extra put ~6 % more plastic in at restarts; printer preset keys retraction_length / retract_restart_extra). Before: 1.2 mm + 0.2 mm restart extra at 25 mm/s (user, 2026-10-21: no oozing any more, gaps at
     restarts around small holes; 1.5 mm from 2026-10-15 against stringing; 1.0 from 2026-10-14, 0.5 still oozed; none before 2026-10-12 because long retractions clogged the PTFE-lined heat break). Wipe stays 0; z-hop 0 in the printer preset, 0.4 mm as a filament override where needed (user, 2026-10-31: ABS has it). Never raise it without the user.
 - **OctoPrint 1.11.8** on the PC holds COM4:
   - `C:\hw\tools\octoprint`: Python 3.13 venv; the data dir has the config, user vlad and the app key "OrcaSlicer".
@@ -133,7 +133,9 @@ A first layer of thin, separated strands means the nozzle is too high. The induc
 
 - **Hot-end thermal protection stays 40 s / 4 °C** (Marlin example): on 2026-11-03 it tripped at 232 of 240 °C because the silicone sock had fallen off; widening it was tried and reverted (user: the trip was valid). A runaway on the hot end: check the sock first.
 
-- **Extruder steps:** the dual-gear extruder runs **E 139.08** steps/mm (the measured value, M92 + M500 and Configuration.h on 2026-10-26; 140 before) (measured 2026-10-12 with the Bowden tube unhooked: 200 mm out of the extruder, cold, after M302 S0). The example's 95 gave a third too little plastic. To check: unhook the tube, cut flush, extrude 200 mm, measure, then new = old x 200 / measured; restore M302 S170.
+- **Extruder driver mode: spreadCycle** (user 2026-12-19, `M569 S0 E` + `M500`, STEALTHCHOP_E off in Configuration_adv.h). StealthChop (the SKR default, no hybrid threshold) lost steps under Bowden load on 12 V: slight under-extrusion since the board swap. Check with `M569`: `E driver mode: spreadCycle`.
+- **Extruder current:** E 800 mA since 2026-12-19 (user; TMC2209, `M906 T0 E800` + `M500` and Configuration_adv.h; 650 = Marlin's example before). In a clog the gears chew the filament (a notch in it), the motor does not skip. Short parts + a chewed notch = a blocked nozzle (e.g. black ABS left in it): purge at 240-255 °C until it runs clean.
+- **Extruder steps:** the dual-gear extruder runs **E 140** steps/mm (user 2026-12-18 after short PETG parts, M92 + M500 and Configuration.h; 139.08, the measured value, from 2026-10-26; 140 before) (measured 2026-10-12 with the Bowden tube unhooked: 200 mm out of the extruder, cold, after M302 S0). The example's 95 gave a third too little plastic. To check: unhook the tube, cut flush, extrude 200 mm, measure, then new = old x 200 / measured; restore M302 S170.
 
 
 1. **Build:** `~/build/Marlin-2.1.2.8` with the four files from `tools/cr10-marlin` copied into `Marlin/`, then `~/build/pio-venv/bin/pio run -e STM32G0B1RE_btt_xfer` (firmware.bin ~209 KB).
@@ -147,7 +149,7 @@ A first layer of thin, separated strands means the nozzle is too high. The induc
 The full, current slicer settings, where each key lives and symptom -> setting: skill **orca-slicer-config** (keep it updated there).
 
 - **PETG:**
-  - nozzle 230 °C, first layer 240 °C (since 2026-10-12: less heat for small features without a part fan), bed 80 °C;
+  - nozzle 230 °C, first layer 235 °C (user 2026-12-19, after the hot-end leak; 240/245 for one day 2026-12-18; 230/240 from 2026-10-12), bed 80 °C;
   - all fans 0, max 6 mm3/s;
   - **no slowdown for layer cooling** (`slow_down_for_layer_cooling` 0 in both filament presets, user 2026-11-04: useless with the part fan; before: slow down below 30 s per layer, minimum 10 mm/s). Short layers get the fan instead.
   - Orca warns "bed temperature too high for the filament" (PETG softening point 70 °C); that is fine.
@@ -155,14 +157,15 @@ The full, current slicer settings, where each key lives and symptom -> setting: 
 - **Process:**
   - 3 walls, 5 top / 4 bottom layers, 20 % gyroid infill;
   - top surface at 20 mm/s, monotonic, **no ironing** (user, 2026-10-12: textured look wanted instead). Visible tops: per-object `top_surface_pattern: hilbertcurve`; ironing values if ever needed: flow 15 %, spacing 0.1, 15 mm/s;
-  - no raft; supports ON (tree auto), threshold 45° (Orca supports slopes < threshold+1° from horizontal; 30 left 39° outer faces bad), bridges supported (bridge_no_support 0), small overhangs kept. PETG fan 40-80 % under 45 s layers, overhang/bridge fan 70 % (2026-10-15).
+  - no raft; supports ON (tree auto), threshold 45° (Orca supports slopes < threshold+1° from horizontal; 30 left 39° outer faces bad), bridges supported (bridge_no_support 0), small overhangs kept. PETG fan: off on the first layer, then always at least 30 % (`reduce_fan_stop_start_freq` 1, user 2026-12-18: the 5-part plate's ~140 s layers got no fan at all), up to 80 % under 45 s layers; overhang/bridge fan 70 % (2026-10-15).
 - **Cleaning:** blue ABS residue from earlier prints partly clogged the nozzle; it caused the uneven PETG extrusion. Fix with cold pulls: 255 °C, push through, cool to about 115 °C (130 °C tears PETG), pull.
 - **Supports outside spoil the look** (user, 2026-10-14): inside supports are fine; keep them off outer faces with `add_support_volume` blocker boxes.
 - **Small features melting:** solved by the part fan on short layers (section 6), not by copies or towers.
 
 - **Part fan (5015, since 2026-10-14):** firmware FAN_MIN_PWM 51 + 100 ms kickstart, so any M106 above 0 spins (20-100 %).
-  Fan only on short layers (the user's rule: "use the fan only for that", small features): PETG fan_cooling_layer_time 30 s,
-  30-70 %, first 3 layers off, no overhang/bridge fan, slow_down_layer_time 10 s; ABS: no fan at all since 2026-10-31 (skill cr10-abs-printing).
+  PETG (user 2026-12-18): first layer off (`close_fan_the_first_x_layers` 1), then never below 30 % (`fan_min_speed` 30,
+  `reduce_fan_stop_start_freq` 1 = keep the fan on), rising to 80 % on layers under 45 s (`fan_cooling_layer_time`),
+  overhang/bridge fan 70 %, slow_down_layer_time 10 s. Before: fan only on layers under 45 s, first 3 off; ABS: no fan at all since 2026-10-31 (skill cr10-abs-printing).
   Result: the battery holder's posts no longer melt; no copies or cooling tower needed.
 
 ## 7. Orca MCP guard

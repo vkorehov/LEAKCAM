@@ -12,6 +12,21 @@ output only drives that module, so the bed current does not pass through the boa
 Probe wiring (user, 2026-12-02, from memory; voltages not measured): the sensor is fed from 12 V and its output
 goes through a resistor divider to a logic-level signal on the Melzi Z-min endstop input. Only the firmware side
 was checked by us (`M119`). Before moving to a 3.3 V board, measure the divider output in the "far" state.
+On the SKR the Z-STOP socket carries only the probe's GND (left pin) and signal (right pin); its 12 V comes by a
+separate wire (`skr-swap/1_new_board_plug_map.jpg`).
+
+Probe dropout, 2026-12-18 11:35 (base print): the probe's light went out, `G28` drove Z down past the bed without a
+trigger (60 s "busy"), the user stopped the printer (USB dropped, OctoPrint "Offline after error"). Moving the
+wiring beside the sensor brought the light back: an intermittent joint there (cold solder suspected), not the
+board or the firmware. Before any homing after such a fault: `M119` with metal under the probe must read
+`TRIGGERED`, without it `open`.
+
+Hot-end leak, 2026-12-18 (small-parts plate, PETG): two prints came out short / stopped extruding after 2-3 layers,
+the gears chewed the filament and plastic was found up in the PTFE tube. The log ruled out temperature (240 +-0.6 °C,
+heater 45-65 %) and retraction (0.8 mm, ~35 per layer). Cause: the nozzle did not seal against the bi-metal heat break
+inside the block, plastic leaked between them (and up round the heat break), and the heat break was a little bent.
+Fix: clean, nozzle in fully then back 1/4-1/2 turn, heat break down onto it, hot-tighten the nozzle (~260 °C, about
+3 N·m, block held with a second spanner), then a paper test. A bent heat break does not seal: replace it.
 
 Filament runout input (found 2026-12-07 when the board came out): two black wires are soldered on the back to the
 unfitted 3-pin socket position `EXT-A2` (5 V / GND / A2 = PA2, Arduino pin 29; Creality's layout in
@@ -44,7 +59,7 @@ Built from the official example `config/examples/Creality/CR-10/CrealityV1`
 | Setting | Value | Why |
 |---|---|---|
 | FIX_MOUNTED_PROBE | on | inductive probe, no servo |
-| NOZZLE_TO_PROBE_OFFSET | { -47, -3, -2.35 } | X/Y measured from the old firmware: after G28 the nozzle stood at X197 Y153 with the probe over 150,150 (G30 agreed); Z by a paper test (2026-11-21: 100 °C bed, nozzle 240 °C; the old -1.65 left the first layer in the air) |
+| NOZZLE_TO_PROBE_OFFSET | { -47, -3, -1.85 } (2026-12-19, see below; -2.15 on 2026-12-18, -2.35 before) | X/Y measured from the old firmware: after G28 the nozzle stood at X197 Y153 with the probe over 150,150 (G30 agreed); Z by a paper test (2026-11-21: 100 °C bed, nozzle 240 °C; the old -1.65 left the first layer in the air) |
 | Z_MIN_ENDSTOP_INVERTING, Z_MIN_PROBE_ENDSTOP_INVERTING | true | the probe reads open far from the bed (M119 checked before the first homing) |
 | AUTO_BED_LEVELING_BILINEAR | on, 5 x 5 | follows a warped bed (the old 3-point only tilted a plane) |
 | Z_SAFE_HOMING | on | Z homes with the probe at the bed centre |
@@ -53,12 +68,13 @@ Built from the official example `config/examples/Creality/CR-10/CrealityV1`
 | HEATER_0_MAXTEMP, HOTEND_OVERSHOOT; BED_MAXTEMP | 320, 20; 130 | nozzle settable up to 300 °C (only with an all-metal heat break; a PTFE liner stays at 240), bed up to 120 °C (insulated) |
 | SHOW_BOOTSCREEN | off | frees flash for the custom thermistor math |
 | FAN_MIN_PWM; FAN_KICKSTART_TIME, FAN_KICKSTART_POWER (Configuration_adv.h) | 51; 100 ms, 255 | the 5015 part-cooling blower stalls below 20 % (S51): M106 1..255 is mapped onto 20..100 %, 0 stays off, and every start from standstill gets 100 ms at full power |
-| DEFAULT_KP/KI/KD | 29.74 / 3.68 / 60.07 | PID autotune `M303 E0 S240 C8 U1` with the part fan at 50 % on 2026-12-08, on the SKR and after the LED strip came off the heater wire (holding 240 C took bias ~152-156 of 255). Before: 27.25 / 3.39 / 54.69 on 2026-11-23 after the 12 V 40 W heater replaced the ~29 W one (heats ~3 °C/s). Before: `M303 E0 S230 C8 U1` on 2026-10-26 after the Kapton air baffle was removed: holding 230 °C takes ~60 %; on 2026-10-20 with the baffle 30.30 / 2.82 / 81.29, ~58 % (bias ~144/255; ~80 % without the baffle on 2026-10-19), 25 -> 230 °C in 164 s. Bed `M303 E-1 S80 C4 U1`. The insulated bed needs about 10 min per cycle, and C8 runs into Marlin's autotune timeout |
+| DEFAULT_KP/KI/KD | 24.43 / 2.48 / 60.11 | PID autotune `M303 E0 S240 C8 U1` with the part fan at 50 % on 2026-12-19 after a new heater block, nozzle and thermistor (cycles 236-244 °C, bias ~120/255; saved, M301 read back). Before: 29.74 / 3.68 / 60.07, autotune on 2026-12-08, on the SKR and after the LED strip came off the heater wire (holding 240 C took bias ~152-156 of 255). Before: 27.25 / 3.39 / 54.69 on 2026-11-23 after the 12 V 40 W heater replaced the ~29 W one (heats ~3 °C/s). Before: `M303 E0 S230 C8 U1` on 2026-10-26 after the Kapton air baffle was removed: holding 230 °C takes ~60 %; on 2026-10-20 with the baffle 30.30 / 2.82 / 81.29, ~58 % (bias ~144/255; ~80 % without the baffle on 2026-10-19), 25 -> 230 °C in 164 s. Bed `M303 E-1 S80 C4 U1`. The insulated bed needs about 10 min per cycle, and C8 runs into Marlin's autotune timeout |
 | SLIM_LCD_MENUS | off since the SKR (2026-12-07) | was needed to fit the Melzi's 130048 bytes |
 | MOTHERBOARD; SERIAL_PORT, SERIAL_PORT_2 | BOARD_BTT_SKR_MINI_E3_V3_0; 2, -1 | the new board; -1 is its USB port (COM4 on the PC, was COM3) |
-| X/Y/Z/E0_DRIVER_TYPE; X_CURRENT, Y_CURRENT (Configuration_adv.h) | TMC2209; 580 mA (Z 580, E 650 as in the example) | values of Marlin's CR-10 example for the SKR Mini E3 2.0; directions unchanged |
+| X/Y/Z/E0_DRIVER_TYPE; X_CURRENT, Y_CURRENT (Configuration_adv.h) | TMC2209; 580 mA (Z 580), E 800 | X/Y/Z: Marlin's CR-10 example for the SKR Mini E3 2.0; E 650 from the example; 800 since 2026-12-19 (user, `M906 T0 E800` + `M500`, while chasing a no-flow after the hot-end rebuild; also tried and reverted on 2026-12-18); directions unchanged |
 | DEFAULT_BED_KP/KI/KD | 150.54 / 28.51 / 529.92 | `M303 E-1 S100 C8 U1` on the SKR on 2026-12-08, door closed, started from a bed held 3 min at 100 °C; the 8 cycles took under 10 min. Its log was lost (the SSH link to the PC stalled), only the saved result was read back. Before, on the Melzi: 217.48 / 42.78 / 737.03 (2026-11-01) |
 | FILAMENT_RUNOUT_SENSOR | on, low = no filament, pull-up | the two black wires from the Melzi's EXT-A2, now on E0-STOP (PC15 + GND); `M412 S0` + `M500` turns it off |
+| STEALTHCHOP_E (Configuration_adv.h) | off (2026-12-19) | the extruder runs spreadCycle (`M569 S0 E` + `M500` on the printer, user): in stealthChop with no HYBRID_THRESHOLD the TMC2209 is weak at speed on 12 V, the Bowden extruder quietly lost steps and the prints were slightly under-extruded since the SKR (2026-12-07); X/Y/Z stay stealthChop |
 | E0_AUTO_FAN_PIN (Configuration_adv.h) | FAN1_PIN | hot-end fan on FAN1: on above 50 °C |
 | USE_CONTROLLER_FAN, CONTROLLER_FAN_PIN, CONTROLLERFAN_SPEED_ACTIVE, CONTROLLER_FAN_EDITABLE (Configuration_adv.h) | on, FAN2_PIN, 0 (off), on | box fan on FAN2 **on again since 2026-12-13: `M710 S255 I0 A1` + `M500` on the printer** (EEPROM; 100 % while a motor or the bed heater is on, off 60 s after; user: without it the power supply's own fan starts, which is far louder). The firmware default is still 0, so `M502` turns it off again. Before: off, "super noisy" at 30 % and at 100 % (user 2026-12-08, `M710 S0 I0`). `M710 S<0-255>` + `M500` would run it while a motor or the bed heater is on. The drivers run on the board's passive heatsink (user: enough at these currents); the bed current goes through the external module, not the board |
 | SDCARD_CONNECTION (Configuration_adv.h) | ONBOARD | the card slot is on the board now |
@@ -69,9 +85,14 @@ Built from the official example `config/examples/Creality/CR-10/CrealityV1`
 | MAX_CYCLE_TIME_PID_AUTOTUNE (Configuration_adv.h) | 60 min (Marlin default 20) | the bed autotune (M303 E-1) at C8 timed out per cycle |
 | EEPROM_SETTINGS | on (from the example) | M500 saves offsets and the mesh |
 
-Steps/mm 80 / 80 / 400 / **139.08**. X, Y, Z are confirmed from the old firmware. E is for the dual-gear extruder: the old firmware's
+Old Melzi (Creality V1.1.2) driver currents, measured 2026-12-19 for comparison: A4988 drivers, 0.1 ohm sense resistors
+(schematic), so I_peak = Vref x 1.25. Vref on the trimpots (RP4 = E, by the E plug; `skr-swap/5_old_board_e_vref.jpg`):
+E 0.90 V = 1.13 A peak = 0.80 A RMS; X/Y/Z 0.75 V = 0.94 A peak = 0.66 A RMS. The SKR's E 800 mA RMS matches; 650 mA
+(2026-12-07 to 2026-12-19) was ~19 % less, in stealthChop: the slight under-extrusion after the swap. X/Y/Z run 580 mA (12 % less).
+
+Steps/mm 80 / 80 / 400 / **140** (since 2026-12-18, user: tried after short PETG parts on the SKR; M92 E140 + M500 on the printer). X, Y, Z are confirmed from the old firmware. E is for the dual-gear extruder: the old firmware's
 backup has 142, not the example's 95, which gave a third too little plastic. Measured with the Bowden tube unhooked:
-200 mm commanded gave 204.2 mm, so 142 x 200 / 204.2 = 139.08 (140 until 2026-10-26, then the measured value). Also kept: 115200 baud, the stock LCD with the SD card.
+200 mm commanded gave 204.2 mm, so 142 x 200 / 204.2 = 139.08 (140 until 2026-10-26, then 139.08 until 2026-12-18; not re-measured on the SKR). Also kept: 115200 baud, the stock LCD with the SD card.
 
 ## Build
 
@@ -112,6 +133,11 @@ On 2026-10-11 this went -1.65 -> -1.95; after the nozzle and heat-break swap -1.
 on 2026-10-19, after the bi-metal (Ti + Cu) heat break and a new heatsink fan, fresh G29: paper drag at -2.05, set to -2.15
 (the user wants more squish). On 2026-11-21 the ABS first layer had holes: paper test on the 100 °C bed with the nozzle at
 240 °C, no drag at -2.15 and -2.25, drag at -2.35: set to -2.35. EEPROM holds it (M501 + M851 checked), the G29 mesh too.
+On 2026-12-18, after the leaking hot end was cleaned and the nozzle hot-tightened onto the heat break: 80 °C bed,
+nozzle 240 °C, loose at Z 1.0 / 0.5 / 0.3, drag at Z 0.2 (with -2.35): set to -2.15 (M500, M851 read back).
+On 2026-12-19, after a new heater block, nozzle and thermistor (the hot end jammed again, heat break cleaned): 80 °C bed,
+nozzle 240 °C, loose at Z 3 / 1 / 0.5, slight drag at 0.3 and 0.25, light drag at Z 0.2 (with -2.15): -1.95 saved; then, after wiping an oozed drop off the tip, the paper
+did not fit at Z 0 (-1.95) and had a good drag at Z 0.1: set to -1.85. Wipe the hot tip before judging the drag.
 
 `firmware.hex` here is the current build. Restore the old firmware: the same command with the backup file.
 

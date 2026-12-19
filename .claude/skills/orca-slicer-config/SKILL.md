@@ -33,7 +33,7 @@ description: Read, change and reason about the OrcaSlicer settings for the CR-10
 | `nozzle_temperature` / initial | 230 / 240 °C | small features melted hotter; heater holds 230 at ~58 % |
 | `filament_max_volumetric_speed` | 6 mm³/s | PETG on this hot end |
 | `filament_flow_ratio` | **0.95** | **open:** prints look under-extruded; calibrate (Orca flow test) before changing, don't guess |
-| `fan_min/max_speed`, `fan_cooling_layer_time` | 40 / 80 %, 45 s | fan only on short layers (user rule: the fan is for small features) |
+| `fan_min/max_speed`, `fan_cooling_layer_time` | 30 / 80 %, 45 s, `reduce_fan_stop_start_freq` 1, `close_fan_the_first_x_layers` 1 | PETG: off on layer 1, then at least 30 % always, up to 80 % on layers under 45 s (user 2026-12-18; before: fan only on short layers, and a multi-part plate got none) |
 | `close_fan_the_first_x_layers` | 3 | bed adhesion |
 | `enable_overhang_bridge_fan`, `overhang_fan_threshold` | on, 25 % | |
 | `overhang_fan_speed` | **100 %** (was 70, 2026-10-20) | tiny bridges over the LED windows melted |

@@ -689,9 +689,9 @@
     #define DEFAULT_KI_LIST {   1.72,   1.72 }
     #define DEFAULT_KD_LIST {  73.96,  73.96 }
   #else
-    #define DEFAULT_KP  29.74   // M303 E0 S240 C8 U1, part fan 50 %, 40 W heater, after the LED strip was taken off the heater wire (2026-12-08)
-    #define DEFAULT_KI   3.68
-    #define DEFAULT_KD  60.07
+    #define DEFAULT_KP  24.43   // M303 E0 S240 C8 U1, part fan 50 %, 40 W heater, new heater block + nozzle + thermistor (2026-12-19); 29.74 / 3.68 / 60.07 on 2026-12-08
+    #define DEFAULT_KI   2.48
+    #define DEFAULT_KD  60.11
   #endif
 #else
   #define BANG_MAX 255    // Limit hotend current while in bang-bang mode; 255=full current
@@ -1198,7 +1198,7 @@
  * Override with M92
  *                                      X, Y, Z [, I [, J [, K...]]], E0 [, E1[, E2...]]
  */
-#define DEFAULT_AXIS_STEPS_PER_UNIT   { 80, 80, 400, 139.08 }   // E: dual-gear extruder; 200 mm out of the unhooked extruder measured 204.2 at 142, so 139.08 (2026-10-12; 140 until 2026-10-26)
+#define DEFAULT_AXIS_STEPS_PER_UNIT   { 80, 80, 400, 140 }   // E: dual-gear extruder; 140 again since 2026-12-18 (user, after short PETG parts; M92 + M500); 139.08 measured 2026-10-12 (204.2 mm out of the unhooked extruder for 200 at 142)
 
 /**
  * Default Max Feed Rate (linear=mm/s, rotational=°/s)
@@ -1513,7 +1513,7 @@
  *     |    [-]    |
  *     O-- FRONT --+
  */
-#define NOZZLE_TO_PROBE_OFFSET { -47, -3, -2.35 }   // X/Y from the old firmware (G28/M114/G30); Z by a paper test on the 100 C bed, nozzle 240 C (2026-11-21; -2.15 left holes in the ABS first layer)
+#define NOZZLE_TO_PROBE_OFFSET { -47, -3, -1.85 }   // X/Y from the old firmware (G28/M114/G30); Z by a hot paper test (80 C bed, nozzle 240 C) on 2026-12-19 after a new heater block, nozzle and thermistor; -2.15 on 2026-12-18, -2.35 from 2026-11-21
 
 // Most probes should stay away from the edges of the bed, but
 // with NOZZLE_AS_PROBE this can be negative for a wider probing area.

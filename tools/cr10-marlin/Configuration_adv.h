@@ -2877,7 +2877,7 @@
   #endif
 
   #if AXIS_IS_TMC_CONFIG(E0)
-    #define E0_CURRENT      650
+    #define E0_CURRENT      800  // user 2026-12-19 (650 = Marlin example; 800 also tried 2026-12-18 and reverted that day)
     #define E0_MICROSTEPS    16
     #define E0_RSENSE         0.11
     #define E0_CHAIN_POS     -1
@@ -3050,7 +3050,7 @@
     #define STEALTHCHOP_U
     #define STEALTHCHOP_V
     #define STEALTHCHOP_W
-    #define STEALTHCHOP_E
+    //#define STEALTHCHOP_E   // off (user 2026-12-19): spreadCycle on the extruder; stealthChop lost steps under Bowden load on 12 V (slight under-extrusion since the SKR)
   #endif
 
   /**
