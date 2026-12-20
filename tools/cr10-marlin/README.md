@@ -59,7 +59,7 @@ Built from the official example `config/examples/Creality/CR-10/CrealityV1`
 | Setting | Value | Why |
 |---|---|---|
 | FIX_MOUNTED_PROBE | on | inductive probe, no servo |
-| NOZZLE_TO_PROBE_OFFSET | { -47, -3, -1.85 } (2026-12-19, see below; -2.15 on 2026-12-18, -2.35 before) | X/Y measured from the old firmware: after G28 the nozzle stood at X197 Y153 with the probe over 150,150 (G30 agreed); Z by a paper test (2026-11-21: 100 °C bed, nozzle 240 °C; the old -1.65 left the first layer in the air) |
+| NOZZLE_TO_PROBE_OFFSET | { -47, -3, -1.85 } (hot paper test 2026-12-19, see below; -1.90 tried 2026-12-20 for more first-layer squash: the first layer clogged and lost clusters of lines, `M851 Z-1.85` + `M500` the same day; -2.15 on 2026-12-18, -2.35 before) | X/Y measured from the old firmware: after G28 the nozzle stood at X197 Y153 with the probe over 150,150 (G30 agreed); Z by a paper test (2026-11-21: 100 °C bed, nozzle 240 °C; the old -1.65 left the first layer in the air) |
 | Z_MIN_ENDSTOP_INVERTING, Z_MIN_PROBE_ENDSTOP_INVERTING | true | the probe reads open far from the bed (M119 checked before the first homing) |
 | AUTO_BED_LEVELING_BILINEAR | on, 5 x 5 | follows a warped bed (the old 3-point only tilted a plane) |
 | Z_SAFE_HOMING | on | Z homes with the probe at the bed centre |
@@ -78,6 +78,7 @@ Built from the official example `config/examples/Creality/CR-10/CrealityV1`
 | E0_AUTO_FAN_PIN (Configuration_adv.h) | FAN1_PIN | hot-end fan on FAN1: on above 50 °C |
 | USE_CONTROLLER_FAN, CONTROLLER_FAN_PIN, CONTROLLERFAN_SPEED_ACTIVE, CONTROLLER_FAN_EDITABLE (Configuration_adv.h) | on, FAN2_PIN, 0 (off), on | box fan on FAN2 **on again since 2026-12-13: `M710 S255 I0 A1` + `M500` on the printer** (EEPROM; 100 % while a motor or the bed heater is on, off 60 s after; user: without it the power supply's own fan starts, which is far louder). The firmware default is still 0, so `M502` turns it off again. Before: off, "super noisy" at 30 % and at 100 % (user 2026-12-08, `M710 S0 I0`). `M710 S<0-255>` + `M500` would run it while a motor or the bed heater is on. The drivers run on the board's passive heatsink (user: enough at these currents); the bed current goes through the external module, not the board |
 | SDCARD_CONNECTION (Configuration_adv.h) | ONBOARD | the card slot is on the board now |
+| LIN_ADVANCE, ADVANCE_K (Configuration_adv.h) | on, 0 | pressure advance, on since 2026-12-20 (user): thin features printed with air between their two beads, because the Bowden tube's spring leaves short runs after a retraction short of plastic. K 0 = no effect until calibrated; `M900 K<value>` sets it (not stored by the firmware default: the slicer's filament preset sends it), `M900` reads it. The extruder driver stays in spreadCycle (`M569 S1 X Y Z` only), which pressure advance needs. |
 | EMERGENCY_PARSER (Configuration_adv.h) | on | M112 / M108 act at once |
 | BINARY_FILE_TRANSFER, CUSTOM_FIRMWARE_UPLOAD (Configuration_adv.h) | on | later firmware goes over USB, see Flash |
 | EEPROM_AUTO_INIT | on | a foreign EEPROM (the factory firmware's) is replaced by the defaults |
@@ -99,7 +100,7 @@ backup has 142, not the example's 95, which gave a third too little plastic. Mea
 ```
 pip install platformio
 # Marlin 2.1.2.8 source; copy the four files here into Marlin/
-pio run -e STM32G0B1RE_btt_xfer   # -> .pio/build/STM32G0B1RE_btt_xfer/firmware.bin (209044 bytes on 2026-12-07)
+pio run -e STM32G0B1RE_btt_xfer   # -> .pio/build/STM32G0B1RE_btt_xfer/firmware.bin (211260 bytes on 2026-12-20, 40.9 % of the flash)
 ```
 
 The first build downloads about 1.5 GB of STM32 tools into `~/.platformio`.
@@ -114,8 +115,8 @@ first flash (2026-12-07) went by carrying the card to the PC. Since then over US
 python -u skr_upload.py COM4 firmware.bin     # on the PC; needs pyserial and Marlin's MarlinBinaryProtocol.py beside it
 ```
 
-It sends the file to the card with Marlin's binary transfer (`M28 B1`, ~35 KiB/s, 209 KB in about 6 s) and reboots
-with `M997`; `M115` then shows the new build time. Done on 2026-12-08 (build of Dec 7 23:50:51). Without a card the
+It sends the file to the card with Marlin's binary transfer (`M28 B1`, ~35 KiB/s, 211 KB in about 6 s) and reboots
+with `M997`; `M115` then shows the new build time. Done on 2026-12-08 (build of Dec 7 23:50:51) and 2026-12-20 (build of Dec 20 17:21:28, pressure advance; `M503` before and after: every stored setting kept, `M900 K0.00` new). Without a card the
 transfer hangs and leaves the board deaf to plain commands until the script is run again. `M20` lists only G-code
 files, so it never shows `firmware.bin` / `FIRMWARE.CUR`. (The Melzi was flashed with avrdude over COM3.)
 

@@ -68,6 +68,12 @@ The user's printer: FDM, prints about **0.2 mm more plastic** than modelled.
   it looks bad and prints badly.
 - The boss/block round a hole is therefore at least hole radius + 1.0 on every side (and wider where
   a hollow, pocket or skin comes near).
+- **Aim for 1.2 mm, not 1.0:** a strip of plastic must be wide enough for whole wall lines, or the slicer leaves
+  it open. LEAKCAM LED clamps (2026-12-20): 0.9-1.0 mm from a 2.2 mm hole to the collar's outer edge printed as two
+  separate lines with an empty gap between (one line from each side, the sliver dropped), while the wide cradle on
+  the same plate came out solid. Measure the narrowest strip from each hole to the outer edge, layer by layer, on
+  the print STL (trimesh section, `hole.exterior.distance(outer.exterior)`); slicer side: skill
+  orca-slicer-config, "Symptom -> setting".
 - Check it on the built parts, not on the plan: sample a ring at radius r + 1.0 round each hole's axis
   along its length; every point must be inside the part (LEAKCAM: mechanical/enclosure/check_screws.py).
 

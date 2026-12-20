@@ -9,7 +9,7 @@ description: Print a part on the user's Creality CR-10 (Marlin 2.1.2.8, inductiv
 
 - **Printer:** Creality CR-10 with a **BTT SKR Mini E3 V3.0** (STM32G0B1, TMC2209; fitted 2026-12-07, the Melzi is gone). It is on **COM4 of the Windows PC 192.168.1.131** (USB CDC 0483:5740) at 115200 baud. OctoPrint connects on COM4 (set and saved 2026-12-10). The firmware on the board is the 2026-12-08 22:48 build (commit 0bcc3efb4, flashed over USB 2026-12-10, EEPROM kept). Opening the port does not reset this board. The box fan (FAN2) runs at 100 % while a motor or the bed heater is on (`M710 S255 I0 A1` + `M500`, user 2026-12-13: otherwise the power supply's own fan starts, which is far louder; it was off from 2026-12-08, `M710 S0 I0`). PIDs: hot end 24.43 / 2.48 / 60.11 since 2026-12-19 (new heater block, nozzle, thermistor; 29.74 / 3.68 / 60.07 from 2026-12-08), bed 150.54 / 28.51 / 529.92 (older values below are the Melzi's). Details: `tools/cr10-marlin/README.md`.
   - Firmware: Marlin 2.1.2.8, config in `~/k230d-hw/LEAKCAM/tools/cr10-marlin`.
-  - Inductive probe on Z-min, inverted. Probe offset X-47 Y-3 **Z-1.85** (2026-12-19: hot paper test after a new heater block, nozzle and thermistor; good drag at Z 0.1 with -1.95; an oozed drop on the 240 °C tip had made the paper stick lower down: wipe the tip first). Before: -2.15 (2026-12-18: hot paper test, 80 °C bed, nozzle 240 °C, after the hot end was cleaned and hot-tightened; drag at Z 0.2 with -2.35). Before: -2.35 (2026-11-21: the ABS first layer had holes at -2.15; paper test on the 100 °C bed with the nozzle at 240 °C (user), drag at -2.35; EEPROM + Configuration.h). Before: -2.15 (2026-10-19, 80 °C bed, nozzle 150). 5x5 bilinear mesh, stored in EEPROM. EEPROM on.
+  - Inductive probe on Z-min, inverted. Probe offset X-47 Y-3 **Z-1.85** (-1.90 tried 2026-12-20 for more squash: the first layer clogged and lost clusters of lines, user had it put back the same day - do not go lower; -1.85 from 2026-12-19: hot paper test after a new heater block, nozzle and thermistor; good drag at Z 0.1 with -1.95; an oozed drop on the 240 °C tip had made the paper stick lower down: wipe the tip first). Before: -2.15 (2026-12-18: hot paper test, 80 °C bed, nozzle 240 °C, after the hot end was cleaned and hot-tightened; drag at Z 0.2 with -2.35). Before: -2.35 (2026-11-21: the ABS first layer had holes at -2.15; paper test on the 100 °C bed with the nozzle at 240 °C (user), drag at -2.35; EEPROM + Configuration.h). Before: -2.15 (2026-10-19, 80 °C bed, nozzle 150). 5x5 bilinear mesh, stored in EEPROM. EEPROM on.
   - Bed 300 x 300 x 400. The plate reaches 7.8 mm left of X0 and 10 mm past Y300.
   - **Bed clips = keep-out zones (2026-11-14, after the diagonal lift rail print pushed the clips off):** four binder
     clips, 25 mm along the edge x 15 mm onto the plate x 2.5 mm high (user), on the LEFT and RIGHT plate edges, 40 mm from the front and
@@ -50,7 +50,9 @@ description: Print a part on the user's Creality CR-10 (Marlin 2.1.2.8, inductiv
   - **Clog 2026-10-26** halfway through a 12 h PETG print at 230 °C (zenja clamps, 6 walls, slow walls): the extruder chewed the filament. Only differences from the last good long print (cover, 10-16): overhang fan 100 % (back to 70 % now) and retraction 1.2+0.2 (was 1.5+0); "only retract when crossing perimeters" was already on. First long print on the new hot end. The user removed the baffle and tape near the block. Never insulate the heat break, only the block (sock).
   - After a nozzle or heat-break swap: purge ~50 mm at printing temperature first, then G29 + paper test, then the PID autotune.
   - **Paper test: the user decides when it is done.** Keep stepping until they say so; never end it, save, lift or turn the heaters off on my own (2026-10-19: ended at "little drag", the user wanted more).
-  - **PETG retraction 1.0 mm since 2026-12-19** (user; `filament_retraction_length` in PETG CR-10). 0.2 mm the same day strung and starved the small perimeters (thin, broken rings round the clamp screw holes): too little for a Bowden. Before: **Retraction 0.8 mm, no restart extra** (every retraction key is set EXPLICITLY in each filament preset, never inherited (user, 2026-11-02); since 2026-11-04 ABS uses the same movement values as PETG: 0.8 mm, restart extra 0, 25/25 mm/s, no wipe, z-hop 0) (user, 2026-10-26, after the clog: the 0.2 extra put ~6 % more plastic in at restarts; printer preset keys retraction_length / retract_restart_extra). Before: 1.2 mm + 0.2 mm restart extra at 25 mm/s (user, 2026-10-21: no oozing any more, gaps at
+  - **PETG retraction 2.0 mm: confirmed good** (user, 2026-12-20 after the cradle + clamps print: "stringing is
+    significantly better", "so retract 2mm is good setting"; keep it, look elsewhere for the unfused passes).
+    How it came about: (2026-12-20 late, user: "ok lets try 2mm retract", after a single part oozed and strung at 1.0 mm with K 1.2; 4 mm was considered and dropped: "we are risking cloag with all metal"; first print with it: minor_cradle_clamps_PETG_1220b; watch for a clog, the earlier ones came with long retractions on the old PTFE-lined heat break. 1.0 mm before that the same evening, with 230 °C; 0.8 mm for some hours that day; 1.0 mm on 2026-12-19; `filament_retraction_length` in PETG CR-10). 0.2 mm the same day strung and starved the small perimeters (thin, broken rings round the clamp screw holes): too little for a Bowden. Before: **Retraction 0.8 mm, no restart extra** (every retraction key is set EXPLICITLY in each filament preset, never inherited (user, 2026-11-02); since 2026-11-04 ABS uses the same movement values as PETG: 0.8 mm, restart extra 0, 25/25 mm/s, no wipe, z-hop 0) (user, 2026-10-26, after the clog: the 0.2 extra put ~6 % more plastic in at restarts; printer preset keys retraction_length / retract_restart_extra). Before: 1.2 mm + 0.2 mm restart extra at 25 mm/s (user, 2026-10-21: no oozing any more, gaps at
     restarts around small holes; 1.5 mm from 2026-10-15 against stringing; 1.0 from 2026-10-14, 0.5 still oozed; none before 2026-10-12 because long retractions clogged the PTFE-lined heat break). Wipe stays 0; z-hop 0 in the printer preset, 0.4 mm as a filament override where needed (user, 2026-10-31: ABS has it). Never raise it without the user.
 - **OctoPrint 1.11.8** on the PC holds COM4:
   - `C:\hw\tools\octoprint`: Python 3.13 venv; the data dir has the config, user vlad and the app key "OrcaSlicer".
@@ -149,10 +151,18 @@ A first layer of thin, separated strands means the nozzle is too high. The induc
 The full, current slicer settings, where each key lives and symptom -> setting: skill **orca-slicer-config** (keep it updated there).
 
 - **PETG:**
-  - nozzle 230 °C, first layer 235 °C (user 2026-12-19, after the hot-end leak; 240/245 for one day 2026-12-18; 230/240 from 2026-10-12), bed 80 °C;
+  - since 2026-12-20 21:20 UTC (user: "lets rise temp to 240 and maybe lower part fan?", after the cradle + clamps print
+    came out with passes not fused and gaps): nozzle 240 °C, first layer 245 °C, fan 15-40 %, overhang fan 60 % (user: "overhang can be 60 maybe"). That
+    print's log: the nozzle held 230.0 °C (min 229.4, heater 49 %), the G-code carried the full volume, the fan ran at
+    30 % for 56 of 66 m and at 70 % only on 0.6 m of overhang walls, 964 retractions of 2 mm, 77-96 % of the moves
+    under 2 mm. Not yet proven by a print. Before it:
+  - nozzle 230 °C, first layer 235 °C, retraction 2.0 mm (user; 1.0 until the cradle print of 2026-12-20 oozed), flow ratio 1.0 (user, 2026-12-20 evening, with pressure advance on; 230 because K was read at 230). The same day before: 240/245 with 0.8 mm (a test of six separate bars strung at every travel), then 230/235 with 1.0 mm and flow 0.95 for the K line test; 240/245 first after a jam at 9.5 mm ("probably not melting well"); 230/235 on 2026-12-19; 240/245 for one day 2026-12-18; 230/240 from 2026-10-12; bed 80 °C;
+  - pressure advance K 1.2 (`enable_pressure_advance`, `pressure_advance` in the preset; Orca writes `M900 K1.2` after the prime line): line test of 2026-12-20, the user read lines 13 and 14 from the front as the evenest (K 1.1-1.3, step 0.1; a finer pass not done; read at 230 °C);
   - all fans 0, max 6 mm3/s;
   - **no slowdown for layer cooling** (`slow_down_for_layer_cooling` 0 in both filament presets, user 2026-11-04: useless with the part fan; before: slow down below 30 s per layer, minimum 10 mm/s). Short layers get the fan instead.
   - Orca warns "bed temperature too high for the filament" (PETG softening point 70 °C); that is fine.
+- **Thin features with air between two beads (2026-12-20, open until K is calibrated):** 1.2 mm walls of the battery holder printed as two separate beads. Not a wall setting: the G-code is closed (two 0.60 mm beads 0.60 mm apart), gap fill / classic walls / 4 walls change nothing there. Cause: plastic arrives late on a short run after a retraction (Bowden pressure lag; the holder has 187 retractions, 10 mm of print between two at the median). Fix: pressure advance in the firmware (LIN_ADVANCE, on since 2026-12-20, `M900 K`), K per filament in the preset. **Analyse the G-code before spending a print** (user): which paths a setting change added and where, the bead widths and centre distances at the bad spot, retractions and run lengths.
+- **Pressure advance calibration = Marlin's line test** (user 2026-12-20: "i tought you ganna use series of lines only on first layer"): 21 lines on the first layer, K 0 at the front to 2.0 at the back, each 20 mm at 20 mm/s, 40 mm at 70 mm/s, 20 mm at 20 mm/s, every fifth line 10 mm longer; the evenest line's K goes into the filament preset. Generated by script with the printer's start and end G-code from a slice (`pa_lines_k0_to_2.gcode` in the PC's G-code folder; Orca's Calibration > Pressure advance > PA Line is the same test from the GUI). A settling line lies in front of line 1: say so when asking which line. **Not** a tower of separate bars with K by height (tried first: strings between the bars at every travel, unreadable; user: "crappy test"). Send `M900 K0` after a test: K stays in RAM.
 - **ABS:** skill **cr10-abs-printing** (filament `ABS CR-10` + process `0.20mm ABS parts @CR-10`: brim 5 mm, no raft, bed 100, enclosure closed (open, the bed heats too slowly near 95 °C for Marlin's heating watch; 180 s since 2026-11-01), no fan, z-hop 0.4; nozzle 240, max 7 mm3/s).
 - **Process:**
   - 3 walls, 5 top / 4 bottom layers, 20 % gyroid infill;
@@ -167,6 +177,25 @@ The full, current slicer settings, where each key lives and symptom -> setting: 
   `reduce_fan_stop_start_freq` 1 = keep the fan on), rising to 80 % on layers under 45 s (`fan_cooling_layer_time`),
   overhang/bridge fan 70 %, slow_down_layer_time 10 s. Before: fan only on layers under 45 s, first 3 off; ABS: no fan at all since 2026-10-31 (skill cr10-abs-printing).
   Result: the battery holder's posts no longer melt; no copies or cooling tower needed.
+
+- **Check every sliced file for stretched wall lines before printing it** (user, 2026-12-20: "add to skill checking
+  this sittuations again", "this is just luck 0.42mm helps here"):
+  `python3 ~/k230d-hw/LEAKCAM/tools/gcode-check/thin_walls.py <file.gcode>` on the saved G-code (copy it here with
+  `scp home:C:/Users/vlad/.orcaslicer-mcp/gcode/<file> .`). It lists wall lines wider than 1.25 x the nozzle by
+  place, and narrow places without plastic; exit 1 = do not print, change the slicing (or the feature) and check
+  again. Part of the pre-print checks, like the temperatures and `M900`.
+  - Why: Arachne splits a wall into a whole number of lines and stretches them to fill it. Just under the thickness
+    where one more line fits they are widest: at 0.45 mm line width and the default minimum wall width (85 %) a
+    1.2 mm wall (our minimum printed edge) came out as TWO 0.6 mm lines with nothing between; a middle line came
+    only from about 1.24 mm. Two such lines only just meet, and the smallest shortfall (the start after a travel on
+    the Bowden) leaves air between them: the "two passes with air in between" on the cradle's bar and on
+    round-to-rect transitions (three prints, 2026-12-20; temperature, flow 1.0 and pressure advance did not cure it).
+  - The setting that bounds it for every thickness: **`min_bead_width` 50 %** (both process presets, with wall line
+    width 0.42): one more line is added as soon as 0.2 mm of it fits, so no line is stretched past about 0.52 mm.
+    Measured on the cradle + 4 clamps: wall line wider than 0.50 mm 704 mm at 0.45 / 85 %, 377 mm at 0.42 / 85 %
+    (the bar fixed, six other places not), 38 mm at 0.42 / 50 % (no place failing). The price: 114 mm of 23.7 m of
+    wall line thinner than 0.30 mm (centre lines between two walls).
+  - 0.42 alone was luck for the 1.2 mm bar; never judge a line width by one feature, run the check.
 
 ## 7. Orca MCP guard
 

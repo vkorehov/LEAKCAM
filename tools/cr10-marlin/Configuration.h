@@ -1513,7 +1513,7 @@
  *     |    [-]    |
  *     O-- FRONT --+
  */
-#define NOZZLE_TO_PROBE_OFFSET { -47, -3, -1.85 }   // X/Y from the old firmware (G28/M114/G30); Z by a hot paper test (80 C bed, nozzle 240 C) on 2026-12-19 after a new heater block, nozzle and thermistor; -2.15 on 2026-12-18, -2.35 from 2026-11-21
+#define NOZZLE_TO_PROBE_OFFSET { -47, -3, -1.85 }   // X/Y from the old firmware (G28/M114/G30); Z -1.85: hot paper test 2026-12-19. -1.90 tried 2026-12-20 (0.05 mm lower for more squash): the first layer clogged and lost clusters of lines, back to -1.85 the same day (M851 + M500)
 
 // Most probes should stay away from the edges of the bed, but
 // with NOZZLE_AS_PROBE this can be negative for a wider probing area.

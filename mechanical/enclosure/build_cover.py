@@ -104,6 +104,16 @@ S_POCKETS = [(-POCKET_X, -4.75, -9.2, 1.75),       # S2 (x 25.2-32.8, y 28.05-33
              (9.4, -23.82, POCKET_X, -17.32),      # S1 (x 51.87-59.47, y 8.98-14.88), plug to X 18.37
              (9.2, 14.25, POCKET_X, CRADLE_Z1 + 0.1)]   # S3 (x 51.7-59.3, y 47.05-52.95), out through the cradle's end
 
+# The tray's camera-end +X corner (the +X rail, the mic slot, a cell corner) hung on the bridge between the J4 flex
+# cut (corner X 8.4, Z -26.8) and the S1 pocket (corner X 9.4, Z -23.82): 3.0 wide, 1.7 thick, fragile in the print
+# (user, 2026-12-20). An L-shaped rib under the tray makes it 4.4 thick there: along the bridge to the +X edge, and a
+# leg up the S1 pocket's -X side into the tray's middle. Board back under it (MIFA.step): three 0402 (top Y 1.97),
+# so the rib stops at Y 2.2; J4 (X to 6.97, Z to -27.15, top Y 3.61) and S1's body (X from 9.62, Z from -23.52) are
+# 0.2 or more away.
+S1_RIB = (7.2, -26.8, 18.25, S_POCKETS[1][1])           # along the bridge, to the tray's +X edge (as the +X foot)
+S1_RIB_LEG = (7.2, S_POCKETS[1][1] - 0.01, S_POCKETS[1][0], -20.5)   # beside the S1 pocket, flush with its -X wall
+S1_RIB_BOTTOM = 2.2
+
 sm.AddToDB = True
 form_start("cover")
 feature("Cell pocket", dict(rects=[(-POCKET_X, CELL_POCKET_Z[0], POCKET_X, CELL_POCKET_Z[1])]), lambda: span(PARTING, CELL_TOP + 0.2),
@@ -178,6 +188,8 @@ def build_cradle(path):
         ("+X rail on the board", dict(rects=[(RAILS[0][0], RAIL_Z[0], RAILS[0][1], RAIL_Z[1])]), (1.6, RAIL_BOTTOM + 0.01), True),
                                     # fit 2026-10-24b Sketch3: the +X rail down onto the board back too (no parts under it)
                                     # (2026-10-24): the tray's +X side stood free; it rests on the board back there (no parts)
+        ("Rib under the S1 bridge", dict(rects=[S1_RIB]), (S1_RIB_BOTTOM, CRADLE_BOTTOM + 0.01), True),
+        ("Rib leg beside S1", dict(rects=[S1_RIB_LEG]), (S1_RIB_BOTTOM, CRADLE_BOTTOM + 0.01), True),
     ]
     for name, geo, (ya, yb), boss in parts:
         f = top_span(ya=ya, yb=yb, boss=boss, **geo)
