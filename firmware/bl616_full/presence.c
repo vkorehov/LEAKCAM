@@ -15,6 +15,7 @@
 #include "climate.h"
 #include "device_id.h"
 #include "hbn_sleep.h"
+#include "klog.h"
 #include "capture.h"
 #include "leak_check.h"
 #include "metrics.h"
@@ -62,6 +63,9 @@ static bool hold_waiting(void)
         hold_late = true;
         return false;
     }
+    /* the K230's console text waits for the server (klog.h): a check-in of its own once the K230 went quiet */
+    if (klog_pending() && klog_quiet())
+        return false;
     return usb_present() && !capture_busy() && !leak_check_busy() && !again;
 }
 static TaskHandle_t task;
@@ -161,6 +165,7 @@ static void check_in(void)
     /* the network it is on, for the app (an SSID is not secret; the passphrase never leaves the board) */
     struct wifi_check_target t;
     api_poll_target(&t, path, ssid, sl, body, sizeof(body));
+    t.extra = klog_extra;                    /* the K230's console text after the answer, on the same link */
     if (hold_s > 0 && hold_waiting()) {      /* held: the server answers when it has something, or after hold_s */
         size_t at = strlen(path);
         if (snprintf(path + at, sizeof(path) - at, "&wait=%lu", (unsigned long)hold_s) >= (int)(sizeof(path) - at))

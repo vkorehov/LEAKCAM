@@ -108,6 +108,25 @@ void step(const char *what)
     logmsg("%s: t %llu ms, heap +%ld B", what, (unsigned long long)now_ms(), (long)(b - brk0));
 }
 
+/* the kernel's free memory (RT-Smart's pages: the video encoder's working pages come from them, not from the media
+ * memory; the second encoder found none on 2026-12-20, tests/test164 HISTORY) */
+void mem_note(const char *what)
+{
+    /* /dev/sysstat (our kernel driver, sys_stat.h): the page allocator the video encoder takes its working pages
+     * from, ~12 MB a native channel (tests/test147, test148), and the kernel heap */
+    struct sys_stat m = { 0 };
+    int fd = open("/dev/sysstat", O_RDONLY);
+    bool ok = fd >= 0 && read(fd, &m, sizeof(m)) == (ssize_t)sizeof(m);
+    if (fd >= 0)
+        close(fd);
+    if (!ok)
+        logmsg("%s: memory: not read (%s)", what, strerror(errno));
+    else
+        logmsg("%s: memory: pages free %u of %u kB, kernel heap free %u (lowest %u) of %u kB", what,
+               (unsigned)(m.page_free / 1024), (unsigned)(m.page_total / 1024), (unsigned)(m.heap_free / 1024),
+               (unsigned)(m.heap_min_free / 1024), (unsigned)(m.heap_total / 1024));
+}
+
 static uint64_t now_ms(void)
 {
     struct timespec ts;
@@ -498,6 +517,7 @@ int main(void)
     pthread_create(&hb, NULL, heartbeat_thread, NULL);
     step("start");
     logmsg("version %s", LEAKCAM_VERSION);   /* the build that runs (tests/test130 step 12: the new slot's) */
+    mem_note("start");
     bat_mv = battery_read_mv();
     char bat[32];
     snprintf(bat, sizeof(bat), "battery %d mV", bat_mv);

@@ -946,6 +946,19 @@ delays (state, not events). On battery nothing changes.
   this needs no K230 code and is the same as the feeder's.
 - **Cat feeder:** its BL616 owns the radio and holds the same way (not built yet).
 
+**The K230's console over the check-in link (user, 2026-12-20: "forward console over long polling link", "i dont
+want to hold cable").** Without the cable the K230's lines were out of reach and a fault showed only as the one FATAL
+line of its crash record. The BL616's full firmware keeps the text it passes to the second USB port (the last 12 KB,
+RAM, `bl616_full/klog.c`) and sends it after a check-in's answer on the same joined link, in pieces of 2 KB:
+`POST /v1/devices/<id>/klog?o=<offset>` over mTLS, a piece done only on the server's 200. Text waiting and the K230
+quiet for 2 s ends a held check-in, so it reaches the server about 2-5 s after it was printed. The server keeps it per
+board (`klog-<id>.log` beside the crash file, each piece under a line with its time and offset, gaps and BL616
+restarts marked, a piece sent twice kept once); the bench reads `GET /v1/devices/<id>/klog?tail=<bytes>`. Limits:
+one radio, so nothing arrives while the K230's bridge has it (a capture's text comes right after the capture); output
+only, no commands to the K230's shell; a BL616 reset loses what was not sent. A capture whose K230 session ended
+(a FATAL) is failed at once (`capture_session_ended`), not at its 120 s guard: until then the guard held every
+check-in, and the console text with them, for 2 min after a K230 fault.
+
 ### 5.3.12 The full firmware on battery: HBN between events (user, 2026-11-07)
 
 **Since 5.3.30 (decided 2026-11-17): a leak check uploads its pictures and gets its next wake in the answer, handed to the BL616 in `DONE` over the UART; `DONE`'s fields are upload results, not verdicts.**
@@ -1176,6 +1189,33 @@ person watched: 5.3.4's 15 s rule).
   shot takes frames from the running streams; a K230 session ends them with its power.
 - Built: the app's buttons, the pending list, the server's queue and media store, photos and the leak's pictures on
   the board. Not yet: the videos (SENT counts them skipped), playback in the app beyond the gallery download.
+
+- **The video image: its own light K230 image, chosen by the BL616 at power-on (DECIDED, user 2026-12-20: "separate
+  image for video capture which will be super light boot", "bl616 can tell which image to boot at startup", "give
+  another slot"; being built, nothing of it has run).**
+  - *Why:* a video of both cameras no longer fits beside everything else. Measured 2026-12-20 by the program's own
+    `memory:` lines (firmware/VIDEO.txt 6b): the page pool is 33.8 MB, 21.3 MB are free with the cameras open, two
+    native H.265 channels need 25.8 MB (27.4 MB at light changes). Since the K230 image carries its program and the
+    photographer net in its ROMFS (5.3.7), their 8.1 MB are RAM beside the program's own pages. One camera's video
+    still works (225 frames).
+  - *What it is:* the same kernel with a ROMFS that holds only the video program: cameras, the two H.265
+    channels, the microphone, the upload. No photographer net, no nncase runtime, no picture series, no focus, no
+    leak check, no over-the-air writer. Photos, leak checks and the net stay in the normal image.
+  - *Where it lives:* its own NAND slot `rtt_v`, 12 MB at 56M (in the gap between /bin and /sdcard: no file system
+    shrinks). Not in the TOC (a board made earlier has no entry): the SPL knows the place.
+  - *Who chooses:* the BL616, at the K230's power-on: it sends `V` on the link from the moment the rails are up
+    (a video asked for: Take video, a leak's video, the live view). The SPL, before it loads a slot, reads what
+    waits on its receive side: 4 or more `V` in a row = the video image; it does not load (none written, a bad
+    sum) = the normal slots as always, so a fault costs only the video. No NAND write per video, the A/B update
+    of the normal image untouched.
+  - *Its update:* written by the normal image (the video image is never the running one then): the server's second
+    image file, asked for after the normal image's own at the end of a leak check, written through /dev/otaslot,
+    read back against its header's sum. No A/B for it: a broken write leaves no valid image and the SPL falls
+    back.
+  - *The SPL itself is not updated over the air:* the change above reaches a board by wire once (or, at the risk
+    of a board that does not boot until the wire, by a raw write of the two SPL copies).
+  - *A video then costs* one K230 power-up more (the BL616 ends the running session and starts the K230 with the
+    wish); a leak's record is the pictures in the normal image, then the video in the video image.
 
 ### 5.3.15 Temperature and humidity: the room after a cool window, the 85 %RH alarm (user, 2026-11-10; tests/test140, test041)
 
@@ -1672,7 +1712,8 @@ next time?"
       Canaan's K230 ISP has only the classical Planckian-locus AWB.
     - **The photographer net on the board (as built, 2026-12-20; user: "do damn light judging", "and white balance
       and exposure"; tests/test164: pass).** The light part runs on the KPU at every probe: MobileNetV2 1.0 at
-      224x168, int8, 2.79 MB inside the program (photonet.cc, photonet.kmodel; made by firmware/k230_nn), whole on the
+      224x168, int8, 2.79 MB, a file in the slot's ROMFS (`/app/photonet.kmodel`, loaded through a stream by
+      photonet.cc; made by firmware/k230_nn; inside the program until 2026-12-20, which cost its RAM twice), whole on the
       KPU, 1.6 ms an inference. Its input is the probe frame the ISP gave (320x240 NV12 to RGB), with the white
       balance's gains divided out and the brightness scaled to one reference exposure (PN_REF_EXP), both on linear
       light. Its answer per camera goes to the console and into the picture's header (`netwb= netexp= netface=
@@ -1682,6 +1723,100 @@ next time?"
       is not steady from check to check; a probe far below the reference exposure (the 10 ms cold start) reads as
       dark. Not outputs yet: the light's amount per block as a number and the side the light comes from (a
       training variant, leakcam-ml `model_train_photographer.py --more`).
+    - **The photographer in three stages: statistics first, the net for what numbers cannot say (DESIGN, user
+      2026-12-20; not built, not trained; the working plan with cohorts and variants: leakcam-ml
+      `step0-photographer-train/photographer-net-ml-plan.md`).**
+      - *Three frames, each judged before the next* ("we need to have fast pic first to judge just lights. thne we
+        have picture with lighting and exposure, and then we take one more and correct white balance and focus
+        run"): **1. Light:** the fast probe, LEDs off: the light per block (how much, what kind, from where, a lamp
+        into the camera, flicker), a first guess at the throw; sets the LED power and the first exposure and gain.
+        **2. Lit:** one frame with those LEDs and that exposure: exposure right, burnt or too dark per block, how
+        much of our own light comes back, the colour left over; sets the exposure and LED correction and the white
+        balance. **3. Final:** one more frame with the corrections: white balance right or which way off, sharpness
+        per block, lens dirt; then the focus run (sweep and merge, 5.3.31) and the pictures.
+      - *Plain statistics first* ("maybe light amount per block needs no NN, it can be done bhy plain stats and
+        decide how much LED light needed"): what is a measurement stays a rule: the light level per block (block
+        mean over exposure x gain, lightmap.c's `lvl=`), the LED power (the darkest third of the blocks against
+        the target; after stage 2 the measured return), exposure right / burnt / dark (clipped and near-black
+        shares), the light's direction (the gradient of the block levels), flicker (`flk=`), and lit level minus
+        unlit level per block = our LEDs' return. A net takes an output over only where it scores better than the
+        rule on the same held-out and real views. Expected to need the net: the kind of light (a coloured wall
+        looks like coloured light), a lamp into the camera against a bright surface, lens dirt, the throw before
+        the LEDs and the sweep have run.
+      - *The throw is an output* ("photographer net should judge how far perspective we have short throw needs
+        compeltely difrerent settings"): short (a cabinet, a pipe 10-40 cm away), middle, far; limits proposed at
+        0.5 m and 1.5 m, to confirm on the bench. At a short throw full LED power burns the picture out, the lens
+        at rest is out of focus and our light falls off steeply across the frame. Three sources compared on the
+        same measured views: the sweep's sharpest lens position, the LEDs' return (falls with the square of the
+        distance), the net's guess from the probe alone (the only one available before the other two).
+      - ***Our own light coming back is the key measurement (user 2026-12-20: "very good poiint, emphasize in
+        design").*** Lit frame minus unlit frame, at the same exposure, is our LEDs' light alone, with the room's
+        light taken out. **How much of it comes back per block tells the throw and the surface:** a near or pale
+        block returns much, a far or dark one little, and the return falls with the square of the distance. One
+        frame cannot tell these apart: its brightness is light x surface (a dark wall in good light and a pale
+        wall in poor light give the same number; the rules alone on made single frames: the light level off by
+        0.7 stops in the middle and 2.4 at the 90th percentile, leakcam-ml `model_test_photographer_rules.py`).
+        The pair can: the LED power is known, so the return is the board's own flash meter. It gives, per block:
+        the LED power and exposure that block needs (the correction after stage 2); the throw, with the sweep's
+        sharpest lens position telling distance and surface apart; where our light does not reach (far corners,
+        an opening) and where it burns (a pipe close by); a veil on the lens (LED light where the scene returns
+        none). Everything in stages 2 and 3 is built on this pair.
+      - **LEDs at full power to start with, no dimming (user 2026-12-20: "maybe initially no need to PWM leds,
+        always use full, we kinda underpowering").** Every lit frame at 100 %; exposure time and gain alone set the
+        brightness. The LED power stops being a decision (stage 1: LEDs on or off; stage 2: the exposure
+        correction), the return is always measured at the one known power, and more light means shorter
+        exposures and lower gain. Dimming comes back only for a view where a block still clips at the shortest
+        exposure (a short throw), shown on measured near distances, and then only for that camera ("on short throw
+        only need pwm cut only for one camera"): the white chain lights both views (led.h: the chains are white
+        and IR, not one per camera), so the near camera's picture gets its own LED window at the reduced power
+        after the far camera's at full power. Until built, job.c still chooses a power (`ledpct=`).
+      - **Overlit is reported, per block and per camera (user 2026-12-20: "maybe NN needs to report overlit").** A
+        block burnt out by our own LEDs (as opposed to bright from the room's lamp or window) is its own answer:
+        it is what asks for the shorter exposure and, when that is at its end, for the dimmed window of that
+        camera. The rule first: clipped in the lit frame and not clipped in the unlit one at the same exposure =
+        overlit by us; clipped in both = the room's own source. The net's output where the rule cannot say (a
+        block near clipping that will burn in the final picture's longer exposure; a pale near thing covering only
+        part of a block). It goes into the shot line and the upload's metadata with the other judgements, so the
+        server sees which blocks of a picture cannot be judged for change.
+      - **The two cameras' pictures at a time offset, each in its own LED window (DECIDED to prepare, user
+        2026-12-20: "prepare to dim per camera by taking pics with timing offset").** Today both cameras' frames
+        come from one LED window at one power. To be built in job.c: the capture takes camera A's picture in a
+        window at A's power, then camera B's in a window at B's power (the LEDs settle between: frames count as
+        lit from 1.5 frame periods after a change, tests/test154); with equal powers it stays one window. Each
+        camera's LED power, its window's time and the offset between the two pictures go into its shot line; the
+        per-camera power gets its sim token. The server's change judge already takes each camera on its own, so
+        the offset costs it nothing; a leak's picture series keeps the pair's order.
+      - **Overlit: one more shot of that camera at 50 % (DECIDED, user 2026-12-20: "if overlit then take another
+        shot with 50% dim").** The first rule for the second window, no search: a camera whose lit picture is
+        overlit is taken again with the LEDs at half power, and that picture is the one kept and sent; the other
+        camera keeps its full-power picture. Both the first picture's overlit share and the power of the kept one
+        go into the shot line. Still overlit at 50 %: reported as it is (no third shot until measured views show
+        the need).
+      - **The net's input is the pair: 6 planes (DECIDED, user 2026-12-20: "as 6 input planes. go with it").** The
+        unlit stage 1 frame and the lit frame, both at the same exposure, red, green and blue each. The unlit
+        frame is the room's light alone (its kind and direction judged there, untouched by our LEDs).
+      - *What the net is given* ("NN can get on input already initial lightness leve per blokc, and then it can
+        get light level used to take pics"; "more beneficial cuuld be to have also initial frame to be sent to NN,
+        sio iut can calculate light present in each block without our artificial led light"): beside the frame
+        the board's own numbers (stage 1 levels per block; from stage 2 the LED power, exposure time and gain
+        used; in stage 3 the corrections and white-balance gains) as extra input planes on one shared scale table,
+        beside the 6 planes of the pair above. The encoding is searched, not assumed ("search best encodings"; leakcam-ml skill ml-coding
+        "Decide by measurement"): variants with one change each on the same frames and seed (linear, gamma or
+        log light; planes or pixels; the difference or the ratio of the two frames given or left to the net), the
+        winner on the real cohorts is the input.
+      - *Training frames must look like the camera's* ("traning data needs to be close to real camera captures we
+        have same qualithy and sharpness", "so need to have different cohorts of trainig data"): measured
+        2026-12-20 against 54 of the board's own pictures made small (leakcam-ml
+        `data_photographer_realism.py`): sharpness matched (made / real 0.94-0.96), the grain was 14 times too
+        strong and is corrected in the generators; every net trained before that (light, focus, dirt) is to be
+        retrained. Two gaps: no real probe frame has ever been kept (the board is to send its probe frames with
+        each check), and all real pictures are one room. Cohorts, made and real, per value of: darkness (no light
+        at all to direct sun), kind (daylight, overcast, warm, cold, coloured, our LEDs only), mixed kinds,
+        direction, a source or its reflection in view, flicker, a light changing during the capture, throw, lens
+        dirt; stage 2 and 3 frames add our LEDs at each power. Results are reported per value.
+      - *On the board this changes:* the probe frames uploaded with each check; job.c's capture in the three
+        stages, first with rules in every stage (each new setting with its sim token and in the shot metadata);
+        the net's input with the planes and the second frame; its outputs into the shot line. Each with its test.
     - **The photographer net (DESIGN, 2026-11-20; user: "take as a basis some proven net"):** one net per camera, on
       the KPU, from the probe frame to every setting of the shot.
       - **Base: MobileNetV2 (width 1.0, ImageNet weights, torchvision BSD-3)**: proven on this KPU (the change net's

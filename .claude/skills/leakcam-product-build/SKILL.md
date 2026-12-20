@@ -670,3 +670,30 @@ Measured tops to keep in mind (details in the tests):
 - A held check-in has its own deadline on the board (the hold + 10 s), else a dead server is never a missed check-in.
 - The app Makefile of the K230 program tracks no header dependencies: install.sh copies every source, so all
   objects rebuild; never build it from an SDK tree edited in place.
+
+- **RT-Smart's page pool, measured 2026-12-20 (the program's `memory:` lines, /dev/sysstat; firmware/VIDEO.txt 6b):**
+  33.8 MB in all, 27.9 MB free at the program's start, 21.3 MB with the cameras open (their open: 6.5 MB of pages,
+  5.8 MB of kernel heap); one native H.265 channel 12.9 MB. Everything in the slot's ROMFS (the program, the net:
+  8.1 MB) is RAM twice: in the kernel image and as the program's own pages. Two channels do not fit beside the
+  normal program: the video gets its own light image (`rtt_v`, DESIGN.md 5.3.14 "The video image"), chosen by the
+  BL616 with `V` on the link at power-on, read by the SPL. Before adding anything to the K230 image, add its bytes
+  to this budget and run a video of both cameras.
+- **Memory readings on the K230:** `/dev/sysstat` (our driver, sys_stat.h: pages and kernel heap). There is no
+  `/proc/meminfo` and no `/dev/canmv_misc` on the product image.
+
+## 19. Working without the cable (2026-12-20; DESIGN.md 5.3.11, tests/test164, test165)
+
+- The bench works over Wi-Fi: BL616 and K230 images over the air, commands by the held check-in (a setting on the
+  board ~2 s after the server took it), the K230's console at the server (`GET /v1/devices/<id>/klog?tail=N` on the
+  bench server's 8090). Read the forwarded console before asking for the cable.
+- The forwarded console is output only and comes after a capture, not during it (one radio). A fault that needs
+  shell commands on the K230 still needs the cable, or a line the program prints itself: put the figure into the
+  program's log (`mem_note`, `step`) instead.
+- A capture ends with the K230's session: anything that holds the check-ins (capture_busy, leak_check_busy) must end
+  when the K230 dies, not at a guard timer, or the board is silent for minutes exactly when its log is wanted.
+- RT-Smart memory is a budget of its own beside the MMZ: the program is copied from the slot's ROMFS into pages
+  (twice in RAM), each H.265 channel takes ~12-14 MB of pages for its page tables (`mvx_mmu_alloc_page: fail`,
+  `MMU ABORT` when short). Data the program only reads (a kmodel) is a ROMFS file read through a stream, never
+  `.incbin` in the program. A feature's test includes the leak record's video.
+- `git apply` of several files is all or nothing, and a `tail` of its output hides the failed file: apply file by
+  file and grep the result (the feeder's first held-check-in build lacked half the change, 2026-12-20).

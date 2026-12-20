@@ -402,6 +402,7 @@ static int grab_lit(struct cap_cam *cams, int n, cap_frame_fn fn, void *ctx, uns
     /* not for a video (more > 0): its two stream pools leave the media memory no room for the model (2.7 MB; FATAL
      * out of memory at the model's load when the leak record's video started, 2026-12-20 tests/test164 HISTORY) */
     int net_up = probed && !more ? photonet_load() : -1;
+    mem_note("job: net loaded");
     for (int i = 0; i < n; i++) {
         unsigned s = cams[i].slot;
         net_rc[s] = -1;
@@ -421,6 +422,7 @@ static int grab_lit(struct cap_cam *cams, int n, cap_frame_fn fn, void *ctx, uns
     if (probed && !more && net_up != 0)
         logmsg("job: net: not loaded");
     photonet_unload();          /* its MMZ back before the pictures and a leak's video (photonet.h) */
+    mem_note("job: net unloaded");
     bool leds = sim_lit ? sim_lit > 0 : cap_curve || !probed;   /* no probe frame: the safe way, lit */
     for (int i = 0; i < n && !leds; i++) {
         unsigned m = cams[i].ambient;

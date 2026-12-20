@@ -30,7 +30,7 @@ struct wifi_check_target {
     char *body;                          /* the answer's body, NUL-terminated (NULL: not kept) */
     size_t body_cap;
     bool api;                            /* the LEAKCAM API (api.h): once it answered, a kept crash record goes too */
-    const char *post;                    /* NULL: GET; else POST of this url-encoded form */
+    const char *post;                    /* NULL: GET; else POST of this text (a url-encoded form; klog.h: plain) */
     /* or the form written just before the request (the check-in: this run's link figures in it, metrics.h) */
     size_t (*form)(char *buf, size_t cap);
     /* a download (the OTA image, tests/test130): the body handed over piece by piece instead of kept; false stops */
@@ -41,7 +41,12 @@ struct wifi_check_target {
      * stop (the radio's next user), the run ends as reached (WIFI_CHK_INTERNET) with an empty body: no failure, the
      * server's hold just ends. Over the mTLS session only */
     bool (*waiting)(void);
+    /* more requests on this run's link once the check-in is answered (the K230's console text, bl616_full/klog.h):
+     * asked with the last one's result (-1 before the first, 1 reached, 0 failed), it fills x and says true while
+     * there is one; x NULL: only the result. At most WIFI_CHK_EXTRA_MAX per run */
+    bool (*extra)(struct wifi_check_target *x, int last);
 };
+#define WIFI_CHK_EXTRA_MAX 8
 extern const struct wifi_check_target wifi_check_probe;   /* WIFI_CHK_PROBE_HOST / PATH, 204 */
 
 /* the link of the running (or last) check: the AP the scan picked and the time of each step, 0 = not reached */

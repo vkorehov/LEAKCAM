@@ -7,7 +7,13 @@ the setup firmware's unpack + write + check of slot 0 in 11.3 s, the new version
 (the read-back sum is the corrupted file's), a download cut by the server stopped (486692 of 600592 B: the old
 firmware runs on, the next check-in downloads again and upgrades). Four bugs fixed on the way (HISTORY.md). Open:
 step 5 (a reset in the 11 s unpack: an EN tap by hand; `reboot` on the console is not run while the unpack holds the
-chip), the K230 steps 7, 12 (the K230 OTA writer is not built); steps 9-11 (the model) retired by DESIGN.md 5.3.30.
+chip); steps 9-11 (the model) retired by DESIGN.md 5.3.30.
+**K230 part: steps 7 (the good path), 8, 12, 13 (K230) pass over Wi-Fi with no cable** (2026-12-20, bench server on
+the PC): the image published as `k230_rtt.bin`, asked for at the end of a leak check, 5.9 MB written to the inactive
+slot in 1.9-2.3 s (2.6-3.1 MB/s), read back and its record written in 0.67 s, the next power-up boots it and the
+check-in's `kver` is the new version; done twice (slot B, then slot A, record versions 1 and 2); an image already
+running is not written again (`the image is current`). Open for the K230: step 7's broken image and a power cut in
+the write, over the air.
 
 Both upgradeable over the air; the BL616 setup firmware is not, it changes only by wire (`make flash`). Started by the server, automatically: the check-in answer
 names the newest version and a board on an older one installs it with no prompt (user, 2026-11-05); every image
@@ -61,8 +67,8 @@ the board without its full firmware (no leak detection).
 ## Needs (build features and dependencies)
 
 Server: the image store and the offer (built). BL616: ota_fetch.c (full), ota.c with the xz decoder (setup),
-flash_sha.c, the streaming download in wifi_check.c (built). K230: the OTA writer (inactive slot + `ota_meta`), not
-built.
+flash_sha.c, the streaming download in wifi_check.c (built). K230: the OTA writer (inactive slot + `ota_meta`) and
+the image request at the end of a leak check (k230_app, built).
 
 ## Metrics (2026-11-06 BL616 runs; skill leakcam-test-metrics)
 

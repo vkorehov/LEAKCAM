@@ -316,7 +316,9 @@ static void videos(const struct req *r, bool net, const struct timespec *t0, int
     int cams = r->cams < JOB_CAMS ? r->cams : JOB_CAMS;
     unsigned frames = (unsigned)r->secs * VIDEO_FPS;
     job_cams();                         /* the cameras first: their open sets up the pool table the H.265 pools need */
+    mem_note("media: cameras open");
     jpeg_hw_close();                    /* its VPU pages and pool for the two H.265 channels (14 MB of pages each) */
+    mem_note("media: JPEG closed");
     struct timespec now;
     clock_gettime(CLOCK_REALTIME, &now);
     long long taken = now.tv_sec > 1767225600 ? (long long)now.tv_sec * 1000 + now.tv_nsec / 1000000 : 0;
@@ -338,6 +340,7 @@ static void videos(const struct req *r, bool net, const struct timespec *t0, int
                 http_end(v->fd);
             continue;
         }
+        mem_note(c ? "media: H.265 channel 2" : "media: H.265 channel 1");
         v->running = pthread_create(&v->t, NULL, vsend, v) == 0;
         if (!v->running) {
             http_end(v->fd);

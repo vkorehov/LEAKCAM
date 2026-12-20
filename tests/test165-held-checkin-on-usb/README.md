@@ -1,6 +1,9 @@
 # test165: on USB power the board hears from the server within seconds (whole product flow, product firmware)
 
-Status: **not run yet** (2026-12-20)
+Status: **steps 1, 2 and 4 pass by hand over Wi-Fi, the runner not run** (2026-12-20, the board on USB power with no
+data cable, bench server on the PC): an interval change at the server was on the board 2.0 s and 2.1 s later, a
+"Take video" was handed to the board 2 s after the request. Open: `run.py` as a whole (it reads the console, so it
+needs the data cable) and with it step 3, the leak check started in the middle of a hold.
 
 DESIGN.md 5.3.12 "Commands at once on USB power: the held check-in". User 2026-12-20: "on USB power ... always
 using streaming commands from HTTP from server", "it doesnt make sense to poll 1 minute", "on USB i want to have it
@@ -36,7 +39,12 @@ The bench board on USB power, the full firmware, the bench server on the PC. No 
 
 ## Result
 
-Not run yet.
+- A change at the server reaches the board in about 2 s on USB power (2.0 s, 2.1 s; seen in the server's device
+  state, `intervals` reported back by the board's next check-in), against up to 60 s without the hold.
+- A capture asked at the server is handed over 2 s after the request.
+- Held check-ins seen back to back (answer after 50 s, the next one 1 s later) with no failed check-in.
+
+Open: step 3 and the runner (they need the console on the data cable).
 
 ## Metrics (skill leakcam-test-metrics)
 
@@ -45,7 +53,7 @@ Not run yet.
 | Boot, power-on -> READY (median / max of 5) | n/a: not measured in this run (the K230 stays on, USB power) | - | |
 | This part's boot share | n/a: not measured (USB power, no meter) | - | |
 | Test run time | **MISSING** | - | |
-| Speed / rate against the top | **MISSING** | a change on the board within 10 s | |
+| Speed / rate against the top | a change on the board 2.0 s / 2.1 s after the PUT; a capture handed over after 2 s | a change on the board within 10 s | by hand over Wi-Fi |
 | Current idle / during (min / avg / peak) | n/a: not measured (USB power, no meter) | floor (test031) | |
 | Voltage under load (min) | n/a: not measured (USB power, no meter) | cell protection ~2.4 V (bug-004) | |
 | Power, energy per operation | n/a: not measured (USB power, no meter) | - | |

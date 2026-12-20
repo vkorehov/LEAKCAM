@@ -38,5 +38,8 @@ bool k230_session_battery(uint32_t ms);
 /* a line for the phone (USB,<line>), queued and sent once the K230 has its WAKE; false: queue full (the caller's
  * line is dropped and logged) */
 bool k230_session_usb_line(const char *line);
+/* the K230's console text (what goes to the second USB port) also to this reader, in the session's task; NULL: none.
+ * The full firmware keeps it for the server (bl616_full/klog.h) */
+void k230_session_text(void (*sink)(const char *p, unsigned n));
 
 #endif

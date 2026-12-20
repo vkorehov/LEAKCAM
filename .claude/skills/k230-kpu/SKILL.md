@@ -39,6 +39,9 @@ nncase, count the plain ops left on the CPU (below), time it on the board.
   `nncase::runtime::shrink_memory_pool()` (nncase/runtime/util.h) after the delete; check with `cat /proc/media-mem`.
 - Never load the net while a video's stream pools are open: the load itself fails (the allocation wrapper ends the
   program). The net runs for pictures only.
+- The kmodel is a ROMFS file beside the program (`/app/photonet.kmodel`, `std::ifstream`), not `.incbin` in the
+  program: the program is copied into RT-Smart pages, and 2.7 MB less there left the second H.265 channel without
+  pages for its page tables (`mvx_mmu_alloc_page: fail`, LEAKCAM tests/test164 2026-12-20).
 - A net's test must include the largest other memory user (the leak record's video), not only the net's own run.
 
 ## The change net's outputs (DESIGN.md 5.3.12, 5.3.17)

@@ -63,8 +63,8 @@ $(PATCHED)/libisp.a: $(ISP_LIB) $(CURDIR)/Makefile
 all: $(ROM_C)
 	@$(ECHO) [BUILD] applications leakcam done.
 
-$(ROM_C): $(PROG) $(CURDIR)/rom_c.py
-	$(Q)python3 $(CURDIR)/rom_c.py $(PROG) $@
+$(ROM_C): $(PROG) $(CURDIR)/rom_c.py $(SRC_ROOT)/photonet.kmodel
+	$(Q)python3 $(CURDIR)/rom_c.py $(PROG) $@ photonet.kmodel=$(SRC_ROOT)/photonet.kmodel
 
 $(PROG): $(OBJS) $(CXXOBJS) $(PATCHED)/libisp.a
 	@echo "[LD] $@"
@@ -80,15 +80,12 @@ $(BUILD)/%.o: $(SRC_ROOT)/%.cc
 	@mkdir -p $(dir $@)
 	$(Q)$(CXX) $(CXXFLAGS) -c $< -o $@
 
-# the net inside the program (.incbin)
-$(BUILD)/photonet_data.o: $(SRC_ROOT)/photonet.kmodel
-
 $(BUILD)/%.o: $(SRC_ROOT)/%.c
 	@mkdir -p $(dir $@)
 	$(Q)$(CC) $(CFLAGS) -I$(SRC_ROOT)/$(OPUS_DIR)/include -c $< -o $@
 
 clean:
 	$(Q)rm -rf $(BUILD)
-	$(Q)python3 $(CURDIR)/rom_c.py - $(ROM_C)
+	$(Q)python3 $(CURDIR)/rom_c.py - $(ROM_C) photonet.kmodel=-
 
 distclean: clean

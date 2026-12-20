@@ -3,9 +3,8 @@
 #include <cstdio>
 #include <cstring>
 #include <ctime>
-#include <istream>
+#include <fstream>
 #include <memory>
-#include <streambuf>
 
 #include <nncase/runtime/interpreter.h>
 #include <nncase/runtime/runtime_op_utility.h>
@@ -17,7 +16,7 @@
 using namespace nncase;
 using namespace nncase::runtime;
 
-extern "C" const uint8_t photonet_kmodel[], photonet_kmodel_end[];   /* photonet_data.c */
+#define PHOTONET_FILE "/app/photonet.kmodel"   /* in the slot's ROMFS, beside the program (rtsmart/rom_c.py) */
 
 namespace {
 
@@ -29,25 +28,6 @@ template <class T> T *host_ptr(runtime_tensor &t, map_access_t acc)
     auto buf = t.impl()->to_host().unwrap()->buffer().as_host().unwrap().map(acc).unwrap().buffer();
     return reinterpret_cast<T *>(buf.data());
 }
-
-/* a read-only stream over the kmodel's bytes. Through a stream the runtime copies the model into buffers the KPU
- * reaches; from a memory span it ran the caller's pages in place and the KPU read garbage (tests/test013) */
-struct membuf : std::streambuf {
-    membuf(const uint8_t *p, size_t n)
-    {
-        char *b = reinterpret_cast<char *>(const_cast<uint8_t *>(p));
-        setg(b, b, b + n);
-    }
-    pos_type seekoff(off_type off, std::ios_base::seekdir dir, std::ios_base::openmode) override
-    {
-        char *t = dir == std::ios_base::beg ? eback() + off : dir == std::ios_base::cur ? gptr() + off : egptr() + off;
-        if (t < eback() || t > egptr())
-            return pos_type(off_type(-1));
-        setg(eback(), t, egptr());
-        return pos_type(t - eback());
-    }
-    pos_type seekpos(pos_type pos, std::ios_base::openmode m) override { return seekoff(off_type(pos), std::ios_base::beg, m); }
-};
 
 unsigned best(const float *v, unsigned n)
 {
@@ -65,8 +45,13 @@ int photonet_load(void)
     if (net)
         return 0;
     std::unique_ptr<interpreter> it(new interpreter);   /* freed on every failed way out */
-    membuf mb(photonet_kmodel, (size_t)(photonet_kmodel_end - photonet_kmodel));
-    std::istream is(&mb);
+    /* the net is a file of the slot's ROMFS beside the program (rtsmart/rom_c.py): read through a stream (skill
+     * k230-kpu), its bytes are not in the program's memory */
+    std::ifstream is(PHOTONET_FILE, std::ios::binary);
+    if (!is) {
+        fprintf(stderr, "photonet: %s not opened\n", PHOTONET_FILE);
+        return -1;
+    }
     if (it->load_model(is).is_err()) {
         fprintf(stderr, "photonet: invalid kmodel\n");
         return -1;

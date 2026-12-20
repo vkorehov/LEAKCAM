@@ -253,10 +253,12 @@ static enum wifi_check_state internet(const struct wifi_check_target *t, uint16_
             vAssertCalled();             /* metrics over the room: a build-time mistake */
         post = form;
     }
+    /* the body goes out on its own, not through req: a piece of the K230's console text is 2 KB (klog.h) */
+    size_t pl = post ? strlen(post) : 0;
     if (post)                            /* a form (the crash record, the check-in: api.c) */
         rl = snprintf(req, sizeof(req), "POST %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n"
-                      "Content-Type: application/x-www-form-urlencoded\r\nContent-Length: %u\r\n\r\n%s",
-                      t->path, t->host, (unsigned)strlen(post), post);
+                      "Content-Type: application/x-www-form-urlencoded\r\nContent-Length: %u\r\n\r\n",
+                      t->path, t->host, (unsigned)pl);
     else
         rl = snprintf(req, sizeof(req), "GET %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n", t->path,
                       t->host);
@@ -264,7 +266,7 @@ static enum wifi_check_state internet(const struct wifi_check_target *t, uint16_
         vAssertCalled();                 /* a target too long for the request: a build-time mistake */
     int sink_status = -1;
     bool streamed = false, held = tls_on && t->waiting != NULL, gone = false;
-    if (io_send(fd, req, (size_t)rl) == rl) {
+    if (io_send(fd, req, (size_t)rl) == rl && (pl == 0 || io_send(fd, post, pl) == (int)pl)) {
         int k;
         if (held) {                      /* the answer may take the whole wait: short receives, waiting() between them */
             struct timeval io = { 0, HOLD_POLL_MS * 1000 };
@@ -492,6 +494,15 @@ join:
         st = WIFI_CHK_NO_API;                  /* the internet works: the API's own failure (detail its status, 0 none) */
     if (st == WIFI_CHK_INTERNET && (api != NULL || t->api))
         send_crash();                      /* the first contact with the API sends a kept record (DESIGN.md 5.3.3) */
+    if (st == WIFI_CHK_INTERNET && t->extra) {   /* what else waits for this link (wifi_check.h) */
+        struct wifi_check_target x;
+        uint16_t d;
+        int last = -1, k = 0;
+        while (k++ < WIFI_CHK_EXTRA_MAX && t->extra(&x, last))
+            last = internet(&x, &d) == WIFI_CHK_INTERNET;
+        if (k > WIFI_CHK_EXTRA_MAX)
+            (void)t->extra(NULL, last);    /* the last one's result: nothing more is asked */
+    }
 
 out:
     if (api != NULL || t->api)

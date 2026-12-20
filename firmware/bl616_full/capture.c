@@ -81,6 +81,24 @@ static void guard_fired(TimerHandle_t t)
     end_session("capture: no SENT");
 }
 
+/* the K230's session ended (usb_full.c's watch) with a capture still running: its program ended (a FATAL, no
+ * heartbeat), so no SENT will come. Failed now, not at the guard: until 2026-12-20 the capture stayed "running" up to
+ * SENT_MAX_MS and held every check-in (and with them the K230's console text for the server, klog.h) for 2 min.
+ * A capture asked in the last CAPTURE_NEW_MS is the next session's, not the ended one's */
+#define CAPTURE_NEW_MS 1000u
+void capture_session_ended(void)
+{
+    if (!busy || (uint32_t)(bflb_mtimer_get_time_ms() - busy_since) < CAPTURE_NEW_MS)
+        return;
+    printf("capture: the K230's session ended before SENT: failed\r\n");
+    busy = false;
+    sent_fail++;
+    if (guard)
+        xTimerStop(guard, 0);
+    if (more)
+        presence_now();
+}
+
 void capture_answer(const char *body)
 {
     const char *c = strstr(body, "\"capture\":{");

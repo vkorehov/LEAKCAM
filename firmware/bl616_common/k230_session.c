@@ -138,9 +138,18 @@ static char con_line[96];
 static unsigned con_len;
 static bool fatal_seen;                  /* the K230 named its failure: that record stays, not "heartbeat stopped" */
 
+static void (*text_sink)(const char *p, unsigned n);   /* k230_session_text(): the console text's second reader */
+
+void k230_session_text(void (*sink)(const char *p, unsigned n))
+{
+    text_sink = sink;
+}
+
 void link_text(const char *p, unsigned n)
 {
     usb_k230_write(p, n);
+    if (text_sink)
+        text_sink(p, n);
     for (unsigned i = 0; i < n; i++) {
         if (p[i] != '\n' && p[i] != '\r') {
             if (con_len < sizeof(con_line) - 1)

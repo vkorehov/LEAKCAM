@@ -986,6 +986,7 @@ func appRoutes() *http.ServeMux {
 	m.HandleFunc("PUT /v1/devices/{id}/cameras/{cam}", setIgnore)
 	m.HandleFunc("GET /v1/devices/{id}/pin", pin)
 	m.HandleFunc("GET /v1/devices/{id}/crashes", deviceCrashes)
+	m.HandleFunc("GET /v1/devices/{id}/klog", getKlog) // the bench reads the K230's console text (klog.go)
 	m.HandleFunc("PUT /v1/phones/{phone}/token", putToken)
 	m.HandleFunc("POST /v1/devices/{id}/clear", clearLeak)
 	m.HandleFunc("PUT /v1/devices/{id}/wifi", putWifi)

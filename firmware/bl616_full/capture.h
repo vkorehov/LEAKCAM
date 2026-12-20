@@ -17,5 +17,7 @@ void capture_answer(const char *body);
 bool capture_cmd(const struct link_msg *m);
 /* a SHOOT sent and its SENT not in yet: the session must not be ended */
 bool capture_busy(void);
+/* the K230's session ended: a capture still running has failed (no SENT can come) */
+void capture_session_ended(void);
 
 #endif

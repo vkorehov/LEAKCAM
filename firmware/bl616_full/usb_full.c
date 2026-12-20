@@ -132,6 +132,7 @@ static void watch_task(void *arg)
             presence_now();                                  /* the plug: charging at the server and the app at once */
         was_usb = usb;
         if (was_on && !on) {
+            capture_session_ended();                         /* its capture, if one ran, has no SENT to wait for */
             retry_at = again_asked ? 0 : xTaskGetTickCount() + pdMS_TO_TICKS(RETRY_MS);
             again_asked = false;
         }

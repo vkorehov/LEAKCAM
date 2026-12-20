@@ -380,6 +380,92 @@ open(p, 'w').write(s[:j] + nand + s[j:])
 PY
 grep -q 'LEAKCAM: ota_meta from NAND' "$BOOTC" || { echo "ota_meta NAND patch not applied"; exit 1; }
 
+# SPL: the video image, chosen by the BL616 at power-on (DESIGN.md 5.3.14 "The video image", user 2026-12-20: "separate
+# image for video capture which will be super light boot", "bl616 can tell which image to boot at startup"). The BL616
+# sends 'V' on the link from the K230's power-on (k230_power.c); the SPL, before it loads a slot, reads what waits in
+# its receive FIFO: 4 or more 'V' in a row = the video image from its own slot at 56M (12M; spinand_parts.h, not in the
+# TOC: the TOC on a board made before 2026-12-20 has no entry for it). It does not load (no image written yet, a bad
+# sum): the normal slots as always, so only the video is lost.
+grep -q 'LEAKCAM: the video image' "$BOOTC" || python3 - "$BOOTC" <<'PY'
+import sys
+p = sys.argv[1]; s = open(p).read()
+a = 'static int k230_load_img(void)\n{\n    uint l_addr;\n    char slot = k230_select_boot_slot();\n    int cnt = 0;\n'
+assert s.count(a) == 1, 'k230_boot.c changed, cannot apply the video image patch (head)'
+s = s.replace(a, """/* LEAKCAM: the video image: its slot, and the BL616's wish for it ('V's waiting on the console's receive side) */
+#define LEAKCAM_VIDEO_OFF  (56u * 1024 * 1024)
+#define LEAKCAM_VIDEO_SIZE (12u * 1024 * 1024)
+
+static bool leakcam_video_asked(void)
+{
+    int run = 0, best = 0;
+
+    for (int i = 0; i < 256 && serial_tstc(); i++) {
+        run = serial_getc() == 'V' ? run + 1 : 0;
+        if (run > best)
+            best = run;
+    }
+    return best >= 4;
+}
+
+static int k230_load_img(void)
+{
+    uint l_addr;
+    char slot = k230_select_boot_slot();
+    int cnt = 0;
+    bool video = leakcam_video_asked();
+
+    if (video)
+        printf("LEAKCAM: the video image asked for\\n");
+""")
+a = """        if (0 == strncmp(e->name, "rtt_a", sizeof(e->name)) ||
+            0 == strncmp(e->name, "rtapp_a", sizeof(e->name))) {
+            if (slot == 'B') {
+                continue;
+            }
+        } else if (0 == strncmp(e->name, "rtt_b", sizeof(e->name)) ||
+                   0 == strncmp(e->name, "rtapp_b", sizeof(e->name))) {
+            if (slot == 'A') {
+                continue;
+            }
+        }
+
+        l_addr = _k230_load_img(e->name, e->offset, e->size);
+        if (l_addr == INVALID_LOAD_ADDR) {
+"""
+assert s.count(a) == 1, 'k230_boot.c changed, cannot apply the video image patch (loop)'
+s = s.replace(a, """        if (0 == strncmp(e->name, "rtt_a", sizeof(e->name)) ||
+            0 == strncmp(e->name, "rtapp_a", sizeof(e->name))) {
+            if (slot == 'B' && !video) {
+                continue;
+            }
+        } else if (0 == strncmp(e->name, "rtt_b", sizeof(e->name)) ||
+                   0 == strncmp(e->name, "rtapp_b", sizeof(e->name))) {
+            if (slot == 'A' || video) {
+                continue;
+            }
+        }
+
+        /* LEAKCAM: the video image in the place of slot A's entry (its load and boot flags) */
+        if (video && 0 == strncmp(e->name, "rtt_a", sizeof(e->name)))
+            l_addr = _k230_load_img("rtt_v", LEAKCAM_VIDEO_OFF, LEAKCAM_VIDEO_SIZE);
+        else
+            l_addr = _k230_load_img(e->name, e->offset, e->size);
+        if (l_addr == INVALID_LOAD_ADDR && video) {
+            printf("LEAKCAM: the video image does not load: the normal slots\\n");
+            video = false;
+            cnt = 0;
+            goto retry;
+        }
+        if (l_addr == INVALID_LOAD_ADDR) {
+""")
+if '#include <serial.h>' not in s:
+    a = '#include <spl.h>\n'
+    assert s.count(a) == 1
+    s = s.replace(a, '#include <serial.h>\n' + a)
+open(p, 'w').write(s)
+PY
+grep -q 'LEAKCAM: the video image' "$BOOTC" || { echo "video image SPL patch not applied"; exit 1; }
+
 # U-Boot/SPL RX sample delay step (tests/test017, 2026-10-24): Canaan's designware_spi.c computes the step as
 # NSEC_PER_SEC / bus clock in whole ns - 1 ns at the 800 MHz SPI0 clock instead of 1.25 - so the dts's 6 ns gave delay
 # 6, not the 5 the kernel uses (RT_SPI0_RXSD). The step in ps: 6 ns -> 5. (A per-phase 100 MHz data clock was tried
@@ -644,7 +730,7 @@ rm -rf "$SDK"/output/k230d_rtos_leakcam_defconfig/images/sdcard/app/*
 # image update and its fallback change kernel and program together. The program's Makefile writes
 # app_canmv/leakcam_rom.c (rom_c.py); until the first build an empty one stands in. The root table gets "app".
 ROMC=$RTT/app_canmv/leakcam_rom.c
-[ -f "$ROMC" ] || python3 "$HERE/../k230_app/rtsmart/rom_c.py" - "$ROMC"
+[ -f "$ROMC" ] || python3 "$HERE/../k230_app/rtsmart/rom_c.py" - "$ROMC" photonet.kmodel=-
 SCON=$RTT/app_canmv/SConscript
 grep -q "leakcam_rom.c" "$SCON" || sed -i "s|^src\t+= Glob('config.c')|src\t+= Glob('config.c')\nsrc\t+= Glob('leakcam_rom.c')     # LEAKCAM: the product program in the ROMFS|" "$SCON"
 grep -q "leakcam_rom.c" "$SCON" || { echo "app_canmv SConscript: leakcam_rom.c not added"; exit 1; }
@@ -654,11 +740,14 @@ p = sys.argv[1]; s = open(p).read()
 a = 'const struct romfs_dirent _root_dirent[] = {\n'
 b = ('/* LEAKCAM: the program in the ROMFS, /app/leakcam (leakcam_rom.c, DESIGN.md 5.3.7) */\n'
      'extern const struct romfs_dirent leakcam_rom_app[];\n\n' + a +
-     '    {ROMFS_DIRENT_DIR, "app",     (rt_uint8_t *)leakcam_rom_app, 1},\n')
+     '    {ROMFS_DIRENT_DIR, "app",     (rt_uint8_t *)leakcam_rom_app, 2},\n')
 assert s.count(a) == 1, 'mnt.c changed, cannot add the ROMFS program'
 open(p, 'w').write(s.replace(a, b))
 PY
 grep -q 'LEAKCAM: the program in the ROMFS' "$MNT" || { echo "ROMFS program patch not applied"; exit 1; }
+# two files since 2026-12-20: the program and the photographer net beside it (rom_c.py); an SDK patched before that
+sed -i 's|(rt_uint8_t \*)leakcam_rom_app, 1},|(rt_uint8_t *)leakcam_rom_app, 2},|' "$MNT"
+grep -q 'leakcam_rom_app, 2},' "$MNT" || { echo "ROMFS: /app does not list 2 files"; exit 1; }
 # The SDK builds the kernel, then OpenSBI packs it into the slot image, then the apps: the program must exist before
 # the kernel that carries it. OpenSBI now waits for leakcam-rom: the apps, then the kernel linked again with them.
 MK=$SDK/Makefile

@@ -2,7 +2,7 @@
  * The photographer net on the KPU (DESIGN.md 5.3.21 "The photographer net"; user 2026-12-20: "do damn light
  * judging", "and white balance and exposure"): from a camera's probe frame (LEDs off) per block of a 3 x 3 grid the
  * white-balance kind, the exposure profile and whether a light faces the camera, and per frame the LED power.
- * MobileNetV2, int8, whole on the KPU (photonet.kmodel, made by firmware/k230_nn/compile_photographer.py from
+ * MobileNetV2, int8, whole on the KPU (/app/photonet.kmodel in the slot's ROMFS, made by firmware/k230_nn/compile_photographer.py from
  * leakcam-ml step0-photographer-train). Today its answer is logged and sent with the picture (the shot line's
  * `net=`); the shot's settings still come from the rules (lightmap.c, vicap_cap.c) until the net is proven against
  * them on real views (tests/test164).

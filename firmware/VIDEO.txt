@@ -178,6 +178,14 @@ uploaded while recorded (live HLS on the server), for Take video and every leak'
       7.5 MB, each H.265 channel 3075 pages (12 MB; up to ~3430 seen at light changes), the upload queues.
     - Was 52 / 76 MB with an 8 MB heap: 3.4 MB of pages free at the lowest, once exhausted ("Memory exhaustion!",
       both videos lost). Now 4.7-6.8 MB of pages and 1.4 MB of kernel heap free at the lowest.
+    - 2026-12-20, measured by the program itself (`memory:` lines, /dev/sysstat; read over the check-in link): the
+      page pool is 33.8 MB, not ~41 MB: since the program and the photographer net travel in the kernel image's
+      ROMFS (the slot, DESIGN.md 5.3.7) their 8.1 MB are RAM a second time. Free pages: 27.9 MB at the program's
+      start, 21.3 MB with the cameras open (their open takes 6.5 MB of pages and 5.8 MB of kernel heap: 2.0 MB of
+      heap left), one H.265 channel 3299 pages (12.9 MB). Two channels need 25.8 MB (27.4 MB at light changes):
+      4.5-6 MB short, so the second channel fails (`mvx_mmu_alloc_page: fail`, `HEVCENC: MMU ABORT`) and a video
+      of both cameras does not work; one camera alone records its 225 frames. Not fixed yet (tests/test164
+      HISTORY).
   Upload queue (media.c VIDEO_QUEUE) 2.5 MB a camera, what the pool holds; full = that camera's frames dropped up to
   the next IDR (<= 1 s gap, the MP4 keeps the real time from each frame's camera time), not the video lost.
   The library has no run-time rate control (mpi_venc_api.h: no set_rc / bit rate after create): a lower rate on a slow

@@ -17,6 +17,15 @@ DESIGN.md 5.3.30 (2026-11-17): no model is downloaded to the board (the change n
 
 ## Runs
 
+### By hand 2026-12-20 (bench, server on the PC, the board on USB power without a data cable): K230 steps 7, 8, 12, 13 pass
+
+| Image | Console (read at the server, `GET /v1/devices/<id>/klog`) | Result |
+|---|---|---|
+| ...202612201959 (5907512 B) | `ota: 5907512 B into slot B in 1882 ms (3065 kB/s), read back and record 1 in 671 ms: slot B boots next`; `ota_records: A none, B valid 1: slot B boots` | the check-in at 20:06:10 UTC: `kver` ...201959 |
+| ...202612202046 (5913450 B) | `ota: 5913450 B into slot A in 2260 ms (2554 kB/s), read back and record 2 in 673 ms: slot A boots next` | `kver` ...202046 by 20:54 UTC; the next leak check: `ota: the image is current (c561c182..., asked in 14 ms)` |
+
+Not run: a broken image and a power cut in the write, over the air (step 7's second half).
+
 ### Regression run 2026-11-07 09:26 (by hand, the server on the Pi): steps 1-2 pass
 
 After the HTTP read changed (wifi_check.c reads every answer's headers for X-Time, DESIGN.md 5.3.12): the full firmware
