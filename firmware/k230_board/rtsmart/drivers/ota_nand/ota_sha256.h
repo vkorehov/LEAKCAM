@@ -1,6 +1,6 @@
 /*
  * SHA-256 (FIPS 180-4), header-only, no allocation: the OTA's checks on the K230 (DESIGN.md 5.3.7): the kernel's
- * /dev/ota driver (ota_file) and the product program share it, as k230_linesplit.h is shared.
+ * /dev/otaslot driver (ota_file) and the product program share it, as k230_linesplit.h is shared.
  */
 #ifndef LEAKCAM_OTA_SHA256_H
 #define LEAKCAM_OTA_SHA256_H

@@ -24,6 +24,9 @@ void job_request(const char *arg);
 /* a finished check's result for DONE ("<cam0>,<cam1>,n=<next s>,c=<checkin s>": each camera sent / failed / noserver,
  * the server's answer, -1 none); true once per check (a follow-up kept on gives one more) */
 bool job_result(char *buf, size_t len);
+/* once, after the last DONE was taken: the check wrote a new K230 image into the other slot (ota.h), the BL616 is
+ * to power-cycle the K230 */
+bool job_restart(void);
 
 /* one shot of every camera for the pictures (media.c): fn gets each camera's frame mapped (cap.h cap_frame_fn: native
  * NV12, no copy), the LEDs already off; *taken the moment (CLOCK_REALTIME, UTC); the bit mask of the cameras that gave

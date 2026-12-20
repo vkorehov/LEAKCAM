@@ -295,6 +295,7 @@ func check(w http.ResponseWriter, r *http.Request) {
 	mu.Unlock()
 	var verdicts [Cameras]string
 	var answers [Cameras]ChangeAnswer
+	var msgs []map[string]string
 	for cam, pic := range pics { // every check's pictures kept: real training data (5.3.30), mocked ones too
 		if len(pic) > 0 {
 			p := filepath.Join(mediaDir, "check", fmt.Sprintf("%s-%d-cam%d.jpg", id, at.Unix(), cam))
@@ -307,6 +308,11 @@ func check(w http.ResponseWriter, r *http.Request) {
 				log.Printf("%s: camera %d: shot %s", id, cam, shot)
 				if err := writeAtomic(strings.TrimSuffix(p, ".jpg")+".shot", []byte(shot+"\n")); err != nil {
 					log.Printf("%s: camera %d: the shot's details not kept: %v", id, cam, err)
+				}
+				if pct, ok := shotDirt(shot); ok { // the lens as the board's net judged it (lens.go)
+					mu.Lock()
+					msgs = append(msgs, lensAlerts(id, cam, pct, at, seen[id].SSID)...)
+					mu.Unlock()
 				}
 			}
 		}
@@ -323,6 +329,7 @@ func check(w http.ResponseWriter, r *http.Request) {
 			mu.Unlock()
 		}
 		log.Printf("%s: check %s answered by the test's mock: next %d, checkin %d", id, slot, mock.Next, checkin)
+		go notify(msgs)
 		reply(w, map[string]any{"next": mock.Next, "checkin": checkin, "cams": [Cameras]string{"mock", "mock"}})
 		return
 	}
@@ -336,7 +343,6 @@ func check(w http.ResponseWriter, r *http.Request) {
 		verdicts[cam], answers[cam] = judgeCamera(r.Context(), id, cam, pic, base, renew, t0.Add(CheckS*time.Second), at)
 	}
 	next := NoFollowUp
-	var msgs []map[string]string
 	mu.Lock()
 	switch {
 	case s == nil && (verdicts[0] == "changed" || verdicts[1] == "changed"):

@@ -33,6 +33,15 @@
  *           settings sweep (tests/test158, DESIGN.md 5.3.21 "The KPU is the photographer")
  *   stack=<n>  (any camera) a shot's frame as the mean of n frames of the same exposure, 1-8 (else 1): less grain at
  *           a lower gain, no long-exposure shake (tests/test159, DESIGN.md 5.3.21 "Several short frames")
+ *   af=<code>  (any camera) both lenses held at this focus code for the shot, 0-1023 (vcm.h; else untouched)
+ *   afstep=<n>  (any camera) autofocus before the shot: the lenses step through their whole range, n codes a step
+ *           (8-512; 0 or absent: none), then in quarter steps round each camera's best (n >= 32), one native frame
+ *           per step, every tile's sharpness logged ("job: af cam<N> code <c> ..."); the shot at each camera's pick
+ *           ("job: af cam<N> focus <c>: ...", af.h) unless `af=` holds it (DESIGN.md 5.3.31, tests/test162)
+ *   afmerge=<n>  (any camera, with afstep=) the shot merged from up to n lens positions (1-3; 1 or absent: one):
+ *           the lens at rest, then the positions the sweep says serve the most other detail ("job: af cam<N> stack
+ *           ...", af.h af_stack), each laid onto the held frame where it is sharper ("job: af cam<N> merge ...",
+ *           afmerge.h); the shot line's afs=<rest>/<code>:<blocks>... (tests/test163)
  *   grabfail  (any camera) the next check's grab fails once (the marker DIR/grabfail.done, made then; `rm` it to
  *           fail again): the program ends as after a real failed grab, the BL616 retries the check on a fresh K230
  *           (tests/test161)
@@ -54,14 +63,19 @@
 #include <unistd.h>
 
 #include "audio.h"
+#include "af.h"
 #include "cap.h"
+#include "focus.h"
 #include "stack.h"
+#include "vcm.h"
 #include "wb.h"
 #include "http_post.h"
 #include "jpeg_hw.h"
 #include "leakcam.h"
 #include "led.h"
 #include "media.h"
+#include "ota.h"
+#include "photonet.h"
 
 #define CAMS     JOB_CAMS
 #define DIR      "/sdcard/leakcam"
@@ -88,9 +102,14 @@
 static unsigned led_percent[2] = { [LED_WHITE] = 100, [LED_IR] = 0 };
 static unsigned led_ms, frames_used[JOB_CAMS];   /* the last grab: LEDs on for, frames per camera */
 static unsigned tries_used[JOB_CAMS], ambient_seen[JOB_CAMS], stack_used[JOB_CAMS];
+#define AF_STACK_MAX 3
+static unsigned afs_n[JOB_CAMS], afs_code[JOB_CAMS][AF_STACK_MAX], afs_taken[JOB_CAMS][AF_STACK_MAX];
+                                                /* the shot's merged lens positions (afmerge.h): how many (0: no
+                                                 * merge asked), their codes, the blocks each later one gave */
 static bool shot_lit[JOB_CAMS];                 /* the last shot: with the LEDs, or in the room's light */
 static float shot_exp[JOB_CAMS];
 static unsigned shot_mean[JOB_CAMS];          /* the kept frame's brightness (the grab's sparse sample, 0-255) */
+static int shot_af[JOB_CAMS] = { -1, -1 };      /* its lens code (vcm.h), -1: the lens was not moved (no motor, no token) */
 static float ambient_exp_seen[JOB_CAMS];       /* ... the probe's exposure (time x gain, s): its mean / this = the room's light */
 static struct {                                 /* the room's light per block at the last probe (LEDs off) */
     struct flicker flk;
@@ -148,6 +167,17 @@ static void exposure_keep(void)
 static void sim_curve(void);
 static long since_ms(const struct timespec *t0);
 static int sim_lit;                             /* `lit=led` 1, `lit=room` -1, else 0: the lighting forced */
+static int sim_af = -1;                         /* `af=<code>`: both lenses held there for the shot; -1: untouched */
+static unsigned sim_afmerge = 1;                /* `afmerge=<n>`: lens positions merged into the shot (afmerge.h), 1-3; 1: one */
+static unsigned sim_afstep;                     /* `afstep=<n>`: the focus sweep before the shot, n codes a step; 0: none */
+#define AF_SETTLE     2                         /* frames after a lens step before one is scored: the coil settles in
+                                                 * ~15 ms, the frame in flight was exposed during the move */
+#define AF_REST       4                         /* more frames after a move by the rest (vcm.h): the frames queued while
+                                                 * the lens fell and rose were scored as the new position (after the
+                                                 * jump from the last coarse position down to the first fine one:
+                                                 * every tile 0.1, or the last position's score again, tests/test162
+                                                 * 2026-12-20) */
+#define AF_REST_MS    300                       /* the same wait where no frames are counted (`af=`) */
 static unsigned sim_stack = 1;                  /* `stack=<n>`: frames averaged per shot (stack.h) */
 static bool sim_grabfail;                       /* `grabfail`: the next check's grab fails once */
 static bool sim_nomem;                          /* `nomem`: the next big allocation fails once (alloc.c) */
@@ -221,6 +251,24 @@ static void wb_frame(const struct cap_cam *c, const uint8_t *y, const uint8_t *u
 /* each camera's blocks' kinds from the last probe; the kind lighting most of both pictures: the most blocks, ties to
  * the brighter. In the room's light (leds false) a dark block takes the main kind (no LEDs: no LED preset for it) */
 static uint16_t shot_lamp[JOB_CAMS];            /* each camera's lamps in view at the last probe (the shot line's lamp=) */
+/* the photographer net's judgement of each camera's last probe (photonet.h; user 2026-12-20: "do damn light
+ * judging", "and white balance and exposure"): logged and sent with the picture, the rules still set the shot */
+_Static_assert(CAP_RGB_W == PN_W && CAP_RGB_H == PN_H, "the probe's RGB frame is the net's input");
+static uint8_t net_rgb[JOB_CAMS][3 * PN_W * PN_H];
+static struct photonet_out net_seen[JOB_CAMS];
+static int net_rc[JOB_CAMS] = { -1, -1 };       /* 0: net_seen holds this probe's answer */
+/* the net's answer as the shot line's letters, 9 blocks row by row each: white-balance kind (PN_WB_LETTERS),
+ * exposure profile (PN_EXP_LETTERS), facing (0 none, 1 partial, 2 full) */
+static void net_text(const struct photonet_out *o, char *wb, char *ex, char *fc)
+{
+    for (int b = 0; b < PN_BLOCKS; b++) {
+        wb[b] = PN_WB_LETTERS[o->wb[b]];
+        ex[b] = PN_EXP_LETTERS[o->exposure[b]];
+        fc[b] = (char)('0' + o->facing[b]);
+    }
+    wb[PN_BLOCKS] = ex[PN_BLOCKS] = fc[PN_BLOCKS] = 0;
+}
+
 static unsigned probe_gains[2];                 /* the white balance's red, blue gains during the last probe (wb_now) */
 
 static int kinds_main(const struct cap_cam *cams, int n, bool leds, uint8_t kinds[JOB_CAMS][FLK_GH][FLK_GW])
@@ -260,6 +308,43 @@ static int kinds_main(const struct cap_cam *cams, int n, bool leds, uint8_t kind
     return best;
 }
 
+/* the focus sweep's frame (the test token `afstep=`): every tile's sharpness (focus.h, x 100) at this camera's lens
+ * code (ctx: the codes by slot), kept for the pick (af.h) and logged to one decimal (a dim view's scores are 0-10: whole
+ * numbers hid the curve, tests/test162 2026-12-20), one line per camera and step */
+static void af_frame(const struct cap_cam *c, const uint8_t *y, const uint8_t *uv, unsigned stride, const void *frame,
+                     void *ctx)
+{
+    (void)uv;
+    (void)frame;
+    char line[600];
+    size_t k = 0;
+    unsigned tiles = focus_ntiles(c->fw, c->fh), scored = 0, code = ((const unsigned *)ctx)[c->slot];
+    double sum = 0;
+    for (unsigned i = 0; i < tiles && k < sizeof(line) - 8; i++) {
+        unsigned one = 0;
+        double v = focus_tiles(y, stride, c->fw, c->fh, i, 1, 1, &one) * 100;
+        sum += v;
+        scored += one;
+        if (one)
+            af_add(c->slot, code, i, (float)v);
+        k += (size_t)snprintf(line + k, sizeof(line) - k, one ? "%.1f " : "- ", v);
+    }
+    logmsg("job: af cam%u code %u score %.1f: %s", c->slot, code, scored ? sum / scored : 0, line);
+}
+
+/* one step of the focus sweep: each camera's lens to its code (at[slot]), the coil settled, one frame scored. A
+ * camera without a motor shows the same scores at every code */
+static int af_step(struct cap_cam *cams, int n, unsigned *at)
+{
+    unsigned wait = AF_SETTLE;
+    for (int i = 0; i < n; i++)
+        if (vcm_set(cams[i].slot, at[cams[i].slot]) == 1)  /* -1, no motor: said once by vcm.c, its scores stay flat */
+            wait = AF_SETTLE + AF_REST;
+    cap_light_frames = wait;
+    int rc = cap_grab_all(cams, n, 0, SETTLE + wait, CAP_FRAME_TIMEOUT_MS);
+    return rc ? rc : cap_release_all(cams, n, af_frame, at);
+}
+
 /* Light first, LEDs only when it is too dark (user 2026-11-12: "currently you are flashing even if light already
  * present"): one frame with the LEDs off says what the room's light gives at the exposure in use; when the target
  * needs at most CAP_AMBIENT_MAX the shot is taken in it, the LEDs stay off, else with the LEDs at the last good LED
@@ -267,7 +352,21 @@ static int kinds_main(const struct cap_cam *cams, int n, bool leds, uint8_t kind
 static int grab_lit(struct cap_cam *cams, int n, cap_frame_fn fn, void *ctx, unsigned more, unsigned more_ms)
 {
     sim_curve();
+    for (int i = 0; i < n; i++) {
+        shot_af[cams[i].slot] = -1;
+        if (sim_af < 0)
+            continue;
+        int v = vcm_set(cams[i].slot, (unsigned)sim_af);
+        if (v < 0)
+            logmsg("job: af=%d: cam%u has no focus motor", sim_af, cams[i].slot);
+        else
+            shot_af[cams[i].slot] = sim_af;
+        if (v == 1)
+            usleep(AF_REST_MS * 1000);          /* the lens fell and rose: landed before the first frame counts */
+    }
     struct timespec t0, t1;
+    for (int i = 0; i < n; i++)
+        cams[i].probe_rgb = net_rgb[cams[i].slot];
     wb_now(&probe_gains[0], &probe_gains[1]);  /* the probe frame comes out under these (lightmap.c divides them out) */
     bool probed = cap_ambient(cams, n, CAP_FRAME_TIMEOUT_MS) == 0;
     /* the room's flicker with the LEDs still off (DESIGN.md 5.3.21 "Flicker"): 2 frames at 2 ms x 8 */
@@ -299,6 +398,29 @@ static int grab_lit(struct cap_cam *cams, int n, cap_frame_fn fn, void *ctx, uns
                light_seen[s].flk_rc ? "dark" : cams[i].flk.hz > 0 ? "flicker" : "steady", cams[i].flk.hz,
                cams[i].flk.strength, cams[i].flk.mean, lit_room ? "" : ", skipped: the probe was dark", flk_ms);
     }
+    /* the photographer net on each probe frame: the light's own colour (the gains divided out) at one exposure */
+    /* not for a video (more > 0): its two stream pools leave the media memory no room for the model (2.7 MB; FATAL
+     * out of memory at the model's load when the leak record's video started, 2026-12-20 tests/test164 HISTORY) */
+    int net_up = probed && !more ? photonet_load() : -1;
+    for (int i = 0; i < n; i++) {
+        unsigned s = cams[i].slot;
+        net_rc[s] = -1;
+        if (net_up != 0)
+            continue;
+        photonet_input(net_rgb[s], probe_gains[0], probe_gains[1], cams[i].ambient_exp);
+        net_rc[s] = photonet_run(net_rgb[s], &net_seen[s]);
+        if (net_rc[s] != 0) {
+            logmsg("job: net cam%u: FAILED", s);
+            continue;
+        }
+        char wb[PN_BLOCKS + 1], ex[PN_BLOCKS + 1], fc[PN_BLOCKS + 1];
+        net_text(&net_seen[s], wb, ex, fc);
+        logmsg("job: net cam%u: white balance %s, exposure %s, facing %s, LEDs %u %% (%u us)", s, wb, ex, fc,
+               net_seen[s].led, net_seen[s].us);
+    }
+    if (probed && !more && net_up != 0)
+        logmsg("job: net: not loaded");
+    photonet_unload();          /* its MMZ back before the pictures and a leak's video (photonet.h) */
     bool leds = sim_lit ? sim_lit > 0 : cap_curve || !probed;   /* no probe frame: the safe way, lit */
     for (int i = 0; i < n && !leds; i++) {
         unsigned m = cams[i].ambient;
@@ -370,7 +492,56 @@ static int grab_lit(struct cap_cam *cams, int n, cap_frame_fn fn, void *ctx, uns
     if (leds)
         logmsg("job: white balance %s: %d calibration rounds%s", light_kind_name(shot_main), rounds,
                wb_calibrating() ? ", not grey yet" : "");
+    /* the focus sweep (`afstep=`): every position of the whole range scored, then (steps of 32 or more) the quarter
+     * steps round each camera's own best one; the shot at each camera's pick (af.h), or at `af=` when given */
+    unsigned at[JOB_CAMS] = { 0, 0 };
+    if (sim_afstep)
+        af_reset();
+    for (unsigned code = 0; sim_afstep && rc == 0 && code <= VCM_CODE_MAX; code += sim_afstep) {
+        at[0] = at[1] = code;
+        rc = af_step(cams, n, at);
+    }
+    unsigned top[JOB_CAMS] = { 0, 0 }, sharp, detail;
+    for (int i = 0; i < n && sim_afstep; i++)
+        if (af_pick(cams[i].slot, &top[cams[i].slot], &sharp, &detail) != 0)
+            top[cams[i].slot] = 0;
+    for (int q = -3; sim_afstep >= 32 && rc == 0 && q <= 3; q++) {
+        if (!q)
+            continue;
+        for (unsigned s = 0; s < JOB_CAMS; s++) {
+            int c = (int)top[s] + q * (int)sim_afstep / 4;
+            at[s] = c < 0 ? 0 : c > VCM_CODE_MAX ? VCM_CODE_MAX : (unsigned)c;
+        }
+        rc = af_step(cams, n, at);
+    }
+    unsigned af_wait = AF_SETTLE;
+    for (unsigned s = 0; s < JOB_CAMS; s++)
+        afs_n[s] = 0;
+    for (int i = 0; i < n && sim_afstep; i++) {
+        unsigned s = cams[i].slot, code = 0;
+        if (sim_af >= 0)
+            code = (unsigned)sim_af;
+        else if (sim_afmerge > 1 && (afs_n[s] = af_stack(s, afs_code[s], sim_afmerge)) > 0) {
+            /* surfaces first (DESIGN.md 5.3.31): the shot with the lens at rest, the nearer positions merged in below */
+            code = afs_code[s][0];
+            char list[40];
+            int k = 0;
+            for (unsigned j = 0; j < afs_n[s]; j++)
+                k += snprintf(list + k, sizeof(list) - (size_t)k, "%s%u", j ? " " : "", afs_code[s][j]);
+            logmsg("job: af cam%u stack %s", s, list);
+        } else if (af_pick(s, &code, &sharp, &detail) == 0)
+            logmsg("job: af cam%u focus %u: %u of %u tiles with detail sharp", s, code, sharp, detail);
+        else
+            logmsg("job: af cam%u focus 0: no tile with detail, the lens at rest", s);
+        int v = vcm_set(s, code);
+        if (v >= 0)
+            shot_af[s] = (int)code;
+        if (v == 1)
+            af_wait = AF_SETTLE + AF_REST;
+    }
     cap_light_frames = leds ? LIT_FRAMES : 0;
+    if (sim_afstep && af_wait > cap_light_frames)
+        cap_light_frames = af_wait;
     if (rc == 0)
         rc = cap_grab_all(cams, n, 0, SETTLE + cap_light_frames, CAP_FRAME_TIMEOUT_MS);
     /* the frames after it, the LEDs still on (a video: its own frames); a failure keeps the shot: the held frame is
@@ -379,6 +550,38 @@ static int grab_lit(struct cap_cam *cams, int n, cap_frame_fn fn, void *ctx, uns
     if (rc == 0 && sim_stack > 1 && !more && cap_stack_all(cams, n, sim_stack, CAP_FRAME_TIMEOUT_MS) != 0)
         logmsg("job: stacking stopped: cam0 %u, cam1 %u of %u frames", cams[0].stacked, n > 1 ? cams[1].stacked : 0,
                sim_stack);
+    /* the focus merge (`afmerge=`), a camera at a time: its rest frame copied out of the video buffers, its lens to
+     * each further position, that frame laid onto the copy where it is sharper, the copy back into a frame; the LEDs
+     * as they are. A failed step keeps what was merged so far (at least the rest shot) */
+    for (int i = 0; rc == 0 && !more && i < n; i++) {
+        unsigned s = cams[i].slot;
+        if (afs_n[s] < 2)
+            continue;
+        if (cap_focus_begin(cams, i) != 0) {
+            logmsg("job: af cam%u merge: not started, the rest shot alone", s);
+            continue;
+        }
+        for (unsigned j = 1; j < afs_n[s]; j++) {
+            float fit[3] = { 0 };
+            unsigned taken = 0;
+            struct timespec m0, m1;
+            clock_gettime(CLOCK_MONOTONIC, &m0);
+            int v = vcm_set(s, afs_code[s][j]), mr = -1;
+            /* the picture grows with the lens code: +0.7 % at 256, +3.7 % at 384, +7.1 % at 512 (2026-12-20, both
+             * modules); afmerge searches 6 % round this */
+            if (v >= 0)
+                mr = cap_focus_add(cams, i, j, v == 1 ? AF_SETTLE + AF_REST : AF_SETTLE,
+                                   afs_code[s][j] > 230 ? 1 + 0.00025f * (float)(afs_code[s][j] - 230) : 1, &taken, fit,
+                                   CAP_FRAME_TIMEOUT_MS);
+            clock_gettime(CLOCK_MONOTONIC, &m1);
+            afs_taken[s][j] = taken;
+            logmsg("job: af cam%u merge %u: code %u, %u blocks taken, scale %.4f shift %.1f %.1f%s (%ld ms)", s, j,
+                   afs_code[s][j], taken, (double)fit[0], (double)fit[1], (double)fit[2], mr ? ", FAILED" : "",
+                   (long)((m1.tv_sec - m0.tv_sec) * 1000 + (m1.tv_nsec - m0.tv_nsec) / 1000000));
+        }
+        if (cap_focus_end(cams, i, CAP_FRAME_TIMEOUT_MS) != 0)
+            logmsg("job: af cam%u merge: no frame for the merged picture: no picture of this camera", s);
+    }
     cap_light_frames = 0;
     if (leds && !more) {
         led_set(false, pct, 0);                 /* before the frames are worked on (a native JPEG: ~1 s) */
@@ -497,6 +700,21 @@ static void sim_curve(void)
         k = q;
     unsigned st = k ? (unsigned)strtoul(k + 6, NULL, 10) : 1;
     sim_stack = st < 1 ? 1 : st > STACK_MAX ? STACK_MAX : st;
+    const char *w = NULL;
+    for (const char *q = buf; (q = strstr(q, "afstep=")) != NULL; q++)
+        w = q;
+    unsigned ws = w ? (unsigned)strtoul(w + 7, NULL, 10) : 0;
+    sim_afstep = !ws ? 0 : ws < 8 ? 8 : ws > 512 ? 512 : ws;
+    const char *fs = NULL;
+    for (const char *q = buf; (q = strstr(q, "afmerge=")) != NULL; q++)
+        fs = q;
+    unsigned fn = fs ? (unsigned)strtoul(fs + 8, NULL, 10) : 1;
+    sim_afmerge = fn < 1 ? 1 : fn > AF_STACK_MAX ? AF_STACK_MAX : fn;
+    const char *a = NULL;
+    for (const char *q = buf; (q = strstr(q, "af=")) != NULL; q++)
+        a = q;
+    long af = a ? strtol(a + 3, NULL, 10) : -1;
+    sim_af = af < 0 ? -1 : af > VCM_CODE_MAX ? VCM_CODE_MAX : (int)af;
 }
 
 /* The cameras stay open for the program's life: VICAP init/deinit per check left threads and kernel heap behind
@@ -692,7 +910,7 @@ static long since_ms(const struct timespec *t0)
  * (s from now; -1 none) */
 static long check(const struct ask *a, char *r, size_t n)
 {
-    char what[224], path[64], extra[1280], answer[512] = "";
+    char what[224], path[64], extra[1536], answer[512] = "";
     struct timespec t0, t1;
     clock_gettime(CLOCK_MONOTONIC, &t0);
     step("job: check");
@@ -727,6 +945,22 @@ static long check(const struct ask *a, char *r, size_t n)
                           shot_led[LED_IR], frames_used[i], shot_mean[i], ambient_seen[i], ambient_exp_seen[i] * 1000,
                           ambient_exp_seen[i] > 0 ? ambient_seen[i] / ambient_exp_seen[i] : 0, wr, wbl, shot_seen[i][0],
                           shot_seen[i][1], shot_seen[i][2]);
+            if (shot_af[i] >= 0)                /* the lens code the picture was taken at (DESIGN.md 5.3.31) */
+                k += snprintf(extra + k, sizeof(extra) - (size_t)k, " af=%d", shot_af[i]);
+            if (afs_n[i] > 1) {                 /* merged lens positions and the blocks each gave (DESIGN.md 5.3.31) */
+                k += snprintf(extra + k, sizeof(extra) - (size_t)k, " afs=%u", afs_code[i][0]);
+                for (unsigned j = 1; j < afs_n[i]; j++)
+                    k += snprintf(extra + k, sizeof(extra) - (size_t)k, "/%u:%u", afs_code[i][j], afs_taken[i][j]);
+            }
+            /* the photographer net's judgement of the probe (DESIGN.md 5.3.21 "The photographer net"): per block of
+             * its 3 x 3 grid the white-balance kind, the exposure profile, the facing; the LED power; its time */
+            if (net_rc[i] == 0) {
+                char wb[PN_BLOCKS + 1], ex[PN_BLOCKS + 1], fc[PN_BLOCKS + 1];
+                net_text(&net_seen[i], wb, ex, fc);
+                k += snprintf(extra + k, sizeof(extra) - (size_t)k, " netwb=%s netexp=%s netface=%s netled=%u netus=%u",
+                              wb, ex, fc, net_seen[i].led, net_seen[i].us);
+            } else
+                k += snprintf(extra + k, sizeof(extra) - (size_t)k, " netwb=none");
             /* the room's light per block (DESIGN.md 5.3.21): flicker (whole frame, then each block's %), level, colour */
             k += snprintf(extra + k, sizeof(extra) - (size_t)k, " flk=%s fhz=%.0f fstr=%.1f blk=",
                           light_seen[i].flk_rc ? "dark" : light_seen[i].flk.hz > 0 ? "flicker" : "steady",
@@ -779,6 +1013,18 @@ static void publish(const char *r)
     pthread_mutex_unlock(&mu);
 }
 
+static bool restart;                    /* a new image is in the other slot: a power cycle boots it */
+
+bool job_restart(void)
+{
+    pthread_mutex_lock(&mu);
+    bool r = restart && !result_ready;  /* after the DONE has gone */
+    if (r)
+        restart = false;
+    pthread_mutex_unlock(&mu);
+    return r;
+}
+
 static void *job_thread(void *arg)
 {
     (void)arg;
@@ -792,16 +1038,21 @@ static void *job_thread(void *arg)
         pthread_mutex_unlock(&mu);
         char r[48];
         long next = check(&a, r, sizeof(r));
-        publish(r);
         /* a follow-up within a minute: the K230 stays on (the BL616 kept it on for this DONE) and takes it, counted
          * from the answer's arrival; it is judged against the candidate's "before", no slot of its own */
         while (next > 0 && next <= KEEP_ON_S) {
+            publish(r);
             sleep((unsigned)next);
             snprintf(a.slot, sizeof(a.slot), "-");
             snprintf(a.why, sizeof(a.why), "follow");
             next = check(&a, r, sizeof(r));
-            publish(r);
         }
+        /* the image's update before the last DONE: the BL616 ends the Wi-Fi bridge with it (DESIGN.md 5.3.7) */
+        bool fresh = !strstr(r, "noserver") && ota_update(a.host, a.port) == 1;
+        publish(r);
+        pthread_mutex_lock(&mu);
+        restart = fresh;                   /* after the DONE's result: job_restart() waits until that is taken */
+        pthread_mutex_unlock(&mu);
         step("job: done");
     }
     return NULL;

@@ -237,6 +237,15 @@ ENERGY.txt). A metric not taken is written with its reason.
 - Vendor tools are x86-64/armhf: run them in `k230-rtos-sdk-build:arm64-x86tc`; `timeout` *inside* the
   container; K230 flasher needs `--network host -v /run/udev:/run/udev:ro`.
 - K230: `pt_boot1 high` + `pt_hold` + `pt_run` = USB boot; `pt_boot1 low` = NAND boot. Pad check before every flash.
+- **A USB device that re-enumerates: check its speed first** (2026-12-20, tests/test005 HISTORY). A flash that got
+  slow (25 -> 75 s), cut data or "No devices found" after a host change (the bench Mac became an M3) was one cause:
+  U-Boot's gadget start leaves the bus for 20 us, the new host then enumerated the K230 burn loader at FULL speed
+  (64-byte packets, and the VM puts it on another virtual hub = another port path than the tool waits on).
+  `journalctl -k | grep -B1 -A4 "not running at top speed"` and the `new high-speed / full-speed USB device` lines
+  show it in a second. Fix in the device (off the bus >= 300 ms before reconnecting: uboot/burn_board.py; the BL616's
+  `isp` already waits 500 ms), never in the host. A flash script must fail a step whose end is not in the tool's log
+  (k230_flash_cli exits 0 with a step skipped), and is never edited while it runs. The loader's console is on
+  /dev/ttyACM1 during a flash (BL616 `k230 usbboot` listens): read it before guessing.
 - **K230 USB boot device (29f1:0230) not reaching the VM, no VMware popup** (rev 1, 2026-10-19; bug-002):
   1. the CH340 (USB-C 2) is not needed any more (the console is on /dev/ttyACM1); if it is plugged, its D+ pull-up
      back-feeds VUSB through D3 once the rails are on (bug-002): unplug it when the boot device never shows up;

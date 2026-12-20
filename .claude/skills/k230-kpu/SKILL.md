@@ -30,6 +30,17 @@ bound. Prior work (DESIGN.md): LSMI's per-pixel illuminant U-Net (CC BY-NC: fine
 (MIT) for white balance; nothing ready for exposure or the lamp mask. Fit check for any candidate: compile with
 nncase, count the plain ops left on the CPU (below), time it on the board.
 
+## A net beside the cameras: load, run, unload, shrink (LEAKCAM 2026-12-20, tests/test164 HISTORY)
+
+- The runtime takes the model and its tensors from the media memory (MMZ, `/proc/media-mem` blocks named
+  "allocate"; MobileNetV2 int8: 2.6 MB + 0.25 MB), the same memory the cameras, the JPEG and the video encoder use
+  (72 MB, ~0.5 MB spare during a video).
+- `delete interpreter` does not give it back: nncase keeps freed blocks in its own pool (mmz_allocator). Call
+  `nncase::runtime::shrink_memory_pool()` (nncase/runtime/util.h) after the delete; check with `cat /proc/media-mem`.
+- Never load the net while a video's stream pools are open: the load itself fails (the allocation wrapper ends the
+  program). The net runs for pictures only.
+- A net's test must include the largest other memory user (the leak record's video), not only the net's own run.
+
 ## The change net's outputs (DESIGN.md 5.3.12, 5.3.17)
 
 Besides change / light, a third output **`unreliable`**: the picture cannot be judged (out of focus, fog, smudge,

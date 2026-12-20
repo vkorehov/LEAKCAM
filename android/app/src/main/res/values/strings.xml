@@ -196,6 +196,8 @@
     <string name="pending_ignore">Camera setting for the board</string>
     <string name="focus_dark_title">%1$s of LEAKCAM on %2$s sees nothing</string>
     <string name="focus_dark_text">Its picture is dark. Tap to tune it or ignore it.</string>
+    <string name="lens_dirty_title">Clean the lens: %1$s of LEAKCAM on %2$s</string>
+    <string name="lens_dirty_text">About %1$d%% of its picture is behind dirt. Wipe the lens with a soft cloth.</string>
     <string name="focus_title">LEAKCAM Focus Adjustment</string>
     <!-- the two cameras by where they look (user 2026-11-13: "don't use camera1 and camera2 in product, use top
          camera and bottom camera"): camera 0 = J4, the bottom one; camera 1 = J5, the top one (DESIGN.md 2) -->

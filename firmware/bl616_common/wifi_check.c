@@ -54,6 +54,7 @@
 #define JOIN_MS    25000     /* association and WPA handshake */
 #define DHCP_MS    20000
 #define TCP_MS     10000     /* connect, then again for the answer */
+#define HOLD_POLL_MS 500                 /* a held answer's waiting() asked this often (wifi_check.h) */
 
 static EventGroupHandle_t evg;
 static struct wifi_check_link run_link;      /* this run's AP and step times (metrics.c reports them) */
@@ -262,14 +263,24 @@ static enum wifi_check_state internet(const struct wifi_check_target *t, uint16_
     if (rl < 0 || rl >= (int)sizeof(req))
         vAssertCalled();                 /* a target too long for the request: a build-time mistake */
     int sink_status = -1;
-    bool streamed = false;
+    bool streamed = false, held = tls_on && t->waiting != NULL, gone = false;
     if (io_send(fd, req, (size_t)rl) == rl) {
         int k;
+        if (held) {                      /* the answer may take the whole wait: short receives, waiting() between them */
+            struct timeval io = { 0, HOLD_POLL_MS * 1000 };
+            if (lwip_setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &io, sizeof(io)) != 0)
+                vAssertCalled();
+            tls_link_hold(t->waiting);
+        }
         while (n < want && (k = io_recv(fd, buf + n, (size_t)want - (size_t)n)) > 0) {
             n += k;
             buf[n] = 0;
             if ((t->sink || !t->body) && strstr(buf, "\r\n\r\n"))
                 break;                   /* the headers are in: the rest goes to the sink, or nobody wants it */
+        }
+        if (held) {
+            tls_link_hold(NULL);
+            gone = n == 0 && !t->waiting();   /* given up, not failed */
         }
         if (n > 0 && tls_on)
             take_time(buf);              /* buf is static: only this answer's headers; verified sessions only */
@@ -293,6 +304,11 @@ static enum wifi_check_state internet(const struct wifi_check_target *t, uint16_
             return streamed ? WIFI_CHK_INTERNET : WIFI_CHK_NO_INTERNET;
         *detail = sink_status < 0 ? 0 : (uint16_t)sink_status;
         return n == 0 ? WIFI_CHK_NO_INTERNET : WIFI_CHK_CAPTIVE;
+    }
+    if (gone) {
+        if (t->body)
+            t->body[0] = 0;
+        return WIFI_CHK_INTERNET;
     }
     if (n == 0)
         return WIFI_CHK_NO_INTERNET;

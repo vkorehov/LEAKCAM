@@ -15,6 +15,7 @@
  * on "i2c4". See rtsmart/README.md.
  */
 #include "cap.h"
+#include "afmerge.h"
 #include "stack.h"
 
 #include <math.h>
@@ -326,6 +327,23 @@ static void light_blocks(struct cap_cam *c, const k_u8 *y, const k_u8 *uv, unsig
                 c->lamp_mask |= (uint16_t)(1u << (br * FLK_GW + bc));
 }
 
+/* a probe frame (NV12, full-range BT.601) as CAP_RGB_H x CAP_RGB_W RGB planes, nearest pixels */
+static void probe_rgb(uint8_t *rgb, const k_u8 *y, const k_u8 *uv, unsigned w, unsigned h, unsigned stride)
+{
+    for (unsigned r = 0; r < CAP_RGB_H; r++) {
+        unsigned sy = r * h / CAP_RGB_H;
+        for (unsigned x = 0; x < CAP_RGB_W; x++) {
+            unsigned sx = x * w / CAP_RGB_W;
+            int l = y[sy * stride + sx];
+            const k_u8 *c = uv + (sy / 2) * stride + (sx & ~1u);
+            int u = c[0] - 128, v = c[1] - 128;
+            int px[3] = { l + (359 * v >> 8), l - ((88 * u + 183 * v) >> 8), l + (454 * u >> 8) };
+            for (unsigned k = 0; k < 3; k++)
+                rgb[(k * CAP_RGB_H + r) * CAP_RGB_W + x] = (uint8_t)(px[k] < 0 ? 0 : px[k] > 255 ? 255 : px[k]);
+        }
+    }
+}
+
 int cap_ambient(struct cap_cam *cams, int n, int timeout_ms)
 {
     for (int i = 0; i < n; i++) {
@@ -363,6 +381,8 @@ int cap_ambient(struct cap_cam *cams, int n, int timeout_ms)
             light_blocks(c, y, uv, f.v_frame.width, f.v_frame.height, stride);   /* first: the lamp mask */
             c->ambient = frame_mean(&f, y, stride, c->lamp_mask);
             c->ambient_exp = c->exp;
+            if (c->probe_rgb && uv)
+                probe_rgb(c->probe_rgb, y, uv, f.v_frame.width, f.v_frame.height, stride);
             kd_mpi_sys_munmap((void *)y, ysize);
         }
         if (uv)
@@ -598,6 +618,106 @@ int cap_stack_all(struct cap_cam *cams, int n, unsigned k, int timeout_ms)
             return rc;
     }
     return 0;
+}
+
+/* a camera's rest frame outside the video buffers while its other lens positions are shot: the channel has two
+ * output buffers, and with one held the ISP gives no second frame (tests/test159 2026-11-19; the first form of the
+ * merge worked on the held frame and got none: tests/test163 2026-12-20) */
+static struct { k_u8 *p[2]; k_u32 size[2]; struct afm m; } rest[CAP_MAX_CAMS];
+
+int cap_focus_begin(struct cap_cam *cams, int i)
+{
+    struct cap_cam *c = &cams[i];
+    struct planes pl;
+    if (!c->kept || rest[i].p[0])
+        return -1;
+    if (planes_map(&held[i], &pl)) {
+        fprintf(stderr, "vicap: dev %u: the held frame did not map: no focus merge\n", c->node);
+        return -1;
+    }
+    k_u8 *y = malloc(pl.size[0]), *uv = malloc(pl.size[1]);
+    unsigned stride = held[i].v_frame.stride[0] ? held[i].v_frame.stride[0] : held[i].v_frame.width;
+    /* no room is not fatal here: the rest shot is a whole picture, the check goes on with it */
+    if (!y || !uv || afm_start(&rest[i].m, pl.p[0], held[i].v_frame.width, held[i].v_frame.height, stride)) {
+        fprintf(stderr, "vicap: dev %u: no memory for the rest frame's copy (%u B): no focus merge\n", c->node,
+                (unsigned)(pl.size[0] + pl.size[1]));
+        free(y);
+        free(uv);
+        planes_unmap(&pl, false);
+        return -1;
+    }
+    memcpy(y, pl.p[0], pl.size[0]);
+    memcpy(uv, pl.p[1], pl.size[1]);
+    planes_unmap(&pl, false);
+    rest[i].p[0] = y, rest[i].p[1] = uv;
+    rest[i].size[0] = pl.size[0], rest[i].size[1] = pl.size[1];
+    kd_mpi_vicap_dump_release((k_vicap_dev)c->node, held_chn, &held[i]);
+    c->kept = 0;
+    return 0;
+}
+
+int cap_focus_add(struct cap_cam *cams, int i, unsigned shot, unsigned settle, float hint, unsigned *taken,
+                  float *fit, int timeout_ms)
+{
+    struct cap_cam *c = &cams[i];
+    *taken = 0;
+    if (!rest[i].p[0])
+        return -1;
+    k_video_frame_info x;
+    int got = -1;
+    /* the frames while the lens moved and settled are passed over; the one after them is used */
+    for (unsigned f = 0; f <= settle; f++) {
+        memset(&x, 0, sizeof(x));
+        got = kd_mpi_vicap_dump_frame((k_vicap_dev)c->node, held_chn, VICAP_DUMP_YUV, &x, (k_u32)timeout_ms);
+        if (got)
+            break;
+        if (f < settle)
+            kd_mpi_vicap_dump_release((k_vicap_dev)c->node, held_chn, &x);
+    }
+    if (got) {
+        fprintf(stderr, "vicap: dev %u: no frame for focus shot %u\n", c->node, shot);
+        return -1;
+    }
+    struct planes pl;
+    int rc = -1;
+    if (planes_map(&x, &pl) == 0) {
+        int r = afm_add(&rest[i].m, rest[i].p[0], rest[i].p[1], pl.p[0], pl.p[1], shot, hint, &fit[0], &fit[1],
+                        &fit[2], taken);
+        if (r)
+            fprintf(stderr, "vicap: dev %u: focus shot %u not merged (%d)\n", c->node, shot, r);
+        rc = r ? -1 : 0;
+        planes_unmap(&pl, false);
+    } else {
+        fprintf(stderr, "vicap: dev %u: focus shot %u did not map\n", c->node, shot);
+    }
+    kd_mpi_vicap_dump_release((k_vicap_dev)c->node, held_chn, &x);
+    return rc;
+}
+
+int cap_focus_end(struct cap_cam *cams, int i, int timeout_ms)
+{
+    struct cap_cam *c = &cams[i];
+    struct planes pl;
+    int rc = -1;
+    if (!rest[i].p[0])
+        return -1;
+    memset(&held[i], 0, sizeof(held[i]));
+    if (kd_mpi_vicap_dump_frame((k_vicap_dev)c->node, held_chn, VICAP_DUMP_YUV, &held[i], (k_u32)timeout_ms)) {
+        fprintf(stderr, "vicap: dev %u: no frame to carry the merged picture\n", c->node);
+    } else if (planes_map(&held[i], &pl) || pl.size[0] != rest[i].size[0]) {
+        fprintf(stderr, "vicap: dev %u: the frame for the merged picture did not map\n", c->node);
+        kd_mpi_vicap_dump_release((k_vicap_dev)c->node, held_chn, &held[i]);
+    } else {
+        memcpy(pl.p[0], rest[i].p[0], pl.size[0]);
+        memcpy(pl.p[1], rest[i].p[1], pl.size[1]);
+        planes_unmap(&pl, true);
+        c->kept = 1;
+        rc = 0;
+    }
+    free(rest[i].p[0]);
+    free(rest[i].p[1]);
+    rest[i].p[0] = rest[i].p[1] = NULL;
+    return rc;
 }
 
 int cap_release_all(struct cap_cam *cams, int n, cap_frame_fn fn, void *ctx)

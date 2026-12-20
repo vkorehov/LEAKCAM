@@ -15,10 +15,14 @@ and need one VMware "connect to Linux" for the BL616. The K230 port stays when t
 
 **Why** (user, 2026-10-22): the CH340X lives on the K230's switched 3V3, so it re-enumerated with every K230 power
 cycle and needed a VMware click each time, and VMware stopped offering it (tests/test038); a K230 cold boot without
-console was the norm. Bonus: the console now runs at 4 Mbaud instead of 115200, and the boot no longer waits for its
+console was the norm. Bonus: the console now runs at 2 Mbaud instead of 115200, and the boot no longer waits for its
 own log: **reset release to app init 0.484 s -> 0.30 s** (tests/test039, test022).
 
 Only the K230 BootROM's own lines (errors, USB boot) stay on UART0 = CH340X: it is mask ROM.
+
+While the K230 is flashed (`k230 usbboot`, no session) the BL616 still forwards its UART1, receive only
+(k230_session_listen(), 2026-12-20): the burn loader's console (BUILD.md 3.1) is on `/dev/ttyACM1` too. Lines the K230
+printed while nobody read the port wait in the USB port's buffer and come first at the next open.
 
 ## 1. How it works
 
@@ -27,7 +31,7 @@ Only the K230 BootROM's own lines (errors, USB boot) stay on UART0 = CH340X: it 
  SPL ─┐                                                            UART0 (IO21/22)
  OpenSBI ─┤ (before link_mux: straight to uart1)                    │
  RT-Smart kprintf/msh/stdout ─► "kcon" ─┐                           ▼
-                                        ├─► UART1 IO40/41 ═══4 Mbaud═══► k230_linesplit ─► valid frame ─► link code
+                                        ├─► UART1 IO40/41 ═══2 Mbaud═══► k230_linesplit ─► valid frame ─► link code
  leakcam_agent ─► /dev/link ────────────┘                                    │              (product: k230_link.c;
                                                                              │               test fw: "link rx:")
  msh (stdin) ◄─ "kcon" ◄─┐                                                   └─► text ─► USB CDC port 1 ─► /dev/ttyACM1
@@ -35,7 +39,8 @@ Only the K230 BootROM's own lines (errors, USB boot) stay on UART0 = CH340X: it 
 ```
 
 - **One wire, one rate.** The link frames (`$<seq>,CMD,...*XX\n`, CRC-8, firmware/k230_board/k230_link.h) and the console
-  text share UART1 <-> UART0 at `LINK_BAUD` = 4 Mbaud (tests/test018: clean over 10 MB, 6 Mbaud fails).
+  text share UART1 <-> UART0 at `LINK_BAUD` = 2 Mbaud (k230_link.h; tests/test039: 4 Mbaud was clean for bulk but lost
+  ~0.5 % of short writes after an idle gap, 6 Mbaud corrupts bulk).
 - **The same splitter on both ends** (`firmware/k230_board/k230_linesplit.h`, header-only, no OS): a `$...*XX\n` line with
   a correct CRC is a frame, everything else is console text. Text is passed on at once (keystrokes do not wait for a
   newline); only a `$`-candidate is held until it completes or is proven not to be a frame. The CRC keeps console
@@ -103,7 +108,7 @@ the bl616_nethub line (asserted). `extdrv/SConscript` builds every subfolder.
   bytes go through the splitter, text into the `kcon` ring (2 KB) + the console's notify, frames into the `link` ring
   (1 KB) + a POLLIN wake-up. Whole frames only: one that does not fit is dropped (the sender resends).
 - Until it starts, the console is `uart1` itself (`CONFIG_RT_CONSOLE_DEVICE_NAME="uart1"`, `CONFIG_RTT_CONSOLE_ID=1`
-  at 4 Mbaud), so the earliest kernel lines go out the same wire.
+  at 2 Mbaud), so the earliest kernel lines go out the same wire.
 - `link_mux_pause(1/0)`: `uart_bench` (test018) takes uart1 raw for its run.
 
 The UART1 rate itself is set in the UART driver (`drv_uart.c`, install.sh "link baud" patch, 2026-10-22):
@@ -113,7 +118,12 @@ The UART1 rate itself is set in the UART driver (`drv_uart.c`, install.sh "link 
             inst->device.config.baud_rate = 4000000;   /* LEAKCAM: link baud (bl616/k230_link.h LINK_BAUD) */
 ```
 
-## 5. SPL and OpenSBI at 4 Mbaud (SDK patches, `install.sh`)
+## 5. SPL and OpenSBI at the link's rate (SDK patches, `install.sh`)
+
+The rate is 2 Mbaud since 2026-10-30 (tests/test039; `LINK_BAUD`, `CONFIG_BAUDRATE`, `CONFIG_RTT_CONSOLE_BAUD`). The
+patches below were written for 4 Mbaud and are needed for 2 Mbaud just the same: 50 MHz / (16 x 2 M) = 1.5625 is no
+integer either. At 100 MHz and 2 Mbaud: x16 = 50 -> DLL 3, DLF 2 (3 + 2/16). The text below keeps the 4 Mbaud
+figures of the day the patches were made.
 
 The problem: SPL (U-Boot's `ns16550` driver) and OpenSBI clock the UART at 50 MHz with an integer divider, so their
 fastest rate is 50 M / 16 = 3.125 Mbaud; OpenSBI at 4 Mbaud computed a divider of 0 (forced to 1, 3.125 Mbaud) and

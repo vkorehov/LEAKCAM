@@ -84,6 +84,8 @@ The pairs are Pi-camera photos and nano-banana edits, not LEAKCAM fisheye frames
 | `run_x86.sh` | runs a script in amd64 `python:3.11-slim` under `qemu11/.../qemu-x86_64`, with `pyenv/` and `dotnet/`; mounts `firmware/` |
 
 `data/`, `build/`, `pyenv/`, `dotnet/`, `qemu11/` and `keras_home/` are generated and not in git.
+`pyenv/`, `dotnet/` and `qemu11/` are no longer here: since 2026-12-20 they are in `firmware/k230_nn/` (its README), where
+the product's nets are compiled; `run_x86.sh` here does not run without them.
 The kmodel is in git, because the device build copies it.
 
 ## Toolchain

@@ -1,0 +1,7 @@
+# generated, not in git (README.md: how to make them again)
+build/
+data/
+pyenv/
+dotnet/
+qemu11/
+*.log

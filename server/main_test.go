@@ -24,12 +24,14 @@ func testServer(t *testing.T) *httptest.Server {
 	metricFile, imageDir, mediaDir = dir+"/metrics.jsonl", dir, dir
 	checkinS, leakCheckS = CheckinS, LeakCheckS
 	intervals, seen, phones = map[string]Intervals{}, map[string]CheckIn{}, map[string][]string{}
+	toldSet, offered = map[string]string{}, map[string]string{}
 	phoneFile, pinKey = dir+"/phones.json", make([]byte, 32)
 	thresholds, thrFile = map[string]Thresholds{}, dir+"/thresholds.json"
 	leaks, wifiChanges, tokens, tokenFile = map[string]Leak{}, map[string]*WifiChange{}, map[string]string{}, dir+"/tokens.json"
 	captures, notLeak, clearedAt = map[string][]Capture{}, map[string]string{}, map[string]time.Time{}
 	judgeURL, judgedAt, checkRecords, judgedWet = "", map[string]time.Time{}, map[string]bool{}, map[string][Cameras]string{}
 	changeURL, series, mockAnswers = "", map[string]*Series{}, map[string]MockAnswer{}
+	lens = map[string][Cameras]Lens{}
 	mu.Unlock()
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/poll", poll)

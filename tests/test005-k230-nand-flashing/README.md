@@ -1,17 +1,21 @@
 # test005: K230 NAND flashing
 
-Status: **pass** (2026-10-25): the full image flashes to NAND, re-flashes without the B1 short, and boots 5 of 5.
+Status: **pass** (2026-12-20): the full image flashes to NAND with our own burn loader and boots, both file systems
+with their files; run.py (5 boots) last run 2026-11-11.
 
-Every flash: [firmware/k230_board/flash_nand.sh](../../firmware/k230_board/flash_nand.sh) (pad check, erase
-0..248M, write the kdimg), K230 in USB boot (`pt_boot1 high`, `pt_hold`, `pt_run`).
+Every flash: [firmware/k230_board/flash_nand.sh](../../firmware/k230_board/flash_nand.sh) (pad check, the K230 into
+its ROM's USB boot, erase 0..248M, write the kdimg) with the burn loader built by
+[firmware/k230_board/burn_loader.sh](../../firmware/k230_board/burn_loader.sh) (once per SDK tree, after install.sh).
 
 ## Setup
 
-K230 in USB boot (`pt_boot1 high`, `pt_hold`, `pt_run`); `flash_nand.sh` (pad check, erase 0..248M, write the kdimg).
+`burn_loader.sh` once, then `flash_nand.sh` (pad check, USB boot through the BL616, erase 0..248M, write the kdimg).
 
 ## Needs (build features and dependencies)
 
-K230 burn tool (k230_flash_cli), SPI NAND loader; check_pad_voltage.py.
+K230 burn tool (k230_flash_cli); our burn loader: burn_loader.sh, uboot/kburn_oob.py, uboot/burn_board.py,
+uboot/dts/k230d_leakcam_burn.dts, uboot/configs/k230d_leakcam_burn_defconfig; flash_nand.sh; check_pad_voltage.py;
+k230_usb_boot.py.
 
 (What this test uses; the union over all tests is the feature set the minimal image keeps.)
 
@@ -36,7 +40,19 @@ re-flash, the image boots 5 of 5.
 - 5 of 5 NAND boots of the flashed image, /sdcard/app holds leakcam_wake 5181000, leakcam_stream 1030880,
   leakcam_change.kmodel 211488, leakcam_hist 100376, memtest 67120, leakcam_agent 87552 bytes (2026-10-25, run.py).
 
+- The image's /bin and /sdcard (UFFS images with spare bytes) need our burn loader: the one inside k230_flash_cli
+  v0.0.8 fails on any such part longer than one USB chunk, and a U-Boot loader must place the UFFS tags in the
+  kernel's spare layout, not U-Boot's (2026-12-20; HISTORY.md).
+- Flash 30 s: erase 8 s, write ~20 s; the loader reads every written page back. 9 of 9 flashes in a row booted with
+  /bin's 5 files and /sdcard's revision.txt, 0 bad blocks, 0 pages re-read (2026-12-20).
+- The loader must enumerate at high speed: its USB start stays off the bus 300 ms (`uboot/burn_board.py`). With
+  U-Boot's 20 us the bench host (Mac M3 + VM) made it full speed: writes cut inside records, or the loader on another
+  port than the flasher waits on (a step silently skipped). flash_nand.sh fails a step whose end is not in the log.
+- The loader's console is on /dev/ttyACM1 while flashing (the BL616 listens in `k230 usbboot`).
+
 Open:
+- One full flash before the fix left the SPL without a boot table (`not toc exit: -7`); a silently skipped step is
+  the likely cause, not proven (its console was not readable then). Not seen in the 9 flashes since.
 
 ## Metrics (**MISSING** on a re-run: skill leakcam-test-metrics, every value at its maximum)
 

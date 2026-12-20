@@ -1,0 +1,178 @@
+   33.723 check 1
+   33.723   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,1900
+   33.723   leakcam: job: check: t 19086 ms, heap +0 B
+   33.723   vicap: 2592x1936 requested, the sensor mode gives 2592x1944
+   33.723   vicap: 2592x1936 requested, the sensor mode gives 2592x1944
+   33.723   audio i2s set clk freq is 1024000(1024000),ret:1
+   33.723   audio codec adc clk freq is 4096000(4096000)
+   33.723   kd_mpi_vicap_set_chn_attr: chn0 adjusted buffer_size: old=0x735800, new=0x72f000 (width=2592, height=1936, format=31)
+   33.723   kd_mpi_vicap_set_chn_attr: chn0 adjusted buffer_size: old=0x735800, new=0x72f000 (width=2592, height=1936, format=31)
+   33.723   dump dev(0)chn(1) failed.
+   33.723   dump dev(1)chn(1) failed.
+   33.723   dump dev(0)chn(1) failed.
+   33.723   dump dev(1)chn(1) failed.
+   33.723   leakcam: audio: first packet 119 B, frame time 23452243 us, monotonic 23452926 us
+   33.723   leakcam: job: flicker: cam0 flicker 48 Hz 1.2 % (mean 15) in 404 ms
+   33.723   leakcam: job: flicker: cam1 steady 0 Hz 0.0 % (mean 11) in 404 ms
+   33.723   leakcam: job: net cam0: white balance ddddddsdd, exposure ddddddbdd, facing 000000000, LEDs 100 % (1676 us)
+   33.723   leakcam: job: net cam1: white balance ddddddsdd, exposure ddddddndd, facing 000000000, LEDs 100 % (1608 us)
+   33.723   leakcam: job: light cam0: probe 10.0 ms (flicker rc 0), brightest block 31, kinds dmmmmmmmmmmd, lamps 000, main dim
+   33.723   leakcam: job: light cam1: probe 10.0 ms (flicker rc 0), brightest block 23, kinds dmmdmmmmmmmd, lamps 000, main dim
+   33.723   leakcam: wb: daylight -> dim: preset none: learning (gains r 0 b 0); the AWB's last r/b cam0 1409/1502 (0 rounds) cam1 1409/1502 (0 rounds)
+   33.723   leakcam: wb: dim taken unsettled: r 1232 b 1953, to be calibrated
+   33.723   leakcam: wb: dim frame R 110 G 106 B 100: the gains r 1232 -> 1218, b 1953 -> 1988
+   33.723   leakcam: wb: dim frame R 109 G 115 B 117: the gains r 1218 -> 1236, b 1988 -> 1977
+   33.723   leakcam: wb: dim frame R 110 G 106 B 102: the gains r 1236 -> 1222, b 1977 -> 2003
+   33.723   leakcam: wb: dim frame R 109 G 114 B 118: the gains r 1222 -> 1239, b 2003 -> 1982
+   33.723   leakcam: wb: dim frame R 111 G 106 B 102: the gains r 1239 -> 1224, b 1982 -> 2006
+   33.723   leakcam: wb: dim frame R 109 G 114 B 119: the gains r 1224 -> 1240, b 2006 -> 1983
+   33.723   leakcam: wb: dim frame R 111 G 106 B 102: the gains r 1240 -> 1224, b 1983 -> 2007
+   33.723   leakcam: wb: dim frame R 109 G 114 B 119: the gains r 1224 -> 1240, b 2007 -> 1984
+   33.723   leakcam: wb: dim frame R 111 G 106 B 102: the gains r 1240 -> 1224, b 1984 -> 2008
+   33.723   leakcam: wb: dim frame R 109 G 114 B 119: the gains r 1224 -> 1240, b 2008 -> 1984
+   33.723   leakcam: wb: dim frame R 111 G 106 B 102: the gains r 1240 -> 1225, b 1984 -> 2007
+   33.723   leakcam: wb: dim frame R 109 G 114 B 119: the gains r 1225 -> 1241, b 2007 -> 1984
+   33.723   leakcam: wb: dim frame R 111 G 106 B 102: the gains r 1241 -> 1225, b 1984 -> 2008
+   33.723   leakcam: wb: dim frame R 110 G 114 B 119: the gains r 1225 -> 1241, b 2008 -> 1984
+   33.723   leakcam: wb: dim frame R 111 G 106 B 102: the gains r 1241 -> 1225, b 1984 -> 2008
+   33.723   leakcam: wb: dim frame R 109 G 114 B 119: the gains r 1225 -> 1241, b 2008 -> 1985
+   33.723   leakcam: job: white balance dim: 8 calibration rounds, not grey yet
+   33.723   leakcam: wb: dim -> warm: preset none: learning (gains r 0 b 0); the AWB's last r/b cam0 1207/2011 (4 rounds) cam1 1275/1863 (4 rounds)
+   33.723   leakcam: wb: kept dim r 1241 b 1985
+   33.723   leakcam: job: captured, LEDs, frames 3 / 5, 145.0 / 245.0 ms, LEDs 3444 ms, JPEG 204713 / 317446 B, 7949 ms: t 27034 ms, heap +1163264 B
+   33.723   [I/bl616.sdio] BL616 SDU ready: io port 0x10000, download 1536 B, ports 0/0
+   33.723   [I/bl616.sdio] bound SDIO 424c:0606
+   33.723   [E/sal.skt] not find network interface device by protocol family(2).
+   33.723   [E/sal.skt] SAL socket protocol family input failed, return error -3.
+   33.723   [I/bl616.msg] netdev: started, credit 23
+   33.723   [I/WLAN.dev] WLAN device sta registered as phy0-sta
+   33.723   [I/WLAN.dev] wlan init success
+   33.723   [I/WLAN.lwip] eth device init ok name:wlan0
+   33.723   [I/bl616.wifi] station 7c:3e:82:62:b1:49
+   33.723   [I/bl616.msg] vchan: started, credit 3
+   33.723   [I/bl616.wifi] link 0 -> 1 (, channel 0, 0 dBm)
+   33.723   [I/bl616.wifi] link 1 -> 2 (VK, channel 11, 0 dBm)
+   33.723   [I/WLAN.mgnt] wifi connect success ssid:
+   33.723   [I/WLAN.lwip] Got IP address : 192.168.1.222
+   33.723   leakcam: job: sent,sent,n=-1,c=60 (rtc, slot 1900): status 200, upload + answer 572 ms, total 8625 ms: {"cams":["mock","mock"],"checkin":60,"next":-1}
+   33.723   : t 27711 ms, heap +1163264 B
+   33.723   leakcam: job: done: t 27712 ms, heap +1163264 B
+   33.723   [I/bl616.wifi] link 2 -> 1 (, channel 0, 0 dBm)
+   33.723   [I/bl616.wifi] link 1 -> 2 (VK, channel 11, 0 dBm)
+   33.723   [I/WLAN.mgnt] wifi connect success ssid:
+   33.723   [I/WLAN.lwip] Got IP address : 192.168.1.222
+   41.943 check 2
+   41.943   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,1900
+   41.943   leakcam: job: check: t 32421 ms, heap +1163264 B
+   41.943   dump dev(0)chn(1) failed.
+   41.943   dump dev(1)chn(1) failed.
+   41.943   dump dev(0)chn(1) failed.
+   41.943   dump dev(1)chn(1) failed.
+   41.943   leakcam: job: flicker: cam0 steady 0 Hz 0.0 % (mean 15) in 404 ms
+   41.943   leakcam: job: flicker: cam1 steady 0 Hz 0.0 % (mean 10) in 404 ms
+   41.943   leakcam: job: net cam0: white balance ddmwwwwwm, exposure ddmnnnlnm, facing 000000200, LEDs 100 % (1636 us)
+   41.943   leakcam: job: net cam1: white balance dssssssss, exposure dnbnnnbnn, facing 000000100, LEDs 0 % (1602 us)
+   41.943   leakcam: job: light cam0: probe 145.0 ms (flicker rc 0), brightest block 139, kinds mmmmmmmmmmmm, lamps 200, main dim
+   41.943   leakcam: job: light cam1: probe 245.0 ms (flicker rc 0), brightest block 156, kinds mmmmmmmmmmmm, lamps 300, main dim
+   41.943   leakcam: wb: warm -> dim: preset kept (gains r 1241 b 1985); the AWB's last r/b cam0 1409/1502 (4 rounds) cam1 1409/1502 (4 rounds)
+   41.943   leakcam: wb: dim frame R 111 G 106 B 100: the gains r 1241 -> 1224, b 1985 -> 2022
+   41.943   leakcam: wb: dim frame R 110 G 117 B 122: the gains r 1224 -> 1245, b 2022 -> 1994
+   41.943   leakcam: wb: dim frame R 119 G 113 B 108: the gains r 1245 -> 1225, b 1994 -> 2021
+   41.943   leakcam: wb: dim frame R 110 G 117 B 123: the gains r 1225 -> 1245, b 2021 -> 1989
+   41.943   leakcam: wb: dim frame R 119 G 113 B 108: the gains r 1245 -> 1225, b 1989 -> 2017
+   41.943   leakcam: wb: dim frame R 110 G 117 B 123: the gains r 1225 -> 1245, b 2017 -> 1986
+   41.943   leakcam: wb: dim frame R 119 G 113 B 108: the gains r 1245 -> 1225, b 1986 -> 2016
+   41.943   leakcam: wb: dim frame R 110 G 117 B 122: the gains r 1225 -> 1245, b 2016 -> 1987
+   41.943   leakcam: wb: dim frame R 119 G 113 B 108: the gains r 1245 -> 1225, b 1987 -> 2016
+   41.943   leakcam: wb: dim frame R 110 G 117 B 122: the gains r 1225 -> 1244, b 2016 -> 1986
+   41.943   leakcam: wb: dim frame R 119 G 113 B 108: the gains r 1244 -> 1224, b 1986 -> 2015
+   41.943   leakcam: wb: dim frame R 110 G 117 B 122: the gains r 1224 -> 1244, b 2015 -> 1986
+   41.943   leakcam: wb: dim frame R 119 G 113 B 108: the gains r 1244 -> 1224, b 1986 -> 2015
+   41.943   leakcam: wb: dim frame R 110 G 117 B 122: the gains r 1224 -> 1244, b 2015 -> 1986
+   41.943   leakcam: wb: dim frame R 119 G 113 B 108: the gains r 1244 -> 1224, b 1986 -> 2015
+   41.943   leakcam: wb: dim frame R 110 G 117 B 122: the gains r 1224 -> 1244, b 2015 -> 1986
+   41.943   leakcam: job: white balance dim: 8 calibration rounds, not grey yet
+   41.943   leakcam: wb: dim -> warm: preset kept (gains r 1054 b 2332); the AWB's last r/b cam0 1198/2039 (0 rounds) cam1 1287/1852 (0 rounds)
+   41.943   leakcam: wb: kept dim r 1244 b 1986
+   41.943   leakcam: wb: kept warm r 1054 b 2332
+   41.943   leakcam: job: captured, LEDs, frames 5 / 5, 163.0 / 252.0 ms, LEDs 2579 ms, JPEG 219041 / 322415 B, 3315 ms: t 35736 ms, heap +1384448 B
+   41.943   [I/ntp] Get local time from NTP server: Sun Dec 20 19:02:23 2026
+   41.943   leakcam: job: sent,sent,n=-1,c=60 (rtc, slot 1900): status 200, upload + answer 211 ms, total 3624 ms: {"cams":["mock","mock"],"checkin":60,"next":-1}
+   41.943   : t 36044 ms, heap +1384448 B
+   41.943   leakcam: job: done: t 36045 ms, heap +1384448 B
+   50.211 check 3
+   50.211   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,1900
+   50.211   leakcam: job: check: t 40654 ms, heap +1384448 B
+   50.211   dump dev(0)chn(1) failed.
+   50.211   dump dev(1)chn(1) failed.
+   50.211   dump dev(0)chn(1) failed.
+   50.211   dump dev(1)chn(1) failed.
+   50.211   leakcam: job: flicker: cam0 steady 0 Hz 0.0 % (mean 15) in 404 ms
+   50.211   leakcam: job: flicker: cam1 steady 0 Hz 0.0 % (mean 11) in 404 ms
+   50.211   leakcam: job: net cam0: white balance ddmwwwwww, exposure ddmnnnbnm, facing 000000200, LEDs 0 % (1641 us)
+   50.211   leakcam: job: net cam1: white balance mssssssss, exposure dnbnnnbnn, facing 000000100, LEDs 0 % (1606 us)
+   50.211   leakcam: job: light cam0: probe 163.0 ms (flicker rc 0), brightest block 147, kinds mmmmmmmmmmmm, lamps 200, main dim
+   50.211   leakcam: job: light cam1: probe 252.0 ms (flicker rc 0), brightest block 158, kinds mmmmmmmmmmmm, lamps 300, main dim
+   50.211   leakcam: wb: warm -> dim: preset kept (gains r 1244 b 1986); the AWB's last r/b cam0 1409/1502 (0 rounds) cam1 1409/1502 (0 rounds)
+   50.211   leakcam: wb: dim frame R 119 G 113 B 108: the gains r 1244 -> 1224, b 1986 -> 2016
+   50.211   leakcam: wb: dim frame R 112 G 116 B 122: the gains r 1224 -> 1237, b 2016 -> 1986
+   50.211   leakcam: wb: dim frame R 119 G 113 B 106: the gains r 1237 -> 1218, b 1986 -> 2029
+   50.211   leakcam: wb: dim frame R 111 G 116 B 122: the gains r 1218 -> 1234, b 2029 -> 1999
+   50.211   leakcam: wb: dim frame R 119 G 113 B 107: the gains r 1234 -> 1217, b 1999 -> 2037
+   50.211   leakcam: wb: dim frame R 111 G 116 B 123: the gains r 1217 -> 1235, b 2037 -> 2002
+   50.211   leakcam: wb: dim frame R 119 G 113 B 107: the gains r 1235 -> 1217, b 2002 -> 2039
+   50.211   leakcam: wb: dim frame R 111 G 116 B 123: the gains r 1217 -> 1235, b 2039 -> 2002
+   50.211   leakcam: wb: dim frame R 119 G 113 B 107: the gains r 1235 -> 1217, b 2002 -> 2039
+   50.211   leakcam: wb: dim frame R 111 G 116 B 123: the gains r 1217 -> 1235, b 2039 -> 2003
+   50.211   leakcam: wb: dim frame R 119 G 113 B 107: the gains r 1235 -> 1217, b 2003 -> 2039
+   50.211   leakcam: wb: dim frame R 111 G 116 B 123: the gains r 1217 -> 1235, b 2039 -> 2002
+   50.211   leakcam: wb: dim frame R 119 G 113 B 107: the gains r 1235 -> 1217, b 2002 -> 2038
+   50.211   leakcam: wb: dim frame R 111 G 116 B 123: the gains r 1217 -> 1235, b 2038 -> 2002
+   50.211   leakcam: wb: dim frame R 119 G 114 B 107: the gains r 1235 -> 1217, b 2002 -> 2039
+   50.211   leakcam: wb: dim frame R 111 G 116 B 123: the gains r 1217 -> 1235, b 2039 -> 2003
+   50.211   leakcam: job: white balance dim: 8 calibration rounds, not grey yet
+   50.211   leakcam: wb: dim -> warm: preset kept (gains r 1054 b 2333); the AWB's last r/b cam0 1196/2076 (0 rounds) cam1 1273/1859 (0 rounds)
+   50.211   leakcam: wb: kept dim r 1235 b 2003
+   50.211   leakcam: wb: kept warm r 1054 b 2333
+   50.211   leakcam: job: captured, LEDs, frames 5 / 5, 163.0 / 252.0 ms, LEDs 2579 ms, JPEG 219410 / 321338 B, 3331 ms: t 43986 ms, heap +1384448 B
+   50.211   leakcam: job: sent,sent,n=-1,c=60 (rtc, slot 1900): status 200, upload + answer 210 ms, total 3616 ms: {"cams":["mock","mock"],"checkin":60,"next":-1}
+   50.211   : t 44269 ms, heap +1384448 B
+   50.211   leakcam: job: done: t 44270 ms, heap +1384448 B
+   58.426 check 4
+   58.426   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,1900
+   58.426   leakcam: job: check: t 48909 ms, heap +1384448 B
+   58.426   dump dev(0)chn(1) failed.
+   58.426   dump dev(1)chn(1) failed.
+   58.426   dump dev(0)chn(1) failed.
+   58.426   dump dev(1)chn(1) failed.
+   58.426   leakcam: job: flicker: cam0 steady 0 Hz 0.0 % (mean 15) in 403 ms
+   58.426   leakcam: job: flicker: cam1 steady 0 Hz 0.0 % (mean 11) in 403 ms
+   58.426   leakcam: job: net cam0: white balance mdmwwwwww, exposure ddmnnnbnn, facing 000000200, LEDs 0 % (1638 us)
+   58.426   leakcam: job: net cam1: white balance dssssssss, exposure dmbnnnbnn, facing 000000100, LEDs 0 % (1636 us)
+   58.426   leakcam: job: light cam0: probe 163.0 ms (flicker rc 0), brightest block 147, kinds mmmmmmmmmmmm, lamps 200, main dim
+   58.426   leakcam: job: light cam1: probe 252.0 ms (flicker rc 0), brightest block 158, kinds mmmmmmmmmmmm, lamps 300, main dim
+   58.426   leakcam: wb: warm -> dim: preset kept (gains r 1235 b 2003); the AWB's last r/b cam0 1409/1502 (0 rounds) cam1 1409/1502 (0 rounds)
+   58.426   leakcam: wb: dim frame R 118 G 113 B 109: the gains r 1235 -> 1219, b 2003 -> 2026
+   58.426   leakcam: wb: dim frame R 111 G 117 B 121: the gains r 1219 -> 1235, b 2026 -> 2002
+   58.426   leakcam: wb: dim frame R 118 G 114 B 107: the gains r 1235 -> 1222, b 2002 -> 2039
+   58.426   leakcam: wb: dim frame R 111 G 117 B 121: the gains r 1222 -> 1238, b 2039 -> 2016
+   58.426   leakcam: wb: dim frame R 118 G 114 B 108: the gains r 1238 -> 1224, b 2016 -> 2048
+   58.426   leakcam: wb: dim frame R 111 G 116 B 122: the gains r 1224 -> 1240, b 2048 -> 2019
+   58.426   leakcam: wb: dim frame R 118 G 114 B 108: the gains r 1240 -> 1226, b 2019 -> 2050
+   58.426   leakcam: wb: dim frame R 112 G 116 B 122: the gains r 1226 -> 1241, b 2050 -> 2020
+   58.426   leakcam: wb: dim frame R 118 G 114 B 108: the gains r 1241 -> 1226, b 2020 -> 2050
+   58.426   leakcam: wb: dim frame R 112 G 116 B 122: the gains r 1226 -> 1241, b 2050 -> 2019
+   58.426   leakcam: wb: dim frame R 118 G 114 B 108: the gains r 1241 -> 1226, b 2019 -> 2050
+   58.426   leakcam: wb: dim frame R 112 G 116 B 122: the gains r 1226 -> 1241, b 2050 -> 2020
+   58.426   leakcam: wb: dim frame R 118 G 114 B 108: the gains r 1241 -> 1226, b 2020 -> 2051
+   58.426   leakcam: wb: dim frame R 112 G 116 B 122: the gains r 1226 -> 1241, b 2051 -> 2021
+   58.426   leakcam: wb: dim frame R 118 G 114 B 108: the gains r 1241 -> 1226, b 2021 -> 2051
+   58.426   leakcam: wb: dim frame R 112 G 116 B 122: the gains r 1226 -> 1241, b 2051 -> 2020
+   58.426   leakcam: job: white balance dim: 8 calibration rounds, not grey yet
+   58.426   leakcam: wb: dim -> warm: preset kept (gains r 1054 b 2334); the AWB's last r/b cam0 1207/2073 (0 rounds) cam1 1268/1888 (0 rounds)
+   58.426   leakcam: wb: kept dim r 1241 b 2020
+   58.426   leakcam: wb: kept warm r 1054 b 2334
+   58.426   leakcam: job: captured, LEDs, frames 5 / 5, 163.0 / 252.0 ms, LEDs 2580 ms, JPEG 220476 / 322239 B, 3342 ms: t 52251 ms, heap +1384448 B
+   58.426   leakcam: job: sent,sent,n=-1,c=60 (rtc, slot 1900): status 200, upload + answer 223 ms, total 3628 ms: {"cams":["mock","mock"],"checkin":60,"next":-1}
+   58.426   : t 52537 ms, heap +1384448 B
+   58.426   leakcam: job: done: t 52538 ms, heap +1384448 B

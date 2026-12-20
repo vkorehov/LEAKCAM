@@ -193,3 +193,57 @@ int http_post_answer(const char *host, const char *port, const char *path, const
     close(fd);
     return status;
 }
+
+int http_get_stream(const char *host, const char *port, const char *path, const char *extra,
+                    int (*sink)(const void *p, size_t n, void *ctx), void *ctx, size_t *len, int connect_s)
+{
+    static char buf[16 * 1024];                     /* one user of it: the image's download */
+    *len = 0;
+    int fd = connect_until(host, port, connect_s);
+    if (fd < 0)
+        return -1;
+    int n = snprintf(buf, sizeof(buf), "GET %s HTTP/1.1\r\nHost: %s:%s\r\n%s%sConnection: close\r\n\r\n", path, host,
+                     port, extra, *extra ? "\r\n" : "");
+    if (n <= 0 || n >= (int)sizeof(buf) || send_all(fd, buf, (size_t)n) != 0) {
+        close(fd);
+        return -2;
+    }
+    size_t got = 0;                                 /* the headers: read until their empty line */
+    char *end = NULL;
+    while (!end && got < sizeof(buf) - 1) {
+        ssize_t k = recv(fd, buf + got, sizeof(buf) - 1 - got, 0);
+        if (k <= 0)
+            break;
+        got += (size_t)k;
+        buf[got] = 0;
+        end = strstr(buf, "\r\n\r\n");
+    }
+    if (!end || got < 12 || strncmp(buf, "HTTP/1.", 7)) {
+        close(fd);
+        return -2;
+    }
+    int status = atoi(buf + 9);
+    if (status != 200) {
+        close(fd);
+        return status;
+    }
+    *end = 0;
+    const char *cl = strstr(buf, "Content-Length: ");
+    if (!cl) {
+        close(fd);
+        return -2;
+    }
+    *len = (size_t)strtoul(cl + 16, NULL, 10);
+    size_t have = got - (size_t)(end + 4 - buf), done = 0;
+    int rc = have ? sink(end + 4, have, ctx) : 0;
+    done = have;
+    while (rc == 0 && done < *len) {
+        ssize_t k = recv(fd, buf, sizeof(buf), 0);
+        if (k <= 0)
+            break;
+        rc = sink(buf, (size_t)k, ctx);
+        done += (size_t)k;
+    }
+    close(fd);
+    return rc == 0 && done == *len ? 200 : -3;
+}

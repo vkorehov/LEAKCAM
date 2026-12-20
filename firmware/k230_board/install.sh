@@ -255,7 +255,7 @@ if line not in s:
     open(p, 'w').write(s.replace(a, a + line))
 PY
 
-# /dev/ota (DESIGN.md 5.3.7, 2026-11-06): the A/B image update on SPI NAND, the slot and record writer.
+# /dev/otaslot (DESIGN.md 5.3.7, 2026-11-06): the A/B image update on SPI NAND, the slot and record writer.
 OTA=$RTT/drivers/extdrv/ota_nand
 rm -rf "$OTA"; mkdir -p "$OTA"
 cp "$HERE"/rtsmart/drivers/ota_nand/* "$OTA/"
@@ -625,7 +625,7 @@ A=$SDK/src/applications
 rm -rf "$A/leakcam"; mkdir -p "$A/leakcam/src"
 cp "$HERE/../k230_app/rtsmart/Makefile" "$HERE/../k230_app/rtsmart/rom_c.py" "$A/leakcam/"
 cp "$HERE/../k230_app/rtsmart/Kconfig.app" "$A/leakcam/Kconfig"
-cp "$HERE"/../k230_app/*.c "$HERE"/../k230_app/*.h "$HERE/k230_link.h" "$HERE/rtsmart/drivers/sys_stat/sys_stat.h" \
+cp "$HERE"/../k230_app/*.c "$HERE"/../k230_app/*.cc "$HERE"/../k230_app/*.kmodel "$HERE"/../k230_app/*.h "$HERE/k230_link.h" "$HERE/rtsmart/drivers/sys_stat/sys_stat.h" "$HERE/rtsmart/drivers/ota_nand/ota_nand.h" \
    "$A/leakcam/src/"
 mkdir -p "$A/leakcam/src/third_party" && cp -r "$HERE/../k230_app/third_party/opus" "$A/leakcam/src/third_party/"
 # the program's version, as the BL616's (version_gen.cmake): firmware/VERSION + the commit (+ -dirty-<UTC> with

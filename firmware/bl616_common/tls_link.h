@@ -22,5 +22,9 @@
 bool tls_link_start(int fd);
 int tls_link_send(const void *buf, size_t len);   /* the bytes sent, < 0 an error */
 int tls_link_recv(void *buf, size_t len);         /* the bytes read, 0 the end, < 0 an error */
+/* a held answer (the check-in the server holds, DESIGN.md 5.3.12): with go set, a receive that times out on the socket
+ * (SO_RCVTIMEO) is waited on again for as long as go() says; when it says stop, tls_link_recv() returns < 0. NULL:
+ * a timeout is an error again */
+void tls_link_hold(bool (*go)(void));
 void tls_link_end(void);                          /* close_notify, everything freed */
 #endif

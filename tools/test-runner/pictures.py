@@ -118,7 +118,7 @@ def fetch(dev, tmp, before=None):
 
 
 SIM = "/sdcard/leakcam/sim"
-SIM_KEYS = ("lit", "target", "tmax", "ledpct", "stack")
+SIM_KEYS = ("lit", "target", "tmax", "ledpct", "stack", "afstep", "afmerge", "af")   # no key may end in another (2026-12-20: `afstack=3` read as stack=3 here and in job.c, renamed afmerge)
 
 
 def sim_tokens(fd, setting):

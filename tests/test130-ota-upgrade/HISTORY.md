@@ -36,6 +36,25 @@ running, as 27-29 s on 2026-11-06), no offer after it. The image moved back to i
 
 ## Obstacles
 
+- 2026-12-20: the K230 writer's first run from a program failed: `[E/ota] ota: NOR boot mode not implemented yet`,
+  `To initialize device:ota failed`, our ioctl refused -> Canaan's SDK has its own device named `ota`
+  (kernel components/ota/ota.c), registered first; our driver's registration under the same name failed without a
+  word and `/dev/ota` was Canaan's (msh `ota_records` and `ota_file` call the driver's functions, not the device, so
+  they worked) -> ours is `/dev/otaslot`, and a failed registration is printed (ota_nand.c).
+- 2026-12-20: the K230's printed version stayed the old one in the first console capture after a flash -> the
+  BL616's second USB port still held text from before the flash; the check-in's `kver` showed the new build. Read
+  the version from `kver` (the K230's STATUS), not from a console capture's first lines.
+- 2026-12-20: the full firmware was offered at every check-in (7 times, 19:23-19:29 UTC) and never taken, the board
+  on battery with no cable -> found by comparing with the cat feeder's server: the boards' mbedTLS receive buffer is
+  4096 B (mTLS since 2026-11-10) and Go sends the image in records of up to 16 KB; the last proven upgrade
+  (2026-11-06) was before mTLS -> server/main.go `SmallWrites` (records of 2048 B at most, the feeder's fix) for
+  `GET /v1/images/bl616_full` -> with it the next offer was taken: 0.6+g0885cf8-dirty-202612201335 ->
+  ...201921, reported 19:32:29 UTC (boots 877 -> 879, 2 switches), no cable.
+- 2026-12-20: how the .xz is made was written nowhere -> read from the old image's header (CRC32 check, LZMA2
+  properties 0x06) and bl616_setup/ota.c (`xz_dec_init(XZ_DYNALLOC, 1 << 15)`): `xz -k --check=crc32
+  --lzma2=dict=32KiB bl616_full.bin`, then both files into the server's `images` folder under temporary names and
+  renamed (a half-copied file would be offered with a wrong checksum).
+
 - 2026-11-06, the fourth offer upgraded (27 s offer to running) but the check-in said `sw 1` for two switches: the
   setup firmware's switch back after the unpack (ota.c) called slot_switch() without metrics_switch(). Fixed in
   84a2007, `sw 2` since.

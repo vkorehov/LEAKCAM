@@ -76,6 +76,8 @@ type Device struct {
 	Pending []Pending `json:"pending"`
 	// its pictures and videos on the server, newest first (the app lists them as links)
 	Media []MediaItem `json:"media"`
+	// each camera's lens as its last check said (lens.go, DESIGN.md 5.3.31): the dirty percentage, -1 none yet
+	Lens [Cameras]Lens `json:"lens"`
 }
 
 // MetricKeys: the check-in's metrics (firmware/bl616_common/metrics.c, DESIGN.md 5.3.10); kept only these, by type
@@ -292,17 +294,42 @@ func poll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	th := deviceThresholdsLocked(id)
-	ans := map[string]any{"stream": 0, "checkin": iv.Checkin, "leakcheck": iv.LeakCheck, "probe_mv": th.ProbeMV, "humid": th.Humid}
+	ans := map[string]any{"stream": 0, "hold": HoldS, "checkin": iv.Checkin, "leakcheck": iv.LeakCheck, "probe_mv": th.ProbeMV, "humid": th.Humid}
 	msgs := checkInAlerts(id, in, ans)
 	in.Told = ans["checkin"].(int) // the 5-min wake mode's own interval, when in it
 	seen[id] = in
+	// nothing for the board but the settings it already has: a check-in with ?wait= is held (stream.go)
+	quiet := quietAnswer(ans) && settingsLocked(id) == toldSet[id]
+	toldSet[id] = settingsLocked(id)
 	mu.Unlock()
 	go notify(msgs)
+	version := ""
+	if in.Image == "full" {
+		version = in.Version
+	}
+	if wait := waitOf(r); quiet && wait > 0 {
+		if !hold(r, id, version, wait) {
+			return // the board is gone
+		}
+		mu.Lock()
+		iv, th = deviceIntervalsLocked(id), deviceThresholdsLocked(id)
+		ans["checkin"], ans["leakcheck"], ans["probe_mv"], ans["humid"] = iv.Checkin, iv.LeakCheck, th.ProbeMV, th.Humid
+		paceLocked(id, ans)
+		if now, ok := seen[id]; ok {
+			now.Told = ans["checkin"].(int)
+			seen[id] = now
+		}
+		toldSet[id] = settingsLocked(id)
+		mu.Unlock()
+	}
 	// an upgrade only to a full firmware that said its version: the setup firmware is changed by wire only
 	if in.Image == "full" {
 		if im, ok := image("bl616_full", "full"); ok && im.Version != in.Version {
 			ans["full"], ans["full_sha"], ans["full_size"] = im.Version, im.SHA, im.Size
 			ans["xz_sha"], ans["xz_size"] = im.XzSHA, im.XzSize
+			mu.Lock()
+			offered[id] = im.Version
+			mu.Unlock()
 			log.Printf("%s: full %s -> %s offered", id, in.Version, im.Version)
 		}
 	}
@@ -368,7 +395,33 @@ func images(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	http.ServeFile(w, r, imageDir+"/"+name+".xz")
+	http.ServeFile(SmallWrites{w}, r, imageDir+"/"+name+".xz")
+}
+
+// RecordMax: the most plaintext one TLS record to a board may carry. The boards' mbedTLS receive buffer is 4096 B
+// (CONFIG_MBEDTLS_SSL_MAX_CONTENT_LEN, bl616_full/defconfig); Go sends up to 16 KB a record once a connection is
+// warm, which the board cannot take: the full firmware was offered every minute and never fetched (2026-12-20, the
+// first upgrade since the boards' port became mTLS; the cat feeder's server has the same cap)
+const RecordMax = 2048
+
+// SmallWrites: a ResponseWriter whose body goes out in pieces of RecordMax at most, each flushed
+type SmallWrites struct{ http.ResponseWriter }
+
+func (s SmallWrites) Write(b []byte) (int, error) {
+	done := 0
+	for len(b) > 0 {
+		n := min(len(b), RecordMax)
+		k, err := s.ResponseWriter.Write(b[:n])
+		done += k
+		if err != nil {
+			return done, err
+		}
+		if f, ok := s.ResponseWriter.(http.Flusher); ok {
+			f.Flush()
+		}
+		b = b[n:]
+	}
+	return done, nil
 }
 
 // crash: a board's crash record (firmware/bl616_common/api.c api_crash_target), answered 200 once kept: only then does the
@@ -497,7 +550,7 @@ func deviceInfo(id string) Device {
 	c, ok := seen[id]
 	d := Device{ID: id, LastSeen: -1, Phones: len(phones[id]), BatteryMV: -1,
 		Intervals: deviceIntervalsLocked(id), Thresholds: deviceThresholdsLocked(id), WifiChange: wifiState(id), Pending: pending(id),
-		Media: deviceMedia(id)}
+		Media: deviceMedia(id), Lens: deviceLens(id)}
 	if l, open := leaks[id]; open {
 		d.Leak = &l
 	}

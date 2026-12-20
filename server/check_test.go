@@ -76,10 +76,21 @@ func upload(t *testing.T, s *httptest.Server, slot string, cam0, cam1 []byte) ch
 // uploadAt: a check whose pictures the board took at `taken` (X-Taken)
 func uploadAt(t *testing.T, s *httptest.Server, slot string, cam0, cam1 []byte, taken time.Time) checkAnswer {
 	t.Helper()
+	return uploadShotAt(t, s, slot, cam0, cam1, taken, TestShot)
+}
+
+// uploadShot: a check with this shot line for camera 0
+func uploadShot(t *testing.T, s *httptest.Server, slot string, cam0, cam1 []byte, shot string) checkAnswer {
+	t.Helper()
+	return uploadShotAt(t, s, slot, cam0, cam1, time.Now(), shot)
+}
+
+func uploadShotAt(t *testing.T, s *httptest.Server, slot string, cam0, cam1 []byte, taken time.Time, shot string) checkAnswer {
+	t.Helper()
 	req, _ := http.NewRequest(http.MethodPost, s.URL+"/v1/devices/"+TestID+"/check", bytes.NewReader(append(append([]byte{}, cam0...), cam1...)))
 	req.Header.Set("X-Cam0-Length", strconv.Itoa(len(cam0)))
 	req.Header.Set("X-Taken", strconv.FormatInt(taken.UnixMilli(), 10))
-	req.Header.Set("X-Cam0-Shot", TestShot)
+	req.Header.Set("X-Cam0-Shot", shot)
 	if slot != "" {
 		req.Header.Set("X-Slot", slot)
 	}

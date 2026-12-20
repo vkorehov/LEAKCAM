@@ -457,6 +457,17 @@ Measured tops to keep in mind (details in the tests):
   hides mis-sampling as zeros with "0 errors") (test017).
 - NAND program 4.6-5.0 MB/s and erase 2.46 ms/128 KiB are chip-limited; UFFS tops out ~2.1 MB/s write, 12.7-14.4 MB/s
   read (test011, test017).
+- **K230 flashing uses our own burn loader** (firmware/k230_board/burn_loader.sh, flash_nand.sh; test005 HISTORY
+  2026-12-20, a day lost). Rules from it: (1) a U-Boot gadget that replaces another USB device (the ROM's) must stay
+  off the bus long enough for the host to see it (300 ms; U-Boot's 20 us made the loader enumerate at FULL speed on
+  the bench host, which cut spare-area records mid-way and hid the loader from the flasher on another virtual hub);
+  check `journalctl -k` for "not running at top speed" when a USB tool misbehaves; (2) UFFS tags go into the
+  KERNEL's spare layout (W25N02KV: 12 bytes from offset 4 of each 16), not U-Boot's (offset 2), else both file
+  systems mount empty; (3) the flasher sends the part's flag only to a loader that answers version 1; (4) a burn
+  loader has no DDR: memory from the device tree; (5) every flash step must show its own end in the log (the flasher
+  exits 0 when it never finds the loader), and the loader reads every written page back; (6) the BL616 forwards the
+  K230's UART1 in `k230 usbboot` too (k230_session_listen), so the loader's console is on /dev/ttyACM1: read it
+  first when a flash fails. Whole image 30 s (erase 8, write 20).
 - Flashing: erase 0..248 MB before writing (the loader leaves stale blocks that break UFFS); `k230_flash_cli` exits 0
   on failure - match `^(Write|Erase) .* failed`. Whole K230 image ~25 s, BL616 4 s; production ~45 s/board (test005,
   test007, test019).
@@ -570,6 +581,13 @@ Measured tops to keep in mind (details in the tests):
   chunked end marker (the server would read it as data).
  drain (dump with timeout 0) before a probe; judge "lit" frames by pts
   (>= probe pts + 1.5 periods), not by frame counts (a part-lit frame passes the brightness band).
+- **No second native frame while one is held** (tests/test159, test163): the channel's 2 NV12 output buffers = one
+  held + one the ISP's; a dump then times out. Work on a second frame = copy the held one to plain memory (7.6 MB),
+  release it, take the next, write the result into a fresh dumped frame (vicap_cap.c cap_focus_begin / add / end).
+- **Sim tokens: no key may end in another** (`afstack=3` was read as `stack=3` by job.c's strstr and the runner's
+  regex, 2026-12-20): the merge token is `afmerge=`.
+- **Search loops written on the host are 30-50 times slower on the K230** (afmerge's fit: 0.1 s host, 4.4 s board):
+  time every new image-wide loop on the board, in the step's log line, before calling it done.
 - **IR LEDs add nothing through the IR-cut lenses** (same exposure: room 67 / IR 68 / white+IR 96): IR off.
 - **Bridge end = station leaves:** wifi_link_stop() alone left the station associated for a gone K230 ("sdio2 not
   ready"); the next own check-in got a stale lease and no TCP (0x15), 3 = setup firmware. wifi_link_sta_leave() with it.
@@ -627,3 +645,28 @@ Measured tops to keep in mind (details in the tests):
 - **After the leak alert** the app opens on that board's leak panel with its pictures and video (DESIGN.md 5.3.13).
 - **Media IDs** `<device>-<unix s>-p1..p4|v1`: the server makes them per capture, the board uploads under them, the
   push lists them, the app's gallery fetches `GET /v1/media/<id>` (DESIGN.md 5.3.13).
+
+## 17. OTA of the BL616 full firmware (tests/test130, 2026-12-20)
+
+- The server sends the image in TLS records of 2048 B at most (server/main.go `SmallWrites`): the boards' mbedTLS
+  receive buffer is 4096 B and Go sends up to 16 KB a record. Without it the board is offered the image at every
+  check-in and never takes it, with nothing in the server's log. The cat feeder's server has the same cap.
+- The image for the server: `xz -k --check=crc32 --lzma2=dict=32KiB bl616_full.bin` (the setup firmware's unpacker
+  has a 32 KiB dictionary), copied under temporary names and renamed when whole. The running image plus the .xz
+  must fit slot 0's 2 MB (1236352 + 679024 B fitted).
+- An offered image that is not taken within two check-ins is a fault to look into at once, not something to wait on.
+
+## 18. K230 image over the air and the held check-in (2026-12-20, tests/test130, test165; DESIGN.md 5.3.7, 5.3.12)
+
+- Our NAND slot writer is `/dev/otaslot`: Canaan's SDK registers its own `ota` device first, and a second
+  registration of the name fails silently. A kernel device's name is checked against `list_device` of the stock image.
+- The slot's commit ioctl verifies the image itself (length, read-back SHA-256 against the K230 header): no caller
+  can switch to an image the SPL refuses.
+- The K230 asks for its image at the end of every leak check, before the last `DONE` (the BL616 ends the bridge
+  with it); the server's image is the SDK's `images/opensbi/opensbi_rtt_system.bin` as `k230_rtt.bin`.
+- Only a power-up boots a new slot: on USB the K230 asks the BL616 with `RESTART`.
+- Server code that waits (a held check-in) never calls a function that takes the server's lock while holding it
+  (`image()` does): the first held check-in of a real board locked the whole server; the Go tests had no image file.
+- A held check-in has its own deadline on the board (the hold + 10 s), else a dead server is never a missed check-in.
+- The app Makefile of the K230 program tracks no header dependencies: install.sh copies every source, so all
+  objects rebuild; never build it from an SDK tree edited in place.

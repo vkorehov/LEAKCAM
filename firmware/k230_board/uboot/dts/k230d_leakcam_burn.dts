@@ -1,0 +1,54 @@
+/* LEAKCAM burn loader: U-Boot started by the K230 boot ROM over USB (k230_flash_cli --custom-loader), runs in
+ * the chip's SRAM and writes the SPI NAND. Canaan's burn tool board with two changes for this board:
+ * the console on UART1 at the BL616 link's rate (the BL616 shows it on /dev/ttyACM1; UART0 cannot be read on
+ * rev 1), and the NAND timing of the product's SPL and kernel. Built by burn_loader.sh, used by flash_nand.sh;
+ * the write of parts with spare bytes: kburn_oob.py. */
+#include "k230_burntool_base.dtsi"
+
+/ {
+	model = "LEAKCAM K230D burn loader";
+
+	aliases {
+		uart1 = &serial1;
+	};
+
+	chosen {
+		stdout-path = "uart1:2000000n8";
+	};
+};
+
+/* 100 MHz (the clock divider 1/1, set by the ns16550 patch in install.sh): 2 Mbaud = 3 + 2/16 with the fraction */
+&serial1 {
+	status = "okay";
+	u-boot,dm-pre-reloc;
+	clocks = <&def_100mhz>;
+};
+
+&pins {
+	pinctrl-single,pins = <
+		(IO0 ) ( 1<<SEL | 0<<SL | BANK_VOLTAGE_IO0_IO1 <<MSC | 1<<IE | 1<<OE | 1<<PU | 0<<PD | 2<<DS | 0<<ST ) // boot
+		(IO1 ) ( 1<<SEL | 0<<SL | BANK_VOLTAGE_IO0_IO1 <<MSC | 1<<IE | 1<<OE | 1<<PU | 0<<PD | 2<<DS | 0<<ST ) // boot1
+		(IO40) ( 1<<SEL | 0<<SL | BANK_VOLTAGE_IO38_IO49<<MSC | 0<<IE | 1<<OE | 0<<PU | 0<<PD | 7<<DS | 1<<ST ) // UART1_TXD -> BL616 GPIO22/RXD
+		(IO41) ( 1<<SEL | 0<<SL | BANK_VOLTAGE_IO38_IO49<<MSC | 1<<IE | 0<<OE | 0<<PU | 0<<PD | 7<<DS | 1<<ST ) // UART1_RXD <- BL616 GPIO21/TXD
+	>;
+};
+
+/* U16 W25N02KV: 50 MHz, rx-sample-delay 6 ns = 5 x 1.25 ns, as k230d_leakcam.dts (tests/test017) */
+&spi0 {
+	status = "okay";
+	rx-sample-delay-ns = <6>;
+	spi-flash@0 {
+		compatible = "spi-nand";
+		reg = <0>;
+		spi-max-frequency = <50000000>;
+		spi-tx-bus-width = <4>;
+		spi-rx-bus-width = <4>;
+		status = "okay";
+		u-boot,dm-pre-reloc;
+		partitions {
+			compatible = "fixed-partitions";
+			#address-cells = <1>;
+			#size-cells = <1>;
+		};
+	};
+};

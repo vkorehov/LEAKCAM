@@ -68,6 +68,16 @@ void usb_full_cmd(const struct link_msg *m)
     }
     if (capture_cmd(m))                  /* WIFI, SENT: the pictures for the server */
         return;
+    if (!strcmp(m->cmd, "RESTART")) {    /* the K230 wrote a new image into its other slot (DESIGN.md 5.3.7): only a
+                                            power-up boots it. An end asked for: no failure record, no hold on USB */
+        printf("usb: the K230 asks for its restart (%s)%s\r\n", m->args,
+               capture_busy() ? ": not during a capture, it asks again after its next check" : "");
+        if (capture_busy())
+            return;
+        usb_full_again();
+        k230_session_stop("the K230's new image");
+        return;
+    }
     if (strcmp(m->cmd, "USB"))
         return;
     char line[LINK_MAX_LINE];

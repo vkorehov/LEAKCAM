@@ -22,12 +22,20 @@
 #include "rtc_clock.h"
 #include "switch_to_setup.h"
 #include "thresholds.h"
+#include "usb_power.h"
 #include "wifi_check.h"
 
 #define CHECKIN_S      3600                     /* until the server says otherwise (DESIGN.md 5.3.12: 60 min) */
 #define CHECKIN_MIN_S  5
 #define CHECKIN_MAX_S  3600
 #define MISSED_MAX  3                        /* presence lost after this many failed check-ins in a row */
+/* the held check-in on USB power (DESIGN.md 5.3.12 "Commands at once on USB power"): the check-in asks the server to
+ * hold its answer up to the answer's own "hold" s, and the next one starts HELD_GAP_S after it, so what the server has
+ * for the board arrives within seconds instead of at the next interval. On battery nothing changes */
+#define HOLD_MAX_S     50
+#define HELD_GAP_S     1
+#define HOLD_LATE_S    10                    /* no answer this long after the hold's end: the check-in failed */
+#define HELD_MIN_S     5                     /* held runs never start closer than this: a server that does not hold */
 
 static uint32_t checkin_s = CHECKIN_S;
 static enum wifi_check_state last = WIFI_CHK_IDLE;
@@ -38,6 +46,24 @@ static volatile bool busy;                   /* a check-in running or asked (pre
  * dropped as "answered by it", also when it came after the server's answer (a `presence now` 1.4 s after the last
  * one: no check-in for 20 s, tests/test109 2026-11-10; the Wi-Fi change's "reported now" from inside a check-in) */
 static volatile bool again;
+static uint32_t hold_s;                      /* the server's longest hold, from its last answer; 0: none said yet */
+
+/* a held answer is waited for while the board is on USB power and nobody else needs the radio: a leak check or a
+ * capture (the K230's bridge), a check-in asked now */
+static uint32_t hold_from;                   /* rtc s: the running held check-in's start */
+static bool hold_late;                       /* its answer did not come in the hold + HOLD_LATE_S: a failed check-in */
+
+static bool hold_waiting(void)
+{
+    /* a server that died or a connection cut without a reset never answers: without the limit the board waited for
+     * good and never counted a missed check-in (the bench, 2026-12-20: the server locked up, the board held 3 min
+     * until the server's restart closed the connection) */
+    if (hold_from && rtc_clock_s() - hold_from > hold_s + HOLD_LATE_S) {
+        hold_late = true;
+        return false;
+    }
+    return usb_present() && !capture_busy() && !leak_check_busy() && !again;
+}
 static TaskHandle_t task;
 
 static void no_progress(enum wifi_check_state st, uint16_t detail)
@@ -135,7 +161,21 @@ static void check_in(void)
     /* the network it is on, for the app (an SSID is not secret; the passphrase never leaves the board) */
     struct wifi_check_target t;
     api_poll_target(&t, path, ssid, sl, body, sizeof(body));
+    if (hold_s > 0 && hold_waiting()) {      /* held: the server answers when it has something, or after hold_s */
+        size_t at = strlen(path);
+        if (snprintf(path + at, sizeof(path) - at, "&wait=%lu", (unsigned long)hold_s) >= (int)(sizeof(path) - at))
+            vAssertCalled();                 /* API_PATH_CAP: a build-time mistake */
+        t.waiting = hold_waiting;
+        hold_from = rtc_clock_s();
+        hold_late = false;
+    }
     last = wifi_check_run(ssid, sl, psk, ps ? pl : 0, &t, NULL, no_progress, &last_detail);
+    hold_from = 0;
+    if (hold_late && last == WIFI_CHK_INTERNET) {
+        printf("presence: no answer %u s after the hold's end: a failed check-in\r\n", HOLD_LATE_S);
+        last = WIFI_CHK_NO_INTERNET;
+        last_detail = 0;
+    }
     last_ms = (uint32_t)bflb_mtimer_get_time_ms();
     /* the server drives both intervals (DESIGN.md 5.3.12): "checkin", "leakcheck"; the clock comes with every answer's
      * X-Time header (wifi_check.c) */
@@ -144,6 +184,8 @@ static void check_in(void)
         checkin_s = (uint32_t)v;
         metrics_intervals_set(checkin_s, 0);   /* kept across a reset */
     }
+    if ((v = last == WIFI_CHK_INTERNET ? answer_value(body, "hold") : -1) >= 0)
+        hold_s = v > HOLD_MAX_S ? HOLD_MAX_S : (uint32_t)v;
     if ((v = last == WIFI_CHK_INTERNET ? answer_value(body, "leakcheck") : -1) > 0)
         leak_check_every((uint32_t)v);
     /* the leak thresholds (thresholds.h): in flash when changed, the probe's comparator re-armed */
@@ -202,8 +244,14 @@ static void presence_task(void *arg)
         while (capture_busy() || leak_check_busy())
             vTaskDelay(pdMS_TO_TICKS(100));
         climate_read("check-in");          /* first, before the radio warms anything (DESIGN.md 5.3.15) */
+        uint32_t began = rtc_clock_s();
         check_in();                        /* on USB and on battery; it needs a stored network */
-        hbn_sleep_checkin_set(rtc_clock_s() + checkin_s);
+        /* on USB power with a server that holds: the next one right after this one's answer (its hold is the wait) */
+        bool next_held = last == WIFI_CHK_INTERNET && hold_s > 0 && usb_present();
+        uint32_t due = rtc_clock_s() + (next_held ? HELD_GAP_S : checkin_s);
+        if (next_held && (int32_t)(began + HELD_MIN_S - due) > 0)
+            due = began + HELD_MIN_S;
+        hbn_sleep_checkin_set(due);
         busy = again;                      /* asked meanwhile: its own check-in next, no sleep before it */
         (void)ulTaskNotifyTake(pdTRUE, 0); /* the count only: `again` holds the request */
     }

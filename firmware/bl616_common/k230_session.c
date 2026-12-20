@@ -37,6 +37,9 @@ static uint8_t rx_ring[RX_RING];
 static volatile uint32_t rx_head, rx_tail, rx_dropped, rx_fifo_err, tx_bytes, tx_fail;
 static struct bflb_device_s *uart0;
 static bool uart_on;
+/* `k230 usbboot`: the link's receiver alone, so what the K230 prints while it is flashed (the burn loader, the SPL)
+ * reaches /dev/ttyACM1; nothing is sent (2026-12-20, tests/test005: the loader's errors could not be read) */
+static volatile bool listening;
 static TaskHandle_t task;
 
 enum state { OFF, BOOT, RUN };
@@ -85,15 +88,16 @@ static void uart_rx_isr(int irq, void *arg)
     portYIELD_FROM_ISR(woken);
 }
 
-static void uart_start(void)
+static void uart_start(bool tx)
 {
     struct bflb_device_s *gpio = bflb_device_get_by_name("gpio");
     struct bflb_uart_config_s cfg = {
-        .baudrate = LINK_BAUD, .direction = UART_DIRECTION_TXRX, .data_bits = UART_DATA_BITS_8,
+        .baudrate = LINK_BAUD, .direction = tx ? UART_DIRECTION_TXRX : UART_DIRECTION_RX, .data_bits = UART_DATA_BITS_8,
         .stop_bits = UART_STOP_BITS_1, .parity = UART_PARITY_NONE, .bit_order = UART_LSB_FIRST,
         .flow_ctrl = UART_FLOWCTRL_NONE, .tx_fifo_threshold = 7, .rx_fifo_threshold = 7,
     };
-    bflb_gpio_uart_init(gpio, PIN_LINK_TX, GPIO_UART_FUNC_UART0_TX);
+    if (tx)
+        bflb_gpio_uart_init(gpio, PIN_LINK_TX, GPIO_UART_FUNC_UART0_TX);
     bflb_gpio_uart_init(gpio, PIN_LINK_RX, GPIO_UART_FUNC_UART0_RX);
     bflb_uart_init(uart0, &cfg);
     rx_head = rx_tail = rx_dropped = rx_fifo_err = tx_bytes = tx_fail = 0;
@@ -120,7 +124,7 @@ static void uart_stop(void)
 
 void link_tx(const char *p, unsigned n)
 {
-    if (!uart_on)
+    if (!uart_on || listening)
         return;
     if (bflb_uart_put(uart0, (uint8_t *)p, n) < 0)
         tx_fail++;
@@ -156,7 +160,7 @@ void link_text(const char *p, unsigned n)
 /* what the host types on the K230 console port (/dev/ttyACM1) */
 void usb_k230_rx(const uint8_t *data, uint32_t len)
 {
-    if (uart_on)
+    if (uart_on && !listening)
         bflb_uart_put(uart0, (uint8_t *)data, len);
 }
 
@@ -244,8 +248,15 @@ static void session_task(void *arg)
     char buf[128];
     for (;;) {
         ulTaskNotifyTake(pdTRUE, state == OFF ? portMAX_DELAY : pdMS_TO_TICKS(10));
-        if (state == OFF)
+        if (state == OFF) {
+            while (listening && rx_tail != rx_head) {       /* `k230 usbboot`: its console, as it comes */
+                unsigned n = 0;
+                for (; n < sizeof(buf) && rx_tail != rx_head; rx_tail = (rx_tail + 1) % RX_RING)
+                    buf[n++] = (char)rx_ring[rx_tail];
+                usb_k230_write(buf, n);
+            }
             continue;
+        }
         unsigned n = 0;
         while (rx_tail != rx_head) {
             buf[n++] = (char)rx_ring[rx_tail];
@@ -340,7 +351,7 @@ void k230_session_start(const char *why, void (*fn)(const struct link_msg *m))
         crash_rec_k230("3V3 did not come up");
         return;
     }
-    uart_start();
+    uart_start(true);
     link_reset();
     level = k230_alive();
     t_run = bflb_mtimer_get_time_ms();
@@ -348,6 +359,19 @@ void k230_session_start(const char *why, void (*fn)(const struct link_msg *m))
     state = BOOT;
     printf("k230: session %s: rails on (3V3 in %lu us), running\r\n", reason, (unsigned long)ramp);
     xTaskNotifyGive(task);
+}
+
+void k230_session_listen(bool on)
+{
+    if (state != OFF)
+        return;
+    if (on && !listening) {
+        uart_start(false);
+        listening = true;
+    } else if (!on && listening) {
+        listening = false;
+        uart_stop();
+    }
 }
 
 void k230_session_stop(const char *why)

@@ -68,6 +68,9 @@ extern float cap_t_max;               /* the longest now: CAP_T_LONG, or the tes
 
 #define CAP_DEFAULT_NODES { 0, 1 }     /* VICAP devices 0 (CSI0) and 1 (CSI2) */
 
+#define CAP_RGB_W 224              /* the probe frame handed to the photographer net (struct cap_cam probe_rgb) */
+#define CAP_RGB_H 168
+
 struct cap_cam {
     unsigned node;                 /* backend's camera handle, see above */
     unsigned slot;                 /* set by the backend: 0 = CSI0 CAM2 (J4), 1 = CSI2 CAM1 (J5) */
@@ -95,6 +98,9 @@ struct cap_cam {
                                     * mean is at least CAP_LAMP_NEAR of the brightest block's. The metering skips them (frame_mean) until the next probe; the white balance's main
                                     * kind does not count them (job.c). DESIGN.md 5.3.21 "The KPU is the photographer",
                                     * step 1 (user 2026-11-19: a lamp facing camera 0 blew out the room) */
+    uint8_t *probe_rgb;            /* the caller's CAP_RGB_H x CAP_RGB_W x 3 bytes (R plane, G plane, B plane) or NULL:
+                                    * cap_ambient() writes the probe frame there, as the ISP gave it (the photographer
+                                    * net's input, photonet.h) */
     struct flicker flk;            /* cap_flicker(): the room's flicker, per block */
     int flk_rc;                    /* ... 0 measured, -1 too dark or no frames */
 };
@@ -138,6 +144,18 @@ typedef void (*cap_frame_fn)(const struct cap_cam *c, const uint8_t *y, const ui
 /* stacking (DESIGN.md 5.3.21): every camera's held frame becomes the mean of itself and the k - 1 frames after it (the
  * same exposure, the LEDs as they are), in place; k <= 1: nothing. 0, -1 when a frame did not come or map */
 int cap_stack_all(struct cap_cam *cams, int n, unsigned k, int timeout_ms);
+/* the focus merge (afmerge.h, DESIGN.md 5.3.31), camera `i` of cams, its frame held by cap_grab_all (the lens at
+ * rest). begin: the held frame is copied to plain memory and given back (the channel's two output buffers give no
+ * second frame while one is held, tests/test159). add: the frame `settle` frames on (the lens was just moved) is laid
+ * onto the copy where it is sharper; `shot` 1, 2: which further position; hint: the expected size of that frame's
+ * picture against the rest one; *taken: blocks taken, fit[3]: scale, dx, dy. end: the copy goes into a new frame of
+ * the camera, held as the shot's frame again. Each 0, or -1: begin - no frame held or no memory (the held frame is
+ * as it was); add - no frame, no map or no fit (the copy is as it was); end - no frame for the picture (the camera
+ * holds none then: no picture of it in this check) */
+int cap_focus_begin(struct cap_cam *cams, int i);
+int cap_focus_add(struct cap_cam *cams, int i, unsigned shot, unsigned settle, float hint, unsigned *taken,
+                  float *fit, int timeout_ms);
+int cap_focus_end(struct cap_cam *cams, int i, int timeout_ms);
 /* every held frame to fn (NULL: none), then released to the stream; 0, -1 when a frame could not be mapped */
 int cap_release_all(struct cap_cam *cams, int n, cap_frame_fn fn, void *ctx);
 /* a video: up to `frames` more frames per camera from the native streams (round-robin, at the rate they come), until

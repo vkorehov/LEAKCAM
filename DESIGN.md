@@ -793,13 +793,27 @@ Not over BLE or USB: the console still prints it at boot and with `crash`, as to
 - **The SPL never read `ota_meta` on NAND** (found 2026-11-06): Canaan's `k230_read_meta_block()` reads it from SD
   only and answers -1 on NAND, so both records were "invalid" and slot A always booted. install.sh patches the SPL to
   read the record's 512 bytes from NAND (its own erase block; a bad one = no record).
-- **Built (2026-11-06), not run:** the BL616 part (server offer and download, ota_fetch.c, ota.c with the xz
-  decoder); the K230 slot writer `/dev/ota` (drivers/ota_nand: the inactive slot by the SPL's rule, bad blocks skipped
-  as the SPL skips them, read-back, the record last; msh `ota_records`, `ota_file <path>` for the bench); the program in
-  the slot's ROMFS (`/app/leakcam`, the SDK's build links the kernel again after the program); the server's
-  `GET /v1/images/k230_rtt` (ETag = the SHA-256 in its K230 header, 304 when current) and
-  `GET /v1/devices/{id}/model` (the device's model or the default, ETag = SHA-256). **Open:** the transport to the
-  K230 (its own Wi-Fi through the BL616's NetHub needs the K230's normal session first) and the model swap on the K230.
+- **The K230 image's update, as built (2026-12-20; user: "do it as a priority, i dont want to hold cable"):**
+  - **Who asks:** the K230 itself, at the end of every leak check, before the check's last `DONE` (the BL616 ends
+    the Wi-Fi bridge with it): `GET /v1/images/k230_rtt` with `If-None-Match: "<the running image's SHA-256>"`
+    (k230_app/ota.c). 304: current, ~50 ms. 200: the image streamed into the other slot. State, not an event: a
+    missed update is found by the next check, and every board keeps itself current with no order from anybody.
+  - **The writer** `/dev/otaslot` (drivers/ota_nand; not `/dev/ota`: Canaan's own components/ota has that name):
+    the inactive slot by the SPL's rule, bad blocks skipped as the SPL skips them. `OTA_IOC_COMMIT` itself checks
+    the slot before the record: the image's length against its K230 header and the payload read back with the
+    SHA-256 the SPL will check; a slot that fails gets no record, so no caller can switch to an image the SPL
+    refuses. `OTA_IOC_RUNNING`: the running image (the slot the records named when the kernel started) and the one
+    the next power-up boots; while they differ no write is taken (the other slot is the running one).
+  - **The switch:** only a power-up boots the new slot. On battery the session ends anyway. On USB power the K230
+    asks with the link frame `RESTART,image` after its `DONE`; the BL616 (usb_full.c) cuts the rails and starts it
+    again at once, with no failure record; not during a capture (the K230 asks again after its next check: the
+    pending slot is state).
+  - **The program** is in the slot's ROMFS (`/app/leakcam`), so kernel and program change and roll back together.
+  - **Server:** `k230_rtt.bin` in LEAKCAM_IMAGES is the SDK build's `images/opensbi/opensbi_rtt_system.bin` (5.9 MB);
+    its ETag is the SHA-256 in its K230 header.
+  - **Open:** a new image whose program fails before its check ends cannot update itself again (the SPL only falls
+    back on a bad checksum): it needs the cable. A slot the SPL refused is not told apart from the running one.
+- The model's own update (`GET /v1/devices/{id}/model`) was retired with 5.3.30: no model goes to the board.
 
 ### 5.3.8 One K230 product program, the same on every power-up (user, 2026-11-05, revised 2026-11-06; tests/test113)
 
@@ -911,6 +925,27 @@ ready at once.
   in at once too (charging at the server and the app within seconds, not at the next 60 s check-in).
 - **Tests.** test046 (the battery at the unplug, within one STATUS), test047 step 5 (the normal job on USB), test131
   (the app's level right after the unplug).
+**Commands at once on USB power: the held check-in (user, 2026-12-20: "on USB power ... always using streaming
+commands from HTTP from server", "it doesnt make sense to poll 1 minute", "on USB i want to have it long polling
+instead of 1 min poll").**
+A board on USB power does not wait for its next check-in to hear from the server: it sends the check-in with
+`?wait=<s>`; the server holds the answer until there is something for the board (a capture asked for, a Wi-Fi
+change, new intervals or thresholds, the wake mode, a new firmware, no user left) or the wait is over (at most 50 s,
+the answer's `"hold"`), and the board checks in again 1 s after the answer. It is the same request and the same
+answer as every check-in, so there is one protocol: the held answer carries only the settings, what waits is
+delivered by the next check-in through the one path that delivers, and a lost answer or a dropped connection only
+delays (state, not events). On battery nothing changes.
+- **Server:** server/stream.go, stream_test.go.
+- **LEAKCAM: the BL616 holds it itself** (bl616_full/presence.c, bl616_common/wifi_check.c `waiting`, tls_link.c
+  `tls_link_hold`). On USB power the K230's bridge is up only for an upload (tests/test143: the bridge and the
+  BL616's own TLS connection do not share the radio), so between uploads the radio is the BL616's: each held
+  check-in is one join, one mTLS request held by the server, one leave. While it waits it asks every 0.5 s whether
+  the radio is needed (a leak check, a capture, a check-in asked now, the cable pulled) and gives the connection up
+  at once: that end is no failure. No answer 10 s after the hold's end is a failed check-in (a dead server must still
+  count as missed). The first idea, the K230 holding the connection and passing the check-in through, was dropped:
+  this needs no K230 code and is the same as the feeder's.
+- **Cat feeder:** its BL616 owns the radio and holds the same way (not built yet).
+
 ### 5.3.12 The full firmware on battery: HBN between events (user, 2026-11-07)
 
 **Since 5.3.30 (decided 2026-11-17): a leak check uploads its pictures and gets its next wake in the answer, handed to the BL616 in `DONE` over the UART; `DONE`'s fields are upload results, not verdicts.**
@@ -1635,6 +1670,18 @@ next time?"
       clipped at about -4 EV); Google's flare-only images (CC BY 4.0) for augmentation. Phones do the same in kind:
       Pixel's learned AWB is trained per phone; Qualcomm's "AI 3A" meters on saliency and tunes per segmented region;
       Canaan's K230 ISP has only the classical Planckian-locus AWB.
+    - **The photographer net on the board (as built, 2026-12-20; user: "do damn light judging", "and white balance
+      and exposure"; tests/test164: pass).** The light part runs on the KPU at every probe: MobileNetV2 1.0 at
+      224x168, int8, 2.79 MB inside the program (photonet.cc, photonet.kmodel; made by firmware/k230_nn), whole on the
+      KPU, 1.6 ms an inference. Its input is the probe frame the ISP gave (320x240 NV12 to RGB), with the white
+      balance's gains divided out and the brightness scaled to one reference exposure (PN_REF_EXP), both on linear
+      light. Its answer per camera goes to the console and into the picture's header (`netwb= netexp= netface=
+      netled= netus=`, "What the board tells the server"). It sets nothing yet: the rules below (lightmap.c,
+      vicap_cap.c) still choose the shot until the net is proven on real views. Open (test164): on the bench's
+      evening light it says warm lamp on camera 0 and daylight on camera 1 where the rules say dim; its LED power
+      is not steady from check to check; a probe far below the reference exposure (the 10 ms cold start) reads as
+      dark. Not outputs yet: the light's amount per block as a number and the side the light comes from (a
+      training variant, leakcam-ml `model_train_photographer.py --more`).
     - **The photographer net (DESIGN, 2026-11-20; user: "take as a basis some proven net"):** one net per camera, on
       the KPU, from the probe frame to every setting of the shot.
       - **Base: MobileNetV2 (width 1.0, ImageNet weights, torchvision BSD-3)**: proven on this KPU (the change net's
@@ -1758,6 +1805,7 @@ next time?"
   | `seen` | the colour the board measured on that lit picture (R/G/B, `wb_measure`); 0/0/0 in room light |
   | `flk`, `fhz`, `fstr`, `blk` | the room's flicker (LEDs off, 2 ms x 8, flicker.c): `dark` / `steady` / `flicker`, its frequency (Hz) and strength (% of the brightness, the two frames' ratio), each block's strength (12 values, 4x3, left to right, top to bottom) |
   | `lvl`, `uv` | the probe's brightness and colour per block (12 values each; `u/v` the NV12 offsets from grey: +u bluer, +v redder, seen through the white balance on during the probe: the last shot's, not this shot's `wbr`/`wbb`): the light map's level and colour |
+  | `netwb`, `netexp`, `netface`, `netled`, `netus` | the photographer net's judgement of the probe (photonet.cc, since 2026-12-20; tests/test164): 9 letters each for its 3 x 3 blocks, row by row: the white-balance kind (`d` dark, `m` dim, `s` daylight, `w` warm lamp, `c` cold lamp), the exposure profile (`l` lamp in view, `b` bright, `n` normal, `m` dim, `d` dark), the facing (0 none, 1 partial, 2 full); the LED power it asks for (%); the inference's time (us). `netwb=none`: the net did not run. Sent, not used: the rules above still set the shot |
 
   The server judges with them: two pictures of a slot are compared knowing whether the light (profile, light level,
   LED power) or the camera's settings changed between them; a picture at the gain's limit is expected to be noisy; a
@@ -2486,6 +2534,81 @@ fisheyes), 5.3.27's "the 222 degree lens stays", and 5.3.17's hand tuning for th
 - **To build, in order:** the DW9714 driver on the K230 (I2C on each camera's bus), the contrast autofocus and its
   test, the slot's focus position kept, the enclosure openings for both cameras.
 
+- **As built, 2026-12-20 (tests/test162; passed with the protective film still on the lenses, not yet passed without it):**
+  - *The motors* (vcm.c): both modules answer at I2C 0x0C on their camera's bus (slot 0 /dev/i2c0, slot 1
+    /dev/i2c4), driven as a DW9714 (10-bit code 0..1023, two bytes); found at the cameras' open, a camera without one
+    is said once and its lens left alone. A position is always reached from below: a move down (or the first move)
+    goes to 0 first, rests 60 ms, then goes to the code, and the frames after such a move wait longer (AF_REST 4
+    frames in the sweep, 300 ms for `af=`). That is the usual practice against a voice coil's hysteresis; its size
+    on these modules is not measured.
+  - *The autofocus* (af.c, job.c): one sweep of the lens before the shot, the range in steps (64: 16 positions),
+    every position's 70 tile scores kept (focus.c), then the 6 quarter steps round each camera's best. The pick: the
+    position at which the most tiles WITH DETAIL have at least 90 % of their own best score (the same sharpness to
+    the eye), the higher sum of score / best deciding a tie; of positions as good (the same number of tiles, the sum
+    within 2 %) the lowest code wins, so a view that is sharp over a range of positions keeps the lens nearest its
+    rest. A tile has detail when its best score is at least 1.5
+    times its lowest and at least 1 point: a plain wall, grain and a lens that did not move pick nothing, the lens
+    then stays at rest. "The most of the picture sharp", not "the sharpest spot": one near object does not take the
+    focus from the room behind it.
+  - *Where it runs today:* only by the test tokens `afstep=<n>` (the sweep) and `af=<code>` (both lenses held); the
+    shot line carries the position used (`af=`). The sweep costs 6-13 s of a leak check (22 positions, each a
+    settled frame of both cameras), so the product does not sweep at every check: to build next, the pick kept per
+    slot with its "before" (above) and the sweep only at setup, after a move, or when the kept position's score drops.
+  - *Measured* (the bench as it lay, a dim ceiling view). With the film on: cam1 picked 448 then 432 in two sweeps,
+    10 of its 19 tiles with detail sharp at once; its picture's edge 8.30 against 5.66 / 7.67 / 6.45 / 5.87 with the
+    lens held at 0 / 341 / 682 / 1023; cam0 not judged. Without the film (the same day): cam1's edge about 14, picks
+    480-528; cam0 picks 0 in every sweep (its scores are flat from 0 to 320 and fall from 384: edge about 12 at rest,
+    about 1.4 at 682 and 1023). Open: in the last run one lens code gave different edge in two shots (cam0 at 0:
+    11.88 and 5.87), most likely the view changed during the run; the test is to be run again on a still bench.
+    Pictures of one view are compared under one common lamp mask (the board's mask can differ by a block between
+    shots, and `edge` then covers different areas).
+  - *Decided (user, 2026-12-20):* one lens position is not the goal. "Our priority is surfaces" (floor, walls,
+    ceiling), not clutter close to the lens; a view takes "range of focuses. 2..3", merged into one picture; the
+    photographer net decides the positions ("thats why we need to have dmn NN to decide"), the sweep being the
+    baseline and the source of its labels. A lamp into the camera with things close to the lens is a fair scene: the
+    best picture is required there too: "it is realistic scenario when cover will look thru some wires, some
+    pipes, etc and still need to focus on surfaces". Tried on the recorded bench view (cam1, clutter at a few cm and the ceiling
+    behind): the shots at codes 0, 384 and 512 merged on the host (tools/test-runner/focus_sweep.py `merge`) show
+    the ceiling, the wires and the near parts sharp at once, which no single shot does. The picture grows with the
+    lens code (+7 % from rest to 512), so the shots are aligned first and the result is the area they share
+    (2414 x 1798 of 2592 x 1936).
+  - *The merge runs on the board* (user, 2026-12-20: "Board (K230)"; the full sweep stays: "you can do full sweep if
+    this is easier, 8sec is not a problem"). As built (tests/test163: pass on the board, one view):
+    - *Positions* (af.c `af_stack`, the host's twin focus_sweep.py `stack`): the lens at rest always first; then up
+      to two codes, each the one serving the most tiles with detail no earlier one serves, at least a tenth of them
+      and at least 2 tiles, the lower code on a draw; none among the codes at which the lens has not left its rest.
+      The scores are kept as logged (tenths) and a tie counts as reached, so both twins decide the same.
+    - *The shots* (vicap_cap.c `cap_focus_begin` / `add` / `end`, job.c): the rest shot is taken as any shot
+      (exposure, white balance, LEDs), copied to plain memory (7.6 MB) and its frame given back: the channel's two
+      output buffers give no second frame while one is held (tests/test159). A camera at a time: the lens to each
+      further position, the frame after its settling frames merged into the copy, then the copy written into a
+      fresh frame of the camera, which the JPEG encoder takes. The LEDs stay as they are.
+    - *The merge* (afmerge.c): the shot is fitted to the rest picture (a scale about the centre and a shift, by
+      correlation of blurred 1/8 and 1/2 size copies, the scale searched within 2 % of the lens's law
+      1 + 0.00025 x (code - 230)); a 64-pixel block is taken from it when its sharpness there is over 1.15 times
+      the block's and at least 1 level more; taken blocks are resampled into the rest picture's geometry (UV too),
+      blended linearly between block centres. The picture keeps the whole frame, no crop. No fit (correlation
+      under 0.6), no frame or no memory: the picture stays as merged so far, at least the rest shot.
+    - *Told to the server:* the shot line's `afs=<rest>/<code>:<blocks>/<code>:<blocks>` beside `af=`.
+    - *Measured* (cam1, wires and the board's edge before the ceiling): positions 0 / 416 / 464, size fits 1.0480
+      and 1.0602, 47 + 36 blocks taken; against the rest shot 65 blocks sharper and 8 less sharp of 275 with
+      detail; 1.65 s a merge step (the lens move and settling included), the check 13.2 s with its sweep, the LEDs
+      on 12.5 s of it. cam0 (the ceiling alone): one position, no merge.
+    - *Where it runs today:* only with the test tokens `afstep=<n>` and `afmerge=<n>`. To build: a normal check
+      asks for it (the sweep only when the view changed, else the kept positions), and the energy (the LEDs' time).
+    - *The net does not choose the positions:* three variants of the photographer net's focus head, trained on
+      made frames, were wrong on all 6 recorded real views (leakcam-ml step0-photographer-train/README.md); the
+      sweep's rule stays.
+  - *The lens's state* (user, 2026-12-20: "i need net to output how dirty lens is in percentages", "all this to be
+    uploaded in metadata to server", "to rise alert about cleaning lens"): the photographer net's dirt head gives
+    per block (7 x 10) dirty or clean; the shot line carries `dirt=<percent>` (the dirty blocks' share). The server
+    keeps each camera's last value with the device (`lens`: pct, at, told; server/lens.go) and sends one "lens"
+    push after LensDirtyN 2 checks in a row at LensDirtyPct 10 or more (both provisional), again only after a clean
+    check; the app shows it as a quiet notification like a focus problem. Built 2026-12-20: the server part with
+    its tests, the app's notification, the training (leakcam-ml `model_train_photographer_dirt.py`, made dirt). Not
+    built: the net on the KPU and `dirt=` in the shot line; no real dirty-lens pictures yet.
+  - *Not built yet:* the kept positions per slot; the motor's current.
+
 ### 5.3.32 Every leak net also says where to look: a rectangle (DECIDED, user, 2026-11-23)
 
 User: "neural net should also output some rect where to look for leak along its outputs".
@@ -2770,8 +2893,6 @@ back to U13's GND pad beside MICPL; 1 µF 0402 fits better than the 0805 (footpr
 - **The real server.** Replace the mock; same two requests. Add authentication and TLS.
 - **Run on hardware.** The agent, `leakcam_wake` and the push mode are built and tested on the
   host only.
-- **OTA writer** (5.3.7: from the server, automatic, checksum verified). K230: download into the inactive slot and
-  write `ota_meta`; the SPL side already exists. BL616 full firmware: its writer and switch, not designed yet.
 - **LEAKCAM dataset.**
   - Fisheye captures from both cameras, white and IR, at several LED levels.
   - Re-measure every threshold; retrain the change net as in [firmware/NN.txt](firmware/NN.txt).

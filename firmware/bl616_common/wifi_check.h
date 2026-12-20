@@ -36,6 +36,11 @@ struct wifi_check_target {
     /* a download (the OTA image, tests/test130): the body handed over piece by piece instead of kept; false stops */
     bool (*sink)(const uint8_t *data, size_t n, void *arg);
     void *sink_arg;
+    /* a held check-in (DESIGN.md 5.3.12, the path's wait=<s>: the server answers when it has something for the board
+     * or the wait is over): the answer is waited for as long as waiting() says, asked every HOLD_POLL_MS. When it says
+     * stop (the radio's next user), the run ends as reached (WIFI_CHK_INTERNET) with an empty body: no failure, the
+     * server's hold just ends. Over the mTLS session only */
+    bool (*waiting)(void);
 };
 extern const struct wifi_check_target wifi_check_probe;   /* WIFI_CHK_PROBE_HOST / PATH, 204 */
 

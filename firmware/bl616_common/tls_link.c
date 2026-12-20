@@ -91,10 +91,19 @@ static int bio_send(void *ctx, const unsigned char *b, size_t n)
     return k < 0 ? -0x4E : k;        /* MBEDTLS_ERR_NET_SEND_FAILED */
 }
 
+static bool (*hold_go)(void);       /* tls_link_hold(): a timeout is waited on again while it says so */
+
 static int bio_recv(void *ctx, unsigned char *b, size_t n)
 {
     int k = lwip_recv(*(int *)ctx, b, n, 0);
+    if (k < 0 && hold_go && (errno == EAGAIN || errno == EWOULDBLOCK))
+        return MBEDTLS_ERR_SSL_WANT_READ;   /* nothing yet: the session keeps its state, tls_link_recv() decides */
     return k < 0 ? -0x4C : k;        /* MBEDTLS_ERR_NET_RECV_FAILED (a timeout too: SO_RCVTIMEO) */
+}
+
+void tls_link_hold(bool (*go)(void))
+{
+    hold_go = go;
 }
 
 static size_t heap_free(void)
@@ -218,6 +227,8 @@ int tls_link_recv(void *buf, size_t len)
         if (!s)
             return -1;
         int k = mbedtls_ssl_read(&s->ssl, buf, len);
+        if (k == MBEDTLS_ERR_SSL_WANT_READ && hold_go && !hold_go())
+            return -1;               /* a held answer given up (the radio's next user) */
         if (k == MBEDTLS_ERR_SSL_WANT_READ || k == MBEDTLS_ERR_SSL_WANT_WRITE ||
             k == MBEDTLS_ERR_SSL_RECEIVED_NEW_SESSION_TICKET)   /* TLS 1.3: a ticket before the answer */
             continue;

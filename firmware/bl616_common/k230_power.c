@@ -152,6 +152,7 @@ static void cmd_k230(int argc, char **argv)
             return;
         }
         bflb_gpio_set(gpio(), PIN_K230_BOOT1);      /* the ROM: SD, then USB boot (no SD card) */
+        k230_session_listen(true);                  /* the burn loader's console (UART1) to /dev/ttyACM1 */
         k230_power_run();
         printf("k230: USB boot (3V3 in %lu us): the ROM waits on USB-C 1 (29f1:0230) for flash_nand.sh\r\n",
                (unsigned long)ramp);
@@ -168,6 +169,7 @@ static void cmd_k230(int argc, char **argv)
             printf("k230: off by its session, BOOT1 low%s\r\n", k230_session_active() ? ": NOT ended in 5 s" : "");
             return;
         }
+        k230_session_listen(false);                 /* the receiver's pad parked before the rails go */
         uint32_t fall = k230_power_off();
         printf("k230: off, BOOT1 low (3V3 fall %lu us)\r\n", (unsigned long)fall);
         return;

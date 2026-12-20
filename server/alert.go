@@ -260,18 +260,7 @@ func checkInAlerts(id string, in CheckIn, ans map[string]any) (msgs []map[string
 		}
 		log.Printf("%s: %s handed over, %d more waiting", id, k, len(q)-1)
 	}
-	if s := wakeModeS(id); s > 0 {
-		ans["checkin"] = s
-		ans["mode"] = 1
-	} else if s := focusModeS(id); s > 0 && s < deviceIntervalsLocked(id).Checkin {
-		// a camera to tune: sooner check-ins, not the wake mode's BLE (5.3.17); only ever sooner: a board on a
-		// shorter interval of its own keeps it (2026-11-14: the tests' 5 s became 60 s on a board whose cameras were
-		// never tuned, test134 / test108 / test117 failed)
-		ans["checkin"] = s
-		ans["mode"] = 0
-	} else {
-		ans["mode"] = 0
-	}
+	paceLocked(id, ans)
 	return msgs
 }
 
@@ -323,6 +312,23 @@ var LeakSteps = []struct {
 	Until time.Duration
 	S     int
 }{{24 * time.Hour, LeakModeS}, {48 * time.Hour, 60}, {72 * time.Hour, 300}}
+
+// paceLocked: the answer's check-in interval and mode as the device's state has them now (the wake mode, a camera
+// to tune, else the interval the answer already holds); mu held
+func paceLocked(id string, ans map[string]any) {
+	if s := wakeModeS(id); s > 0 {
+		ans["checkin"] = s
+		ans["mode"] = 1
+	} else if s := focusModeS(id); s > 0 && s < deviceIntervalsLocked(id).Checkin {
+		// a camera to tune: sooner check-ins, not the wake mode's BLE (5.3.17); only ever sooner: a board on a
+		// shorter interval of its own keeps it (2026-11-14: the tests' 5 s became 60 s on a board whose cameras were
+		// never tuned, test134 / test108 / test117 failed)
+		ans["checkin"] = s
+		ans["mode"] = 0
+	} else {
+		ans["mode"] = 0
+	}
+}
 
 // wakeModeS: the check-in interval while the device stays reachable (BLE sleep between check-ins), 0 when it is not:
 // an open leak by LeakSteps (until the person's Not a leak or all clear), a failed Wi-Fi change every 5 min for at

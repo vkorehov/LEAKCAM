@@ -165,34 +165,47 @@ comes from the image header inside the slot.
 
 ## 3. K230: flashing over USB
 
-### 3.1 Tool
+### 3.1 Tool and burn loader
 
-`k230_flash` ships with the SDK: `tools/k230_flash.py` wraps `tools/k230_flash/bin/k230_flash_cli`.
-The CLI sends a small loader to the boot ROM over USB; the loader then writes the NAND.
+`k230_flash_cli` (SDK `tools/k230_flash/bin`, x86-64 only) sends a loader to the K230's boot ROM over USB; the loader
+is a U-Boot that runs in the chip's SRAM and writes the NAND. [k230_board/flash_nand.sh](k230_board/flash_nand.sh)
+runs the tool in the build container (qemu on the arm64 bench host), with `--network host` and `/run/udev` so libusb
+sees the K230 come back as the loader. USB access: `/etc/udev/rules.d/99-leakcam.rules` (copy in
+tools/power-bringup).
 
-- **Host requirements.** `k230_flash_cli` and its `libkburn.so` are **x86-64 only**. Flash from
-  an x86-64 Linux PC, or from Windows with `k230_flash_cli.exe`. It is not tested through qemu
-  on the arm64 build host.
-- **Linux USB access.** The PC needs pyusb and libusb (`pip install pyusb pyserial`), plus a udev
-  rule for the boot ROM device:
-  ```
-  echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="29f1", ATTR{idProduct}=="0230", MODE="0666"' | sudo tee /etc/udev/rules.d/99-k230.rules
-  sudo udevadm control --reload
-  ```
-- **Windows USB access.** Install the WinUSB driver for the "K230 USB Boot Device" once with
-  Zadig.
+**The loader is ours**, built once per SDK tree after install.sh:
+
+```
+$LEAKCAM/firmware/k230_board/burn_loader.sh ~/k230_rtos_sdk     # -> output/leakcam_burn_loader/u-boot.bin
+```
+
+It is the SDK U-Boot's burn tool (`k230d_leakcam_burn_defconfig`, `k230d_leakcam_burn.dts`) with two patch scripts.
+Why each change exists (all found 2026-12-20, tests/test005 HISTORY.md; the loader inside `k230_flash_cli` v0.0.8
+could not flash this image on the bench host any more):
+
+| Change | Script | Without it |
+|---|---|---|
+| 300 ms off the USB bus before the loader's device appears | burn_board.py | U-Boot's 20 us is no disconnect for the host after the ROM's device: the loader enumerated at **full speed**. Then records of /bin and /sdcard arrive cut mid-way, and the VM puts the loader on another virtual hub than the ROM, where the flasher does not look for it |
+| Memory from the device tree, no DDR probe | burn_board.py | the SDK's `dram_init()` writes to untrained DDR: the loader never starts |
+| UART1 clocks on, console `uart1:2000000n8` | burn_board.py, dts | no console: the ROM leaves the clocks gated, and rev 1 cannot read UART0 |
+| Loader version 1 answered, 32-byte write command taken | kburn_oob.py | the flasher sends the part's flag (spare bytes) only to version 1 |
+| A record cut by a USB chunk's end is kept for the next chunk | kburn_oob.py | a spare-area part longer than one chunk fails (also at full speed) |
+| UFFS tags placed in the kernel's spare layout (12 bytes from offset 4 of each 16) | kburn_oob.py | U-Boot's layout starts at offset 2: files written, both file systems mount empty |
+| Block erased when the write reaches it, bad blocks skipped and named | kburn_oob.py | stale blocks; a silent skip |
+| Every written page read back; blocks marked bad listed (twice) | kburn_oob.py | a marginal read or write path goes unseen |
+
+The loader's console (each part's request, totals, every skipped block, failed erase or wrong read-back) is on
+`/dev/ttyACM1`: the BL616 forwards the K230's UART1 in `k230 usbboot` too (k230_session_listen). Read it first when a
+flash fails; the flasher's log shows the loader's error code (`WRITE ERROR, 0xE1..0xE8`, kburn_oob.py).
 
 ### 3.2 Getting the K230 into USB mode
 
-USB mode comes from the boot ROM itself. The ROM enters it when booting from the strapped medium
-fails and it sees VBUS. **Only USB-C 1 carries the K230 USB data lines.** USB-C 2 is the CH340X
-console.
+USB mode comes from the boot ROM itself: with BOOT1 high it tries an SD card, finds none and waits on USB
+(`29f1:0230`, "K230 USB Boot Device"). **Only USB-C 1 carries the K230 USB data lines.**
 
-| Situation | What to do |
-|---|---|
-| Blank NAND (first flash) | Plug USB-C 1 into the PC and power the K230. The NAND boot fails by itself and the ROM enumerates as `29f1:0230`. |
-| NAND holds an image | BL616 test firmware: `pt_boot1 high`, `pt_hold`, `pt_run` (or short B1_P/B1_N while the K230 powers up). BOOT1 = 1 makes the ROM try an SD card ("boot failed with exit code 19") and drop to USB. |
-| Running RT-Smart | Not implemented yet. The plan is for the agent to ask the BL616 to power-cycle the K230 with BOOT1 driven high; this needs the rev 1 IO27 -> 10k -> BOOT1 resistor. |
+`tools/power-bringup/k230_usb_boot.py on|off` does it through whichever BL616 firmware runs (the product's
+`k230 usbboot | off`, the test firmware's `pt_boot1 high` + `pt_on` + `pt_run`); flash_nand.sh calls it. By hand on a
+board without BL616 firmware: short B1_P/B1_N while the K230 powers up.
 
 **The K230 has power only when the BL616 turns it on.** A board whose BL616 is blank keeps the
 K230 off and in reset (R19 pulls K230_PWR low, Q4 holds RSTN). So flash the BL616 first (section 4).
@@ -200,16 +213,19 @@ K230 off and in reset (R19 pulls K230_PWR low, Q4 holds RSTN). So flash the BL61
 ### 3.3 Flash
 
 ```
-$LEAKCAM/firmware/k230_board/flash_nand.sh ~/k230_rtos_sdk     # K230 in USB boot mode (3.2)
+$LEAKCAM/firmware/k230_board/flash_nand.sh ~/k230_rtos_sdk
 ```
 
-- **What it does.** The pad check, then `k230_flash_cli` in the build container: erase 0 .. 248M,
-  then write every partition of the `.kdimg` at its offset (TOC included; the empty `ota_meta`
-  means slot A).
-- **Why the erase.** The burn loader does not erase what an image does not cover; UFFS then finds
-  leftover blocks and refuses the partition (rev 1, `tests/test007-rtsmart-boot`).
-- **Afterwards.** No auto-reboot: set BOOT1 low again (BL616 test firmware: `pt_boot1 low`,
-  `pt_hold`, `pt_run`) and the K230 boots from the NAND.
+- **What it does.** The pad check, the K230 into USB boot, then two flasher runs: erase 0 .. 248M, and write every
+  partition of the `.kdimg` at its offset (the boot table last). 30 s in all (erase 8 s, write 20 s). Then `k230 off`.
+- **Each step must show its end** (the erase's "done", the boot table's write): the flasher exits 0 when a write
+  fails and when it never finds the loader, so the script checks the log and fails otherwise.
+- **Why the erase.** Blocks an image does not cover would stay; UFFS then finds leftover blocks and refuses the
+  partition (rev 1, `tests/test007-rtsmart-boot`).
+- **Afterwards.** On USB power the product BL616 firmware starts the K230 again by itself (from NAND); with the
+  test firmware: `pt_boot1 low`, `pt_on`, `pt_run`.
+- **If a USB tool misbehaves on a new host:** `journalctl -k | grep "top speed"` (a device at full speed that should
+  be high speed) and the device's port path first. The bench Mac changed between 2026-11-20 and 2026-12-20.
 
 ### 3.4 First boot, on the console
 

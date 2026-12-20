@@ -34,6 +34,8 @@ class PushService : FirebaseMessagingService() {
             "wifi_failed" -> wifiFailed(this, data["id"].orEmpty(), data["ssid"].orEmpty())
             "focus" -> focus(this, data["id"].orEmpty(), data["cam"]?.toIntOrNull() ?: 0, data["why"].orEmpty(),
                              data["ssid"].orEmpty())
+            "lens" -> lens(this, data["id"].orEmpty(), data["cam"]?.toIntOrNull() ?: 0,
+                           data["pct"]?.toIntOrNull() ?: 0, data["ssid"].orEmpty())
         }
     }
 
@@ -121,6 +123,26 @@ class PushService : FirebaseMessagingService() {
                     "dark" -> R.string.focus_dark_text
                     else -> R.string.focus_unfocused_text
                 }))
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build())
+        }
+
+        /** a camera's lens stayed dirty over several checks, as the board's photographer net judged it (DESIGN.md
+         *  5.3.31, server lens.go): the same quiet notification as a focus problem; a tap opens the board */
+        fun lens(context: Context, id: String, cam: Int, pct: Int, ssid: String) {
+            val nm = context.getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(NotificationChannel(FOCUS_CHANNEL, context.getString(R.string.focus_channel),
+                                                             NotificationManager.IMPORTANCE_LOW))
+            val open = android.app.PendingIntent.getActivity(context, ("lens$id$cam").hashCode(),
+                android.content.Intent(context, MainActivity::class.java).putExtra(EXTRA_BOARD, id)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                              android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+            nm.notify(("lens$id$cam").hashCode(), Notification.Builder(context, FOCUS_CHANNEL)
+                .setSmallIcon(R.drawable.ic_alert)
+                .setContentTitle(context.getString(R.string.lens_dirty_title, Cams.name(context, cam), ssid.ifEmpty { id }))
+                .setContentText(context.getString(R.string.lens_dirty_text, pct))
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .build())

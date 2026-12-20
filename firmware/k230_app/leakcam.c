@@ -446,6 +446,10 @@ static void usb_relay(void)
             media_wifi_answer(link_cmd("WIFI", NULL) == LINK_ACKED);
         if (media_result(done, sizeof(done)) && link_cmd("SENT", done) != LINK_ACKED)
             logmsg("SENT not answered");
+        /* a new image in the other slot: the BL616 cuts the power and, on USB, starts the K230 again on it. Not
+         * acknowledged (a BL616 older than the frame): the next power-up boots it all the same */
+        if (job_restart() && link_cmd("RESTART", "image") != LINK_ACKED)
+            logmsg("RESTART not answered");
         struct pollfd p[2] = { { .fd = usb, .events = POLLIN }, { .fd = link_fd, .events = POLLIN } };
         if (poll(p, 2, 100) <= 0 || !(p[0].revents & POLLIN))
             continue;

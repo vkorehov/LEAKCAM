@@ -22,12 +22,21 @@ OPUS     := -DOPUS_BUILD -DUSE_ALLOCA -DHAVE_LRINTF -DHAVE_LRINT \
             $(addprefix -I$(SRC_ROOT)/$(OPUS_DIR)/,include celt silk silk/float)
 OBJS     += $(addprefix $(BUILD)/,$(OPUS_SRC:.c=.o))
 
+# the photographer net (photonet.cc, 2026-12-20): the nncase runtime, as tests/firmware/k230_apps/rtsmart/Makefile
+# (tests/test013). Its libraries are kept apart: on the link line they come before MPP's, whose allocators they call
+include $(SDK_RTSMART_SRC_DIR)/libs/mk/libnncase.mk
+NNCASE_LDFLAGS := $(LIB_LDFLAGS)
+NNCASE_CFLAGS  := $(LIB_CFLAGS)
+LIB_LDFLAGS :=
+LIB_CFLAGS  :=
 # the cameras (vicap_cap.c, 2026-11-12): MPP's headers and libraries, as tests/firmware/k230_apps/rtsmart/Makefile
 include $(SDK_RTSMART_SRC_DIR)/libs/mk/libmpp.mk
+CXXOBJS  := $(patsubst $(SRC_ROOT)/%.cc,$(BUILD)/%.o,$(wildcard $(SRC_ROOT)/*.cc))
 
 CFLAGS   := -march=rv64imafdcv -mabi=lp64d -mcmodel=medany -Os -std=gnu11 -I$(SRC_ROOT)
 CFLAGS   += $(LIB_CFLAGS) -I$(SDK_SRC_ROOT_DIR)/include -include "generated/autoconf.h"
 CFLAGS   += -Wall -Wextra -ffunction-sections -fdata-sections
+CXXFLAGS := $(filter-out -std=gnu11,$(CFLAGS)) $(NNCASE_CFLAGS) -std=c++20 -Wno-multichar   # nncase model.h
 LDFLAGS  := -T $(SDK_RTSMART_SRC_DIR)/libs/mk/link.lds --static -Wl,--gc-sections $(LIB_LDFLAGS)
 # the raw frames packed (rawpack.c, firmware/VIDEO.txt): the ISP library's register writes through our wrappers; the
 # map for reading the program's addresses
@@ -57,15 +66,22 @@ all: $(ROM_C)
 $(ROM_C): $(PROG) $(CURDIR)/rom_c.py
 	$(Q)python3 $(CURDIR)/rom_c.py $(PROG) $@
 
-$(PROG): $(OBJS) $(PATCHED)/libisp.a
+$(PROG): $(OBJS) $(CXXOBJS) $(PATCHED)/libisp.a
 	@echo "[LD] $@"
 	@mkdir -p $(dir $@)
-	$(Q)$(CC) $(CFLAGS) $(OBJS) $(LDFLAGS) -lm -o $@
+	$(Q)$(CXX) $(CFLAGS) $(OBJS) $(CXXOBJS) $(filter-out $(LIB_LDFLAGS),$(LDFLAGS)) $(NNCASE_LDFLAGS) $(LIB_LDFLAGS) -lm -o $@
 	$(Q)$(STRIP) $@
 
 $(BUILD)/$(OPUS_DIR)/%.o: $(SRC_ROOT)/$(OPUS_DIR)/%.c
 	@mkdir -p $(dir $@)
 	$(Q)$(CC) $(CFLAGS) $(OPUS) -w -c $< -o $@
+
+$(BUILD)/%.o: $(SRC_ROOT)/%.cc
+	@mkdir -p $(dir $@)
+	$(Q)$(CXX) $(CXXFLAGS) -c $< -o $@
+
+# the net inside the program (.incbin)
+$(BUILD)/photonet_data.o: $(SRC_ROOT)/photonet.kmodel
 
 $(BUILD)/%.o: $(SRC_ROOT)/%.c
 	@mkdir -p $(dir $@)

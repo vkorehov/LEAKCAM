@@ -135,7 +135,7 @@ handler; a full linux/amd64 container fails under qemu-user (bison/m4 crash).
 - **Wi-Fi on hardware.** The BL616 driver (`bl616_nethub`, NetHub over SDIO, `wlan0` with DHCP on
   the K230) builds and links, but has never talked to a BL616; `../bl616_common/WIFI.md` lists what to
   check first.
-- **OTA writer (2026-11-06, built, not run):** `/dev/ota` (rtsmart/drivers/ota_nand) writes the inactive slot and
+- **OTA writer (2026-11-06, built, not run):** `/dev/otaslot` (rtsmart/drivers/ota_nand) writes the inactive slot and
   its `ota_meta` record; install.sh patches the SPL to read `ota_meta` from NAND (Canaan's read was SD only: slot A
   always booted). The product program is in the kernel's ROMFS (`/app/leakcam`), so a slot carries kernel + program.
 - **The capture hook** that `leakcam_agent` runs at every wake (`/sdcard/app/on-wake`, a program:
