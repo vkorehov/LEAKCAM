@@ -6,8 +6,13 @@
  * K230 firmware header) and boots the other slot when it fails. It loads a slot page by page and skips a bad block
  * whole: this writer fills the slot the same way. The record goes last: until it is written, the old slot boots.
  *
- * The NAND partitions rtt_a, rtt_b and ota_meta come from spinand_parts.h (raw MTD devices, never mounted); pages and
- * blocks are numbered across the chip.
+ * The video image (DESIGN.md 5.3.14) has one slot of its own, rtt_v, and no record: the SPL loads it only when the
+ * BL616 asks for it at the K230's start and boots the normal slot when its SHA-256 check fails. It is written from
+ * the normal image, which never runs from it; whether it is whole is always found by reading it (video_sum), so a
+ * write cut by the power is found and repeated at the next look.
+ *
+ * The NAND partitions rtt_a, rtt_b, rtt_v and ota_meta come from spinand_parts.h (raw MTD devices, never mounted);
+ * pages and blocks are numbered across the chip.
  */
 #include <rtthread.h>
 #include <rtdevice.h>
@@ -27,7 +32,7 @@
 
 static struct rt_device ota;
 static struct rt_mtd_nand_device *slot_dev, *meta_dev;
-static char slot;                       /* the slot being written, 0 = none begun */
+static char slot;                       /* the slot being written ('A', 'B', 'V' the video image's), 0 = none begun */
 static rt_uint8_t *page_buf;            /* one page: the write's partial page, the read's current page */
 static rt_uint8_t *meta_buf;            /* one page for the records (never the write's page) */
 static rt_uint32_t page_fill;           /* bytes in page_buf waiting to be written */
@@ -80,9 +85,16 @@ static char booting(rt_uint32_t *version)
     return s;
 }
 
-/* the next good block of the slot from block (erased when erase), or 0 past its end */
+/* no block. Never 0: the SPL's part starts at the chip's block 0, and with 0 for "none" its begin erased that block
+ * and then refused the write, leaving the board's first SPL copy half erased (2026-12-21, the bench board, over the
+ * air; tests/test130 HISTORY) */
+#define NO_BLOCK 0xffffffffu
+
+/* the next good block of the slot from block (erased when erase), or NO_BLOCK past its end */
 static rt_uint32_t good_block(rt_uint32_t block, rt_bool_t erase)
 {
+    if (block == NO_BLOCK)
+        return NO_BLOCK;
     for (; block <= slot_dev->block_end; block++) {
         if (rt_mtd_nand_check_block(slot_dev, block) != 0)
             continue;                   /* bad: the SPL skips it too */
@@ -91,15 +103,15 @@ static rt_uint32_t good_block(rt_uint32_t block, rt_bool_t erase)
         rt_kprintf("ota: erase of block %u failed: marked bad\n", block);
         rt_mtd_nand_mark_badblock(slot_dev, block);
     }
-    return 0;
+    return NO_BLOCK;
 }
 
 static rt_err_t write_page(void)
 {
     if (wr_page == slot_dev->pages_per_block) {
-        wr_block = good_block(wr_block + 1, RT_TRUE);
+        wr_block = wr_block == NO_BLOCK ? NO_BLOCK : good_block(wr_block + 1, RT_TRUE);
         wr_page = 0;
-        if (!wr_block)
+        if (wr_block == NO_BLOCK)
             return -RT_EFULL;           /* the image does not fit the slot's good blocks */
     }
     memset(page_buf + page_fill, 0xff, slot_dev->page_size - page_fill);
@@ -150,10 +162,10 @@ static rt_size_t ota_read(rt_device_t dev, rt_off_t pos, void *buf, rt_size_t si
     while (done < size) {
         if (!rd_loaded || rd_off == slot_dev->page_size) {
             if (rd_loaded && ++rd_page == slot_dev->pages_per_block) {
-                rd_block = good_block(rd_block + 1, RT_FALSE);
+                rd_block = rd_block == NO_BLOCK ? NO_BLOCK : good_block(rd_block + 1, RT_FALSE);
                 rd_page = 0;
             }
-            if (!rd_block || rt_mtd_nand_read(slot_dev, rd_block * slot_dev->pages_per_block + rd_page, page_buf,
+            if (rd_block == NO_BLOCK || rt_mtd_nand_read(slot_dev, rd_block * slot_dev->pages_per_block + rd_page, page_buf,
                                               slot_dev->page_size, RT_NULL, 0) != RT_EOK)
                 break;
             rd_loaded = RT_TRUE;
@@ -256,6 +268,21 @@ static rt_err_t commit(rt_uint32_t version)
     return record(slot, &back) && back == version ? RT_EOK : -RT_EIO;
 }
 
+/* slot c on d from its start: the write position (its first good block erased when erase) and the read-back's */
+static rt_err_t slot_open(struct rt_mtd_nand_device *d, char c, rt_bool_t erase)
+{
+    slot_dev = d;
+    wr_block = d ? good_block(d->block_start, erase) : NO_BLOCK;
+    if (wr_block == NO_BLOCK)
+        return -RT_EIO;
+    slot = c;
+    wr_page = page_fill = wr_total = 0;
+    rd_block = good_block(d->block_start, RT_FALSE);
+    rd_page = rd_off = 0;
+    rd_loaded = RT_FALSE;
+    return RT_EOK;
+}
+
 /* the inactive slot, positions at its start; b: the slot, the one that boots, the version to commit */
 static rt_err_t begin(struct ota_begin *b)
 {
@@ -267,15 +294,8 @@ static rt_err_t begin(struct ota_begin *b)
         return -RT_EBUSY;
     }
     b->version = v + 1;
-    slot_dev = mtd(b->slot == 'A' ? "rtt_a" : "rtt_b");
-    wr_block = slot_dev ? good_block(slot_dev->block_start, RT_TRUE) : 0;
-    if (!wr_block)
+    if (slot_open(mtd(b->slot == 'A' ? "rtt_a" : "rtt_b"), b->slot, RT_TRUE) != RT_EOK)
         return -RT_EIO;
-    slot = b->slot;
-    wr_page = page_fill = wr_total = 0;
-    rd_block = good_block(slot_dev->block_start, RT_FALSE);
-    rd_page = rd_off = 0;
-    rd_loaded = RT_FALSE;
     rt_kprintf("ota: writing slot %c (slot %c boots, version %u -> %u)\n", b->slot, b->boots, v, b->version);
     return RT_EOK;
 }
@@ -283,6 +303,88 @@ static rt_err_t begin(struct ota_begin *b)
 static rt_err_t flush(void)
 {
     return slot && (page_fill == 0 || write_page() == RT_EOK) ? RT_EOK : -RT_EIO;
+}
+
+/* a part with one image of its own (the video image's slot rtt_v, 'V'; the SPL spl_a, 'S') as it is now: read whole
+ * against its own K230 header (the length, the SHA-256 its loader checks); its SHA-256 when it is whole. Read, not
+ * remembered: a write the power cut leaves a header and half an image */
+static rt_err_t part_sum(const char *name, char c, rt_uint8_t sum[32])
+{
+    struct rt_mtd_nand_device *d = mtd(name);
+    rt_err_t r = -RT_EIO;
+    rt_uint32_t len = 0;
+    if (slot)
+        return -RT_EBUSY;               /* a slot is being written */
+    if (slot_open(d, c, RT_FALSE) != RT_EOK)
+        return -RT_EIO;
+    if (ota_read(&ota, 0, wr_hdr, sizeof(wr_hdr)) == sizeof(wr_hdr) && memcmp(wr_hdr, "K230", 4) == 0) {
+        memcpy(&len, wr_hdr + 4, 4);
+        if (len <= d->block_total * d->pages_per_block * d->page_size - HDR_LEN && slot_open(d, c, RT_FALSE) == RT_EOK) {
+            wr_total = HDR_LEN + len;
+            r = verify();
+        }
+    }
+    if (r == RT_EOK)
+        memcpy(sum, wr_hdr + 12, 32);
+    slot = 0;
+    return r;
+}
+
+/* the video image written: checked as every slot (verify); one that fails loses its first block, so the SPL finds no
+ * image there (the normal one boots for a video, which then fails and says so) and the next look writes it again */
+static rt_err_t video_commit(void)
+{
+    rt_err_t r = slot == 'V' ? verify() : -RT_ERROR;
+    if (slot == 'V' && r != RT_EOK && good_block(slot_dev->block_start, RT_TRUE) == NO_BLOCK)
+        rt_kprintf("ota: the video slot's first block not erased\n");
+    rt_kprintf("ota: the video image %s\n", r == RT_EOK ? "written and checked" : "NOT written");
+    slot = 0;
+    return r;
+}
+
+/* The SPL over the air (DESIGN.md 5.3.14 "The SPL over the air", 2026-12-21: the bench board has no cable). The ROM
+ * reads it from the chip's start and skips no bad block, so it is written only when every block of its part is
+ * good; from the begin (its first block erased) to a commit that passes, the board has no SPL the ROM can boot from
+ * this copy: the writer (the program) writes it again at once when the check fails. The second copy at 512K is
+ * never touched. */
+static rt_err_t spl_begin(void)
+{
+    struct rt_mtd_nand_device *d = mtd("spl_a");
+    if (slot)
+        return -RT_EBUSY;
+    if (!d)
+        return -RT_EIO;
+    for (rt_uint32_t b = d->block_start; b < d->block_start + d->block_total; b++)
+        if (rt_mtd_nand_check_block(d, b) != 0) {
+            rt_kprintf("ota: SPL block %u is bad: not written\n", b);
+            return -RT_EIO;
+        }
+    if (slot_open(d, 'S', RT_TRUE) != RT_EOK)
+        return -RT_EIO;
+    rt_kprintf("ota: writing the SPL\n");
+    return RT_EOK;
+}
+
+static rt_err_t spl_commit(void)
+{
+    rt_err_t r = slot == 'S' ? verify() : -RT_ERROR;
+    rt_kprintf("ota: the SPL %s\n", r == RT_EOK ? "written and checked" : "NOT WRITTEN: no power cycle before it is");
+    slot = 0;
+    return r;
+}
+
+/* a part's sum to the caller */
+static rt_err_t sum_out(const char *name, char c, void *args)
+{
+    rt_uint8_t sum[32];
+    if (part_sum(name, c, sum) != RT_EOK)
+        return -RT_EIO;
+#ifdef RT_USING_USERSPACE
+    return lwp_put_to_user(args, sum, sizeof(sum)) == sizeof(sum) ? RT_EOK : -RT_EINVAL;
+#else
+    memcpy(args, sum, sizeof(sum));
+    return RT_EOK;
+#endif
 }
 
 static rt_err_t ota_control(rt_device_t dev, int cmd, void *args)
@@ -310,7 +412,7 @@ static rt_err_t ota_control(rt_device_t dev, int cmd, void *args)
 #else
         memcpy(&v, args, sizeof(v));
 #endif
-        if (!slot)
+        if (slot != 'A' && slot != 'B')
             return -RT_ERROR;
         rt_err_t r = verify();
         if (r == RT_EOK)
@@ -330,6 +432,23 @@ static rt_err_t ota_control(rt_device_t dev, int cmd, void *args)
         return RT_EOK;
 #endif
     }
+    case OTA_IOC_VIDEO_BEGIN:
+        if (slot)
+            return -RT_EBUSY;
+        if (slot_open(mtd("rtt_v"), 'V', RT_TRUE) != RT_EOK)
+            return -RT_EIO;
+        rt_kprintf("ota: writing the video image's slot\n");
+        return RT_EOK;
+    case OTA_IOC_VIDEO_COMMIT:
+        return video_commit();
+    case OTA_IOC_VIDEO_SUM:
+        return sum_out("rtt_v", 'V', args);
+    case OTA_IOC_SPL_SUM:
+        return sum_out("spl_a", 'S', args);
+    case OTA_IOC_SPL_BEGIN:
+        return spl_begin();
+    case OTA_IOC_SPL_COMMIT:
+        return spl_commit();
     case OTA_IOC_RECORDS: {
         struct ota_records r;
         r.valid_a = record('A', &r.version_a);

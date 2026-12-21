@@ -5,7 +5,8 @@ Goal (user, 2026-11-12): "h265 with native resolution 15 frames", "7.5fps bad fo
 the OV5647's native resolution (2592x1944, 2592x1936 encoded: whole 16-row blocks), 15 fps, H.265 on the K230's VPU,
 uploaded while recorded (live HLS on the server), for Take video and every leak's record (DESIGN.md 5.3.14).
 
-  code        k230_app/media.c (videos), h265.c (VENC), vicap_cap.c (cameras), job.c (who owns the cameras),
+  code        k230_app/video/video.c (videos, in the video image since 2026-12-21), h265.c (VENC),
+              vicap_cap.c (cameras), job.c (who owns the cameras),
               rawpack.c (the raw-format patch, experiment), server/video.go (HLS + MP4)
   test        tests/test147-video-h265 (README = state, HISTORY.md = every run and obstacle)
   status      2026-11-12 23:00 UTC+2: BOTH CAMERAS NATIVE AT 15 FPS (raw frames 10-bit packed, rawpack.c, now the
@@ -105,7 +106,7 @@ uploaded while recorded (live HLS on the server), for Take video and every leak'
     So a register written from outside does not hold (console write of 0x111 read back 0x154 at once, then the
     stream stopped and the cameras' close failed: test147 HISTORY.md).
 
-  The patch (k230_app/rawpack.c, test token rawpack=1; 2 = trace only): link-time wrappers, no change to the closed
+  The patch (k230_app/common/rawpack.c, test token rawpack=1; 2 = trace only): link-time wrappers, no change to the closed
   code: -Wl,--wrap=VirtualHalWriteReg -Wl,--wrap=SwitchUpdateCommonRegister (k230_app/rtsmart/Makefile; both are
   global and called from other objects, which --wrap needs). Each write to the MCM blocks is changed on its way:
     0x1604 raw bit 4 -> 1 on every path, alignment 0 (packed)
@@ -136,7 +137,7 @@ uploaded while recorded (live HLS on the server), for Take video and every leak'
     - The ISP may assume 16-bit raw elsewhere (statistics, defect correction, the light probe channel): shows as a
       wrong picture or a stopped stream; a stopped stream needs a board reboot (the runner does it).
     - The library writes the registers from paths --wrap cannot reach: then the patch writes them after it.
-    - Memory: ~72 of 75 MB; the JPEG encoder's pool must stay closed during a video (media.c does).
+    - Memory: ~72 of 75 MB; the JPEG encoder's pool must stay closed during a video (the video image opens none).
 
   If it fails, the other ways (user's choice):
     - one camera at a time at native 15 (30 s for both; needs the cameras reopened without the VICAP leak);
@@ -150,7 +151,7 @@ uploaded while recorded (live HLS on the server), for Take video and every leak'
 6. Built and measured (2026-11-12)
 -----------------------------------
 
-  The patch (k230_app/rawpack.c; rtsmart/Makefile: three --wrap, the libisp.a copy with VIHalWriteReg weak):
+  The patch (k230_app/common/rawpack.c; rtsmart/Makefile: three --wrap, the libisp.a copy with VIHalWriteReg weak):
     - the trace (each MCM register write, value, caller) showed: writer format 0x1604 through
       SwitchUpdateCommonRegister, the read DMA (0x1670-0x1690, 0x1604 read bits) through VirtualHalWriteReg once at
       the start, the read start address 0x166c per frame; the writers' line lengths through a local path.
@@ -186,7 +187,7 @@ uploaded while recorded (live HLS on the server), for Take video and every leak'
       4.5-6 MB short, so the second channel fails (`mvx_mmu_alloc_page: fail`, `HEVCENC: MMU ABORT`) and a video
       of both cameras does not work; one camera alone records its 225 frames. Not fixed yet (tests/test164
       HISTORY).
-  Upload queue (media.c VIDEO_QUEUE) 2.5 MB a camera, what the pool holds; full = that camera's frames dropped up to
+  Upload queue (video/video.c VIDEO_QUEUE) 2.5 MB a camera (8 MB ran out of memory on a slow link, 2026-12-21); full = that camera's frames dropped up to
   the next IDR (<= 1 s gap, the MP4 keeps the real time from each frame's camera time), not the video lost.
   The library has no run-time rate control (mpi_venc_api.h: no set_rc / bit rate after create): a lower rate on a slow
   link would need a channel restart.
@@ -194,11 +195,11 @@ uploaded while recorded (live HLS on the server), for Take video and every leak'
 6c. Audio (2026-11-13, user: "we need to stream also audio")
 ---------------------------------------------------------
 
-  The microphone in every video (k230_app/audio.c): the setup proven in tests/test012 (16 kHz mono from the codec's
+  The microphone in every video (k230_app/common/audio.c): the setup proven in tests/test012 (16 kHz mono from the codec's
   left input, PGA 30 + ALC 24 dB, the AI's own VB pool, frames through a flushed cached view), Opus 24 kbit/s, 40 ms
-  packets, complexity 3, no DTX (bundled libopus 1.5.2, now firmware/k230_app/third_party/opus). Opened with the
+  packets, complexity 3, no DTX (bundled libopus 1.5.2, now firmware/k230_app/common/third_party/opus). Opened with the
   cameras (job.c open_cams: their VB first; the codec's ~2 s power-up beside their start), closed before their VB
-  exit. Each packet goes into both cameras' uploads (media.c vaudio) from their first picture: [u32 length | 1 << 31]
+  exit. Each packet goes into both cameras' uploads (video/video.c vaudio) from their first picture: [u32 length | 1 << 31]
   [u64 us][Opus], the same clock as the pictures (CLOCK_MONOTONIC us), header X-Audio: opus/16000/1. The server
   (video.go) adds an Opus track (48 kHz timescale) to the live HLS and to the MP4, its start as an edit-list pause.
   12 blocks x 8 KB of MMZ for the AI. Measured: 375 packets per 15 s video, none lost; the user: "audio is good".

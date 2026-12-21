@@ -297,8 +297,17 @@ static ssize_t port_write(struct port *p, const void *data, size_t size)
     return (ssize_t)size;
 }
 
+static void (*tee)(const char *data, unsigned size);
+
+void usb_console_tee(void (*fn)(const char *data, unsigned size))
+{
+    tee = fn;
+}
+
 ssize_t usb_console_write(const void *data, size_t size)
 {
+    if (tee)
+        tee(data, (unsigned)size);
     return port_write(&ports[0], data, size);
 }
 

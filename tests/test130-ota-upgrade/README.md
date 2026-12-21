@@ -14,6 +14,14 @@ slot in 1.9-2.3 s (2.6-3.1 MB/s), read back and its record written in 0.67 s, th
 check-in's `kver` is the new version; done twice (slot B, then slot A, record versions 1 and 2); an image already
 running is not written again (`the image is current`). Open for the K230: step 7's broken image and a power cut in
 the write, over the air.
+**The video image's slot** (2026-12-21, no cable): the normal image wrote `k230_video.bin` into its slot after a leak
+check, 2124997 B in 1070 ms (1.9 MB/s), read back and checked in 243 ms; the next check found it current in 242 ms.
+**The SPL over the air** (2026-12-21, build 202612210710, no cable): 256231 B taken in 251 ms, written and read back
+in 106 ms; the next check found it current in 31 ms; the K230 boots with it and it takes the video wish. Kernels
+before that build erase the SPL's first block and write nothing (HISTORY.md "Obstacles"): `k230_spl.bin` is never
+served to them. `slot_cases.py` (the real driver on a NAND in memory, 18 cases; 6 fail on the old code) runs before
+any change of the slot writer goes to a board. The ROM boots from the second SPL copy when the first is erased
+(seen once).
 
 Both upgradeable over the air; the BL616 setup firmware is not, it changes only by wire (`make flash`). Started by the server, automatically: the check-in answer
 names the newest version and a board on an older one installs it with no prompt (user, 2026-11-05); every image

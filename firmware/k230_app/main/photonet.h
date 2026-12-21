@@ -3,9 +3,9 @@
  * judging", "and white balance and exposure"): from a camera's probe frame (LEDs off) per block of a 3 x 3 grid the
  * white-balance kind, the exposure profile and whether a light faces the camera, and per frame the LED power.
  * MobileNetV2, int8, whole on the KPU (/app/photonet.kmodel in the slot's ROMFS, made by firmware/k230_nn/compile_photographer.py from
- * leakcam-ml step0-photographer-train). Today its answer is logged and sent with the picture (the shot line's
- * `net=`); the shot's settings still come from the rules (lightmap.c, vicap_cap.c) until the net is proven against
- * them on real views (tests/test164).
+ * leakcam-ml step0-photographer-train). Its answer is logged and sent with the picture (the shot line's `netwb=`
+ * ... `netctl=`); what job.c's `netctl=` names of it sets the shot (the blocks metered on, the LEDs on or off, the
+ * light kind: shot.h NET_*), the rules (lightmap.c, vicap_cap.c) set the rest (tests/test164, test166).
  */
 #ifndef LEAKCAM_PHOTONET_H
 #define LEAKCAM_PHOTONET_H

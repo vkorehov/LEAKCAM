@@ -16,6 +16,7 @@
 #include "device_id.h"
 #include "hbn_sleep.h"
 #include "klog.h"
+#include "rcon.h"
 #include "capture.h"
 #include "leak_check.h"
 #include "metrics.h"
@@ -63,12 +64,23 @@ static bool hold_waiting(void)
         hold_late = true;
         return false;
     }
-    /* the K230's console text waits for the server (klog.h): a check-in of its own once the K230 went quiet */
+    /* console text waits for the server (klog.h): a check-in of its own once it went quiet */
     if (klog_pending() && klog_quiet())
         return false;
     return usb_present() && !capture_busy() && !leak_check_busy() && !again;
 }
 static TaskHandle_t task;
+
+static const char *answer;                   /* the running check-in's answer (check_in's buffer) */
+
+/* after the answer, on its link (wifi_check.h extra): a console order of the bench first (rcon.h: a short one is
+ * waited out here, so its text goes back on this same link), then the console text that waits (klog.h) */
+static bool extra(struct wifi_check_target *x, int last)
+{
+    if (last < 0)
+        rcon_answer(answer);
+    return klog_extra(x, last);
+}
 
 static void no_progress(enum wifi_check_state st, uint16_t detail)
 {
@@ -165,7 +177,9 @@ static void check_in(void)
     /* the network it is on, for the app (an SSID is not secret; the passphrase never leaves the board) */
     struct wifi_check_target t;
     api_poll_target(&t, path, ssid, sl, body, sizeof(body));
-    t.extra = klog_extra;                    /* the K230's console text after the answer, on the same link */
+    body[0] = 0;
+    answer = body;
+    t.extra = extra;                         /* a console order and the console text after the answer, on the same link */
     if (hold_s > 0 && hold_waiting()) {      /* held: the server answers when it has something, or after hold_s */
         size_t at = strlen(path);
         if (snprintf(path + at, sizeof(path) - at, "&wait=%lu", (unsigned long)hold_s) >= (int)(sizeof(path) - at))
@@ -174,7 +188,9 @@ static void check_in(void)
         hold_from = rtc_clock_s();
         hold_late = false;
     }
+    klog_checkin(true);                      /* this check-in's own lines ask for no check-in of their own */
     last = wifi_check_run(ssid, sl, psk, ps ? pl : 0, &t, NULL, no_progress, &last_detail);
+    klog_checkin(false);
     hold_from = 0;
     if (hold_late && last == WIFI_CHK_INTERNET) {
         printf("presence: no answer %u s after the hold's end: a failed check-in\r\n", HOLD_LATE_S);
@@ -254,7 +270,8 @@ static void presence_task(void *arg)
         /* on USB power with a server that holds: the next one right after this one's answer (its hold is the wait) */
         bool next_held = last == WIFI_CHK_INTERNET && hold_s > 0 && usb_present();
         uint32_t due = rtc_clock_s() + (next_held ? HELD_GAP_S : checkin_s);
-        if (next_held && (int32_t)(began + HELD_MIN_S - due) > 0)
+        /* console text that waits (klog.h) is the board's own reason, not a server that does not hold: no minimum */
+        if (next_held && !klog_pending() && (int32_t)(began + HELD_MIN_S - due) > 0)
             due = began + HELD_MIN_S;
         hbn_sleep_checkin_set(due);
         busy = again;                      /* asked meanwhile: its own check-in next, no sleep before it */

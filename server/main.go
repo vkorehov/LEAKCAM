@@ -45,7 +45,7 @@ const (
 	Addr       = ":8090"
 	Crashes    = "/home/pi/leakcam-server/crashes.jsonl"   // LEAKCAM_CRASHES
 	Phones     = "/home/pi/leakcam-server/phones.json"     // LEAKCAM_PHONES
-	Images     = "/home/pi/leakcam-server/images"          // LEAKCAM_IMAGES: bl616_full.bin + .xz, k230_rtt.bin
+	Images     = "/home/pi/leakcam-server/images"          // LEAKCAM_IMAGES: bl616_full.bin + .xz, k230_rtt.bin, k230_video.bin
 	Models     = "/home/pi/leakcam-server/models"          // LEAKCAM_MODELS: <device id>.kmodel, default.kmodel
 	Metrics    = "/home/pi/leakcam-server/metrics.jsonl"   // LEAKCAM_METRICS: every check-in's metrics
 	ThrFile    = "/home/pi/leakcam-server/thresholds.json" // LEAKCAM_THRESHOLDS: per device its leak thresholds
@@ -296,6 +296,9 @@ func poll(w http.ResponseWriter, r *http.Request) {
 	th := deviceThresholdsLocked(id)
 	ans := map[string]any{"stream": 0, "hold": HoldS, "checkin": iv.Checkin, "leakcheck": iv.LeakCheck, "probe_mv": th.ProbeMV, "humid": th.Humid}
 	msgs := checkInAlerts(id, in, ans)
+	if in.Image == "full" {
+		consoleLocked(id, ans) // the bench's console order (console.go): the full firmware's
+	}
 	in.Told = ans["checkin"].(int) // the 5-min wake mode's own interval, when in it
 	seen[id] = in
 	// nothing for the board but the settings it already has: a check-in with ?wait= is held (stream.go)
@@ -315,6 +318,9 @@ func poll(w http.ResponseWriter, r *http.Request) {
 		iv, th = deviceIntervalsLocked(id), deviceThresholdsLocked(id)
 		ans["checkin"], ans["leakcheck"], ans["probe_mv"], ans["humid"] = iv.Checkin, iv.LeakCheck, th.ProbeMV, th.Humid
 		paceLocked(id, ans)
+		if in.Image == "full" {
+			consoleLocked(id, ans) // the order that ended the hold: in this answer, not a check-in later
+		}
 		if now, ok := seen[id]; ok {
 			now.Told = ans["checkin"].(int)
 			seen[id] = now
@@ -346,7 +352,22 @@ func serveTagged(w http.ResponseWriter, r *http.Request, path, etag string) {
 // 12..43, none_sec.signature, what the SPL checks), which a running K230 reads from its own slot: If-None-Match with
 // it -> 304, nothing to update
 func k230Image(w http.ResponseWriter, r *http.Request) {
-	path := imageDir + "/k230_rtt.bin"
+	slotImage(w, r, imageDir+"/k230_rtt.bin")
+}
+
+// k230VideoImage: the K230's video image for its own NAND slot (DESIGN.md 5.3.14), served like the normal one; the
+// normal image keeps that slot current (it sends the SHA-256 of the slot's whole image, or no If-None-Match)
+func k230VideoImage(w http.ResponseWriter, r *http.Request) {
+	slotImage(w, r, imageDir+"/k230_video.bin")
+}
+
+// k230SPLImage: the K230's SPL (the SDK build's uboot/fn_u-boot-spl.bin as k230_spl.bin), the same way; no file, no
+// update: it is put there only when a board must get a new SPL without a cable (DESIGN.md 5.3.14)
+func k230SPLImage(w http.ResponseWriter, r *http.Request) {
+	slotImage(w, r, imageDir+"/k230_spl.bin")
+}
+
+func slotImage(w http.ResponseWriter, r *http.Request, path string) {
 	f, err := os.Open(path)
 	if err != nil {
 		http.NotFound(w, r)
@@ -986,7 +1007,9 @@ func appRoutes() *http.ServeMux {
 	m.HandleFunc("PUT /v1/devices/{id}/cameras/{cam}", setIgnore)
 	m.HandleFunc("GET /v1/devices/{id}/pin", pin)
 	m.HandleFunc("GET /v1/devices/{id}/crashes", deviceCrashes)
-	m.HandleFunc("GET /v1/devices/{id}/klog", getKlog) // the bench reads the K230's console text (klog.go)
+	m.HandleFunc("GET /v1/devices/{id}/klog", getKlog)     // the bench reads the K230's console text (klog.go)
+	m.HandleFunc("GET /v1/devices/{id}/blog", getBlog)     // ... and the BL616's, kept for a console order
+	m.HandleFunc("POST /v1/devices/{id}/console", console) // a console line for the board (console.go)
 	m.HandleFunc("PUT /v1/phones/{phone}/token", putToken)
 	m.HandleFunc("POST /v1/devices/{id}/clear", clearLeak)
 	m.HandleFunc("PUT /v1/devices/{id}/wifi", putWifi)
@@ -997,6 +1020,8 @@ func appRoutes() *http.ServeMux {
 	m.HandleFunc("GET /v1/focus/{id}/live", focusLive)
 	m.HandleFunc("POST /v1/focus/{id}/cmd", focusCmd)
 	m.HandleFunc("GET /v1/media/{id}", media)
+	m.HandleFunc("GET /v1/devices/{id}/checks", checkPictures) // the kept check pictures (check.go), for the tests
+	m.HandleFunc("GET /v1/checks/{name}", checkPicture)
 	m.HandleFunc("GET /v1/live/{id}/{file}", liveVideo)
 	m.HandleFunc("GET /app", appPage) // the app shared from here (app.go)
 	m.HandleFunc("GET /app/leakcam.apk", appAPK)
@@ -1013,4 +1038,6 @@ func k230Routes(m *http.ServeMux, wrap func(http.HandlerFunc) http.HandlerFunc) 
 	m.HandleFunc("POST /v1/media/{id}", wrap(putMedia))
 	m.HandleFunc("GET /v1/devices/{id}/model", wrap(model))
 	m.HandleFunc("GET /v1/images/k230_rtt", k230Image) // the same image for every board
+	m.HandleFunc("GET /v1/images/k230_video", k230VideoImage)
+	m.HandleFunc("GET /v1/images/k230_spl", k230SPLImage)
 }

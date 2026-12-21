@@ -77,9 +77,10 @@ func putVideo(w http.ResponseWriter, r *http.Request, id, path string) {
 type videoIn struct {
 	id            string
 	taken         time.Time
-	pts           []int64 // each sample's time, us (the camera's clock)
-	vps, sps, pps []byte
-	samples       [][]byte // AVCC access units without the parameter sets (they go into hvcC)
+	pts           []int64  // each sample's time, us (the camera's clock)
+	vps, sps, pps []byte   // pps: the first one sent (hvcC and the live track hold one)
+	ppsAll        [][]byte // every different PPS the encoder sent, in its order
+	samples       [][]byte // AVCC access units; an IDR's with every parameter set in front (hvcC holds one PPS)
 	sync          []bool
 	hls           *gohlslib.Muxer
 	track         *gohlslib.Track
@@ -138,7 +139,15 @@ func (v *videoIn) frame(annexb []byte, pts int64) error {
 		case h265.NALUType_SPS_NUT:
 			v.sps = nalu
 		case h265.NALUType_PPS_NUT:
-			v.pps = nalu
+			// the K230's encoder sends two (ids 0 and 1) in its header packet and its frames use both; with only
+			// the last one kept, 105 of 225 frames of a stored video did not decode ("PPS id out of range: 1",
+			// tests/test147 2026-12-21)
+			if !slices.ContainsFunc(v.ppsAll, func(p []byte) bool { return bytes.Equal(p, nalu) }) {
+				v.ppsAll = append(v.ppsAll, nalu)
+			}
+			if v.pps == nil {
+				v.pps = nalu
+			}
 		case h265.NALUType_AUD_NUT:
 		default:
 			vcl = append(vcl, nalu)
@@ -150,7 +159,12 @@ func (v *videoIn) frame(annexb []byte, pts int64) error {
 	if len(v.samples) == 0 && !h265.IsRandomAccess(au) {
 		return errors.New("the first frame is not an IDR")
 	}
-	sample, err := h264.AVCC(vcl).Marshal()
+	// every IDR carries all the parameter sets in its own sample too: hvcC (mp4codecs.H265) has room for one PPS
+	stored := vcl
+	if h265.IsRandomAccess(au) && v.vps != nil && v.sps != nil {
+		stored = append(append([][]byte{v.vps, v.sps}, v.ppsAll...), vcl...)
+	}
+	sample, err := h264.AVCC(stored).Marshal()
 	if err != nil {
 		return err
 	}
@@ -162,7 +176,7 @@ func (v *videoIn) frame(annexb []byte, pts int64) error {
 	v.sync = append(v.sync, h265.IsRandomAccess(au))
 	if h265.IsRandomAccess(au) { // the parameter sets in front of every IDR: the K230's encoder sends them once,
 		// as a packet of their own before the first frame, and the live muxer reads them from the frames
-		au = append([][]byte{v.vps, v.sps, v.pps}, vcl...)
+		au = append(append([][]byte{v.vps, v.sps}, v.ppsAll...), vcl...)
 	}
 	v.toLive(au)
 	return nil

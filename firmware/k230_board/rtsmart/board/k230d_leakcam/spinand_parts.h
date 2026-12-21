@@ -5,6 +5,7 @@
  * bad-block replacement, never part of a filesystem. UFFS scans every block at mount (~0.38 ms per block),
  * so /sdcard is only as big as programs + two history images need (tests/test022, 2026-10-21). The slots and ota_meta
  * are raw MTD devices for /dev/otaslot (drivers/ota_nand), never mounted. */
+{ "spl_a",   0,                 512 * 1024 },      // the SPL the ROM boots (raw; replaced over the air by /dev/otaslot: DESIGN.md 5.3.14 "The SPL over the air")
 { "ota_meta", 1 * 1024 * 1024,   256 * 1024 },     // A/B slot records (raw, /dev/otaslot: DESIGN.md 5.3.7)
 { "rtt_a",    5 * 1024 * 1024,  20 * 1024 * 1024 }, // RT-Smart slot A (raw, /dev/otaslot writes the inactive slot)
 { "rtt_b",   25 * 1024 * 1024,  20 * 1024 * 1024 }, // RT-Smart slot B

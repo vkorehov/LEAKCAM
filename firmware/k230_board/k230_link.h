@@ -35,11 +35,11 @@
  *                                     the card (/dev/bl616 rescan) and takes its address by DHCP; the bridge stops
  *                                     with the session. NAK codes: NO_CREDENTIALS, RADIO
  *                 SENT,<uploaded>,<failed>,<skipped>
- *                                     a SHOOT finished (k230_app/media.c): pictures uploaded, failed, videos skipped
+ *                                     a SHOOT finished (k230_app/main/media.c): pictures uploaded, failed, videos skipped
  *                                     (not built yet); the BL616 cuts the power on battery
  *                 USB,<line>          the USB relay: a line from the phone, for the BL616 (the setup firmware's
  *                                     provisioning, the full firmware's ID/PIN/SETUP); not the focus session's
- *                                     FOCUS lines: the K230 answers those itself (k230_app/focus.c), after the BL616
+ *                                     FOCUS lines: the K230 answers those itself (k230_app/main/focus.c), after the BL616
  *                                     said OK to the phone's PIN
  *                 STATUS,<uptime s>,<version>,<die x10>,<heap free>,<heap min free>,<pages free B>
  *                                     every 60 s (and at a job's start): the battery read again and
@@ -48,7 +48,7 @@
  *                                     memory (/dev/sysstat, 0 = none): the BL616 keeps them for its check-in
  *                                     (DESIGN.md 5.3.10, tests/test136)
  *                 DONE,<cam0>,<cam1>,n=<next s>,c=<checkin s>
- *                                     a leak check finished (k230_app/job.c, DESIGN.md 5.3.30): each camera's upload
+ *                                     a leak check finished (k230_app/main/job.c, DESIGN.md 5.3.30): each camera's upload
  *                                     (sent, failed: no picture, noserver), then the server's answer: the next
  *                                     pictures in n s (-1: none) and the check-in interval (-1: none, the BL616's
  *                                     own). The BL616 keeps it for the check-in (job=), sets its RTC wake (n > 60) and
@@ -123,7 +123,7 @@ static inline uint8_t link_crc8(const char *p, const char *end)
 #define LINK_ERR_NO_CREDENTIALS 2   /* WIFI: no SSID stored, pair over BLE on USB power first */
 #define LINK_ERR_RADIO          3   /* WIFI: RF or storage failed to come up */
 
-/* ---- the BL616 side (bl616_setup/k230_link.c); the K230 program has its own (k230_app/leakcam.c) ---- */
+/* ---- the BL616 side (bl616_setup/k230_link.c); the K230 program has its own (k230_app/main/leakcam.c) ---- */
 
 struct link_msg {
     char cmd[16];

@@ -20,18 +20,17 @@ sim_tokens(fd, setting) the capture setting as the K230's test tokens (/sdcard/l
 shoot(dev, tmp, name) one leak check and its two pictures as <name>-cam<N>.jpg / .shot (test158, test159)
 lamp_bits(pic) the shot line's lamp= blocks
 """
+import json
 import os
 import re
 import shutil
-import subprocess
 import time
+import urllib.request
 
 import numpy as np
 from PIL import Image
 
-from phone import PC
-
-MEDIA = r"C:\hw\leakcam-server\media\check"
+from phone import SERVER
 
 
 def room_mask(shape, skip, gh=3, gw=4):
@@ -91,34 +90,34 @@ def shot_fields(line):
 
 
 def newest(dev):
-    """the names of the newest check's two pictures on the server"""
-    ps = (f"Get-ChildItem {MEDIA}\\{dev}-*-cam*.jpg | Sort-Object LastWriteTime | Select-Object -Last 2 | "
-          "ForEach-Object Name")
-    return sorted(subprocess.run(["ssh", "-o", "BatchMode=yes", PC, f'powershell -NoProfile -Command "{ps}"'],
-                                 capture_output=True, text=True, timeout=30).stdout.split())
+    """the names of the newest check's two pictures on the server (GET /v1/devices/{id}/checks: over the LAN or the
+    public name, board.py SERVER; was ssh to the PC's disk until 2026-12-21)"""
+    with urllib.request.urlopen(f"{SERVER}/v1/devices/{dev}/checks?n=2", timeout=15) as r:
+        return sorted(p["name"] for p in json.load(r))
 
 
 def fetch(dev, tmp, before=None):
     """the newest check's pictures (camera 0, 1) and their shot fields ({} when the board sent none); before: the
     names newest() gave before the check: the same ones again means the check sent nothing -> ([], [])"""
-    names = newest(dev)
-    if before is not None and names == before:
+    with urllib.request.urlopen(f"{SERVER}/v1/devices/{dev}/checks?n=2", timeout=15) as r:
+        listed = sorted(json.load(r), key=lambda p: p["name"])
+    if before is not None and [p["name"] for p in listed] == before:
         return [], []
     pics, shots = [], []
-    for n in names:
-        dst = os.path.join(tmp, n)
-        subprocess.run(["scp", "-q", "-o", "BatchMode=yes", f"{PC}:{MEDIA}/{n}".replace("\\", "/"), dst],
-                       check=True, timeout=60)
+    for p in listed:
+        dst = os.path.join(tmp, p["name"])
+        with urllib.request.urlopen(f"{SERVER}/v1/checks/{p['name']}", timeout=60) as r, open(dst, "wb") as f:
+            shutil.copyfileobj(r, f)
         pics.append(dst)
-        sh = dst[:-4] + ".shot"
-        got = subprocess.run(["scp", "-q", "-o", "BatchMode=yes", f"{PC}:{MEDIA}/{n[:-4]}.shot".replace("\\", "/"), sh],
-                             timeout=30).returncode == 0
-        shots.append(shot_fields(open(sh).read()) if got else {})
+        if p.get("shot"):
+            with open(dst[:-4] + ".shot", "w") as f:
+                f.write(p["shot"] + "\n")
+        shots.append(shot_fields(p["shot"]) if p.get("shot") else {})
     return pics, shots
 
 
 SIM = "/sdcard/leakcam/sim"
-SIM_KEYS = ("lit", "target", "tmax", "ledpct", "stack", "afstep", "afmerge", "af")   # no key may end in another (2026-12-20: `afstack=3` read as stack=3 here and in job.c, renamed afmerge)
+SIM_KEYS = ("lit", "target", "tmax", "ledpct", "stack", "afstep", "afmerge", "af", "netctl")   # no key may end in another (2026-12-20: `afstack=3` read as stack=3 here and in job.c, renamed afmerge)
 
 
 def sim_tokens(fd, setting):
@@ -163,11 +162,23 @@ def shoot(dev, tmp, name, check_s=75):
     """one leak check (the server's answer mocked by the caller) and its two pictures, kept in tmp as
     <name>-cam<N>.jpg with the shot line beside as .shot -> (pictures, shot fields, seconds); ([], [], s) when the
     check sent none"""
-    from board import bl
+    from board import bl, wifi
     before = newest(dev)
     t0 = time.time()
-    bl("leak check", check_s, r"leak: DONE [^\n]*\n")
-    took = time.time() - t0
+    if wifi():
+        # no cable: the BL616 sends no console text while the check holds the radio, so its `leak: DONE` came only at
+        # the window's end and every check took the whole check_s (test166 2026-12-21: 76 s each). The order with a
+        # short window, then the pictures on the server are the end
+        bl("leak check", 3, None)
+        # the pictures of THIS check: taken after the order (the name's unix s; the board's clock is set from the
+        # server's to within 5 s), not an earlier check's that landed late
+        while (newest(dev) == before or min(int(n.split("-")[1]) for n in newest(dev) or ["x-0"]) < t0 - 5) \
+                and time.time() - t0 < check_s:
+            time.sleep(1)
+        took = time.time() - t0
+    else:
+        bl("leak check", check_s, r"leak: DONE [^\n]*\n")
+        took = time.time() - t0
     t_up = time.time()                          # the pictures may land after DONE
     while newest(dev) == before and time.time() - t_up < 15:
         time.sleep(0.5)

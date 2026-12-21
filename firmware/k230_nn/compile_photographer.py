@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """x86-64 container side: data/photographer-light.onnx (leakcam-ml step0-photographer-train
 model_export_photographer.py; copy its output/kpu/* into data/) -> the int8 kmodel
-../k230_app/photonet.kmodel, then the check frames on the nncase simulator against the trained net's own answers.
+../k230_app/main/photonet.kmodel, then the check frames on the nncase simulator against the trained net's own answers.
 
 Input: RGB uint8 NCHW 1x3x168x224; the training's mean and std are the compiler's preprocess. Outputs: the cells map
 (13 classes x 6 x 7: 5 white-balance kinds, 5 exposure profiles, 3 facings) and the 5 LED logits; the board pools the
-cells into the 3 x 3 blocks (k230_app/photonet.cc). int8 activations and weights: int16 leaves layers on the CPU
+cells into the 3 x 3 blocks (k230_app/main/photonet.cc). int8 activations and weights: int16 leaves layers on the CPU
 (tests/test013: 6.3 s an inference).
 Usage: ./run_x86.sh compile_photographer.py
 """
@@ -17,7 +17,7 @@ import nncase
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 D = os.path.join(HERE, "data")
-KMODEL = os.path.join(HERE, "..", "k230_app", "photonet.kmodel")
+KMODEL = os.path.join(HERE, "..", "k230_app", "main", "photonet.kmodel")
 GROUPS = (("wb", 0, 5), ("exposure", 5, 10), ("facing", 10, 13))
 
 

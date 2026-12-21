@@ -8,7 +8,7 @@ Videos: not built yet (SENT counts them skipped).
 
 The app's Take photo for a board out of BLE range (DESIGN.md 5.3.14): the server queues it, the board's next check-in
 answer carries `"capture":{"kind":"photo","ids":[...],"cams":2}`, the BL616 (firmware/bl616_full/capture.c) sends
-`SHOOT` to the K230, the K230 (firmware/k230_app/media.c) asks for the Wi-Fi bridge (`WIFI`), takes one lit colour
+`SHOOT` to the K230, the K230 (firmware/k230_app/main/media.c) asks for the Wi-Fi bridge (`WIFI`), takes one lit colour
 frame per camera, encodes each as a JPEG with the moment in EXIF (jpeg.c), uploads it to `POST /v1/media/<id>` with
 `X-Taken`, and answers `SENT`. One picture per camera, each its own file (user 2026-11-12): p1 from J4 (camera 0), p2
 from J5 (camera 1). The leak's record (4 pictures, 2 per camera 2 s apart) is the same path with two rounds.

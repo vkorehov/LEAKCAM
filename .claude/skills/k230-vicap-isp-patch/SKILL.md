@@ -1,6 +1,6 @@
 ---
 name: k230-vicap-isp-patch
-description: Change the K230's closed camera libraries (VICAP + VeriSilicon ISP, libvicap.a / libisp.a in k230_rtos_sdk mpp) without their sources - disassemble on this arm64 host, map registers with the open vvcam headers, intercept the library's register writes at link time (--wrap), poke/read ISP registers from the console - and the LEAKCAM video-memory work it was learned on (raw frames 10-bit packed so two native 2592x1944 cameras stream at 15 fps). Use before touching VICAP/ISP behaviour the SDK API does not expose (raw format, buffers, frame drops, ISP registers), when a camera frame rate, buffer or media-memory problem points into the closed libraries, or when changing firmware/k230_app/rawpack.c, vicap_cap.c, or firmware/VIDEO.txt.
+description: Change the K230's closed camera libraries (VICAP + VeriSilicon ISP, libvicap.a / libisp.a in k230_rtos_sdk mpp) without their sources - disassemble on this arm64 host, map registers with the open vvcam headers, intercept the library's register writes at link time (--wrap), poke/read ISP registers from the console - and the LEAKCAM video-memory work it was learned on (raw frames 10-bit packed so two native 2592x1944 cameras stream at 15 fps). Use before touching VICAP/ISP behaviour the SDK API does not expose (raw format, buffers, frame drops, ISP registers), when a camera frame rate, buffer or media-memory problem points into the closed libraries, or when changing firmware/k230_app/common/rawpack.c, vicap_cap.c, or firmware/VIDEO.txt.
 ---
 
 # Patching the K230's closed VICAP / ISP libraries
@@ -71,7 +71,7 @@ resort (the 3A / colour / noise tuning would be ours to redo).
   words, 9.8 MB a frame) of 75 MB; RT-Smart cannot give more (2 H.265 channels need ~28 MB kernel pages).
 - Packed 10-bit raw (6.3 MB a frame) makes both fit (~72 MB): miv2_mcm_fmt 0x1604 raw bit 4 -> 1, alignment 0,
   line lengths 5184 -> 3240, sizes 5184 x 1944 -> 3240 x 1944 (0x1620, 0x164c, 0x1674, 0x1690 / 0x162c, 0x1658,
-  0x1678). Patch: k230_app/rawpack.c (token rawpack=1; 2 = trace).
+  0x1678). Patch: k230_app/common/rawpack.c (token rawpack=1; 2 = trace).
 - Online mode: one sensor only; mixed (one online + one offline) opens but breaks the probe channel and the encoder.
 
 ## 6b. What it took (2026-11-12, packing works: both cameras native 15 fps)
@@ -87,7 +87,7 @@ resort (the 3A / colour / noise tuning would be ours to redo).
 - Read the replaced function's disassembly twice: `lui a5,0x1` + `addi a5,a5,273` is 0x1111, not 0x111.
 - "dump dev(N)chn(1) failed" is harmless when the caller drains with timeout 0; "room 0" at night is the dark
   room: bisect before blaming the patch.
-- The code is firmware/k230_app/rawpack.c; the experiment helpers (ispreg, tokens) were removed - git history.
+- The code is firmware/k230_app/common/rawpack.c; the experiment helpers (ispreg, tokens) were removed - git history.
 
 ## 7. Rules
 
@@ -103,7 +103,7 @@ resort (the 3A / colour / noise tuning would be ours to redo).
 
 - **Persist every setting a camera finds by itself** (user: "persist settings so it find faster next time"): the next
   shot starts from it instead of searching (frames = LED time = battery). Exposure: `/sdcard/leakcam/exposure`.
-- **White balance = two kept presets, never the free-running AWB** (user 2026-11-14; firmware/k230_app/wb.c): the
+- **White balance = two kept presets, never the free-running AWB** (user 2026-11-14; firmware/k230_app/common/wb.c): the
   AWB's three setters in libisp.a are wrapped at link time (`CamerIcIspWbSetGains` 4 gains,
   `CamerIcIspSetCrossTalkCoefficients` 9, `CamerIcIspSetCrossTalkOffset` 3; `-Wl,--wrap=` in rtsmart/Makefile), and
   every round gets the lighting's preset: the LEDs' (fixed once learnt) or the room's (follows the AWB by 1/512 per

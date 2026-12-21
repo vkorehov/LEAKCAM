@@ -163,3 +163,4 @@ server/leakcam-server
 # Claude Code: only the project skills are kept (settings and local state are not)
 .claude/*
 !.claude/skills/
+tests/*/last-run/

@@ -4,7 +4,7 @@ the room's), the same for both cameras (DESIGN.md 5.3.21; user 2026-11-14: "expo
 adapting even during video streaming ... add such cases", "keep two presets one with led lighting and another with
 native lighting", "make it very slowly adjusting or fixed", "add all test cases for both").
 
-On this machine first (no board): firmware/k230_app/wb.c built with stand-ins for the ISP library (host/wb_host.c):
+On this machine first (no board): firmware/k230_app/common/wb.c built with stand-ins for the ISP library (host/wb_host.c):
 learning, one preset per lighting, the LEDs' fixed, the room's following slowly, the file read at a new start.
 
 Then the board, on USB power, no hand, no phone (videos and photos asked at the server as the app does, `presence
@@ -34,7 +34,7 @@ from board import K230_PORT, log, openp   # noqa: E402
 from phone import SERVER, board_id, clear_leak, firmware   # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-APP = os.path.join(HERE, "..", "..", "firmware", "k230_app")
+APP = os.path.join(HERE, "..", "..", "firmware", "k230_app", "common")
 DIR = "/sdcard/leakcam"
 EXP_MAX_MS = 66 * 8.0                 # cap.h: CAP_T_LONG (this test sets no tmax=) x CAP_G_MAX 8: the longest exposure
 LOW, HIGH = 94, 116                  # cap.h: CAP_TARGET 105 x CAP_LOW 0.90 .. x CAP_HIGH 1.10 ("perfect exposure", "lighter side")

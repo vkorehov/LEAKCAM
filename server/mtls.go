@@ -27,6 +27,7 @@ func devRoutes() *http.ServeMux {
 	m.HandleFunc("POST /v1/poll", ownID(poll))
 	m.HandleFunc("POST /v1/devices/{id}/crash", ownID(crash))
 	m.HandleFunc("POST /v1/devices/{id}/klog", ownID(putKlog)) // the K230's console text (klog.go)
+	m.HandleFunc("POST /v1/devices/{id}/blog", ownID(putBlog)) // the BL616's own, for a console order (console.go)
 	m.HandleFunc("GET /v1/images/{name}", images)              // the same image for every board: any device certificate
 	return m
 }

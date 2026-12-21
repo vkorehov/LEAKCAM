@@ -32,6 +32,7 @@ target_sources(app PRIVATE
                presence.c
                capture.c
                klog.c
+               rcon.c
                switch_to_setup.c
                wifi_link.c
                ${S}/usb_console2.c

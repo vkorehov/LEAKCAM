@@ -4,7 +4,7 @@ Status: **planned (5.3.30), not run** (2026-11-17): rewritten for DESIGN.md 5.3.
 The board-side job (history files, imgdiff, verdicts `new / same / light / changed`) passed 12/12 on the real
 cameras on 2026-11-12 and 2026-11-14; those runs and their figures are in HISTORY.md.
 
-The leak check of the one K230 program (DESIGN.md 5.3.8, 5.3.30; firmware/k230_app/job.c): both cameras at the
+The leak check of the one K230 program (DESIGN.md 5.3.8, 5.3.30; firmware/k230_app/main/job.c): both cameras at the
 full frame (2592x1944) with the slot's exposure and white balance, each picture's settings in its EXIF (DateTimeOriginal
 UTC, ExposureTime, gain, white balance preset and gains, LEDs, slot), both uploaded to `POST /v1/devices/<id>/check`
 through the BL616's bridge; the job **waits for the server's answer** and sends `DONE,<cam0>,<cam1>,<next s>,<checkin s>`

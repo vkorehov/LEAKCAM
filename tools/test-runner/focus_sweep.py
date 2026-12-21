@@ -41,7 +41,7 @@ def picks(console):
 
 
 def pick(curves, keep=0.9, floor=1.0):
-    """the board's rule (firmware/k230_app/af.c af_pick) on one camera's logged curves -> (code, tiles sharp, tiles
+    """the board's rule (firmware/k230_app/main/af.c af_pick) on one camera's logged curves -> (code, tiles sharp, tiles
     with detail), None when no tile has detail. Positions in the order the board scored them (the first of equals
     wins there): the coarse sweep rising, then the fine pass rising"""
     step = min(b - a for a, b in zip(sorted(curves), sorted(curves)[1:]))

@@ -49,7 +49,7 @@ pool (`list_page` every second), its kernel heap (`list_memheap`), "Memory exhau
   2-4 gaps per video, every frame decodes, each gap ends on a keyframe, the MP4 keeps the real time (gaps ~1 s).
 - Separate K230 image for video (user's question): not now; the memory goes to what video needs anyway (the cameras'
   67.5 MB of MMZ, the encoders' 24 MB of pages); worth it when the change net's model needs memory beside the encoders.
-- **Audio (2026-11-13 06:57 UTC):** each video carries the microphone (k230_app/audio.c: 16 kHz mono, PGA 30 + ALC 24
+- **Audio (2026-11-13 06:57 UTC):** each video carries the microphone (k230_app/common/audio.c: 16 kHz mono, PGA 30 + ALC 24
   dB, Opus 24 kbit/s in 40 ms packets, as tests/test012), 374-375 packets per 15 s video, none lost; the MP4's Opus
   track starts 0.12-0.16 s after the first picture and runs to its end; every frame decodes. The camera times and the
   microphone's are the same clock (CLOCK_MONOTONIC in us: first picture 6845693 us at monotonic 6969986). Level

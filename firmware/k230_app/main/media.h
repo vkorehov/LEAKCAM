@@ -16,11 +16,6 @@ void media_start(void);
 /* SHOOT,<kind>,<dev>-<unix s>,<cams>,<photos>,<gap_ms>,<secs>,<host>,<port>: queued (one at a time; a second while
  * one runs follows it) */
 void media_request(const char *arg);
-/* the relay: true when the thread waits for the bridge (send WIFI, then media_wifi_answer) */
-bool media_wifi_wanted(void);
-/* WIFI through the relay, then the SDIO card bound: the network for an upload (the leak check's too); false: none */
-bool media_bridge_up(void);
-void media_wifi_answer(bool acked);
 /* the relay: a finished request's "<uploaded>,<failed>,<skipped>" for SENT; true once per request */
 bool media_result(char *buf, size_t len);
 

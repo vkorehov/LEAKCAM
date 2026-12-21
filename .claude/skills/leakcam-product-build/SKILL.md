@@ -34,7 +34,18 @@ Measured tops to keep in mind (details in the tests):
   runs), TCP down 22.1, UDP up **35.4**. Needs: BL616 NetHub download buffers 26 + netdev credits 23 (sdk_patch.py),
   K230 bridge driver TX_WAIT_MS 20 (bl616_msg.c), BL616 lwIP heap 6 KB (bl616_full/lwipopts_user.h, BLE coexistence).
 - K230 lwIP heap: MEM_SIZE 256 KB (install.sh; the SDK left lwIP's 1600 B default).
-- Cameras: native 2592x1944 15 fps per sensor; both at 15 needs 3 raw buffers each, packed (k230_app/rawpack.c,
+- **K230 lwIP: ports and sequence numbers random per boot** (install.sh's lwipopts.h patch + rtsmart/net/
+  leakcam_net_rand.c; test147 2026-12-21). The SDK's LWIP_RAND is an unseeded rand() and lwIP's first sequence number
+  is 6510 at every boot, so every K230 start asked from the same ports (64023, 64024, ...). The server (Windows) keeps a
+  cleanly closed connection 120 s (TIME_WAIT) and refuses a new one from that port: a video within 2 minutes of a leak
+  check or an image download got "no connection" after 37 s per upload. A K230 that restarts per use case makes this the
+  normal case, not a rare one. Debug it with `netstat -ano` on the server polled every second (the ports and states).
+- **In the capture order: the video image is asked for BEFORE the SHOOT is handed to the session** (capture.c; test147
+  2026-12-21): the session task wakes at each call and sent the SHOOT to the running normal image, which was then
+  switched off. A new image given a job needs a log line saying it waits for it ("waiting for the SHOOT").
+- **The server keeps every PPS the encoder sends** (video.go; test147 2026-12-21): the K230's H.265 frames use two (ids 0
+  and 1, by ffmpeg's "PPS id out of range: 1"); with one kept, 120 of 225 stored frames decoded.
+- Cameras: native 2592x1944 15 fps per sensor; both at 15 needs 3 raw buffers each, packed (k230_app/common/rawpack.c,
   firmware/VIDEO.txt, skill k230-vicap-isp-patch).
 - Never trust the ISP's AWB under our LEDs alone: it learnt red 1056 / blue 2331 and every lit picture was cyan (R/G
   0.3, 2026-11-18, test154). The dark profile's preset is corrected from the lit pictures (wb.c `wb_measure`, DESIGN.md
@@ -444,6 +455,14 @@ Measured tops to keep in mind (details in the tests):
 ## 10. K230 boot chain, DDR, NAND
 
 - NAND offset 0: the plain `fn_u-boot-spl.bin`, not the EVB's `swap_fn_...` (ROM "exit code 13") (test006).
+- **The slot writer (drivers/ota_nand) is tested on the host before any board** (2026-12-21, test130 HISTORY): its
+  begin erases before it writes, and a block number 0 used for "no block" erased the SPL's first block on the bench
+  board (the SPL's part starts at the chip's block 0; every part before started at block 8 or later) and then refused
+  the write. `python3 tests/test130-ota-upgrade/slot_cases.py` (the real driver source on a NAND in memory, 18 cases,
+  the SPL at block 0 among them) after ANY change there; a new part gets its cases first. No sentinel that is a valid
+  value (block 0, offset 0, slot 0). Whatever erases the only copy of something is taken whole into memory and
+  checked first (ota.c `part_update` for the SPL), and a failed READ of a place is a stop sign for the write that
+  follows (the SPL's sum failed for the same reason one step before the erase).
 - DDR: `K230D_SIP_LPDDR4_3200_ALLODT` (+50 % write, +18 % read, +49 % copy over 2667; 8 h 0 errors); never 3200 HW-ODT
   (flipped a bit in kernel text). 2D training needs `xxd` in the build container; the build wrapper runs make under
   pipefail (a failed build exited 0). DDR retrains on every cold boot, 399/399 after cuts (test025, test016, test028).

@@ -344,6 +344,22 @@ assert s.count(a) == 1, 'lwipopts.h changed, cannot size the lwIP heap'
 open(p, 'w').write(s.replace(a, '#define MEM_SIZE                    (256 * 1024)   /* LEAKCAM: lwIP heap */\n'))
 PY
 grep -q 'LEAKCAM: lwIP heap' "$LWOPT" || { echo "lwIP heap patch not applied"; exit 1; }
+# lwIP's random numbers: the SDK's LWIP_RAND is rand(), never seeded, and lwIP's first sequence number is 6510 at every
+# boot: each K230 start used the same local ports (64023, 64024, ...) with the same sequence numbers, and the server
+# refused them for the 120 s it remembers a closed connection: a video within 2 minutes of a leak check uploaded
+# nothing (tests/test147 2026-12-21). Both from the timer's count (rtsmart/net/leakcam_net_rand.c).
+grep -q 'LEAKCAM: random ports' "$LWOPT" || python3 - "$LWOPT" <<'PY'
+import sys
+p = sys.argv[1]; s = open(p).read()
+a = '#ifdef LWIP_IGMP\n#include <stdlib.h>\n#define LWIP_RAND                  rand\n#endif\n'
+assert s.count(a) == 1, 'lwipopts.h changed, cannot replace LWIP_RAND'
+b = ('/* LEAKCAM: random ports and sequence numbers per boot (app_canmv/leakcam_net_rand.c) */\n'
+     'unsigned int leakcam_net_rand(void);\n'
+     '#define LWIP_RAND                  leakcam_net_rand\n'
+     '#define LWIP_HOOK_TCP_ISN(local_ip, local_port, remote_ip, remote_port) leakcam_net_rand()\n')
+open(p, 'w').write(s.replace(a, b))
+PY
+grep -q 'LEAKCAM: random ports' "$LWOPT" || { echo "lwIP random ports patch not applied"; exit 1; }
 
 # 3. U-Boot/SPL: defconfig, device tree (reuses the BPI-Zero TARGET: same K230D SiP board code)
 cp "$HERE/uboot/configs/k230d_leakcam_defconfig" "$UB/configs/"
@@ -414,8 +430,14 @@ static int k230_load_img(void)
     int cnt = 0;
     bool video = leakcam_video_asked();
 
-    if (video)
+    if (video) {
+        /* the BL616 stops its 'V' at this line (k230_session.c): what it still sent is taken off the receive side,
+         * so the kernel's console starts on an empty line */
         printf("LEAKCAM: the video image asked for\\n");
+        mdelay(30);
+        while (serial_tstc())
+            (void)serial_getc();
+    }
 """)
 a = """        if (0 == strncmp(e->name, "rtt_a", sizeof(e->name)) ||
             0 == strncmp(e->name, "rtapp_a", sizeof(e->name))) {
@@ -568,6 +590,10 @@ cp "$HERE/rtsmart/kwrap/leakcam_kwrap.c" "$RTT/app_canmv/leakcam_kwrap.c"
 SCONK=$RTT/app_canmv/SConscript
 grep -q "leakcam_kwrap.c" "$SCONK" || sed -i "s|^src\t+= Glob('config.c')|src\t+= Glob('config.c')\nsrc\t+= Glob('leakcam_kwrap.c')   # LEAKCAM: kernel wraps|" "$SCONK"
 grep -q "leakcam_kwrap.c" "$SCONK" || { echo "app_canmv SConscript: leakcam_kwrap.c not added"; exit 1; }
+# the network stack's random numbers (the lwipopts.h patch above)
+cp "$HERE/rtsmart/net/leakcam_net_rand.c" "$RTT/app_canmv/leakcam_net_rand.c"
+grep -q "leakcam_net_rand.c" "$SCONK" || sed -i "s|^src\t+= Glob('config.c')|src\t+= Glob('config.c')\nsrc\t+= Glob('leakcam_net_rand.c')   # LEAKCAM: lwIP's random numbers|" "$SCONK"
+grep -q "leakcam_net_rand.c" "$SCONK" || { echo "app_canmv SConscript: leakcam_net_rand.c not added"; exit 1; }
 python3 - "$RTCPY" <<'PY'
 import re, sys
 p = sys.argv[1]; s = open(p).read()
@@ -711,9 +737,11 @@ A=$SDK/src/applications
 rm -rf "$A/leakcam"; mkdir -p "$A/leakcam/src"
 cp "$HERE/../k230_app/rtsmart/Makefile" "$HERE/../k230_app/rtsmart/rom_c.py" "$A/leakcam/"
 cp "$HERE/../k230_app/rtsmart/Kconfig.app" "$A/leakcam/Kconfig"
-cp "$HERE"/../k230_app/*.c "$HERE"/../k230_app/*.cc "$HERE"/../k230_app/*.kmodel "$HERE"/../k230_app/*.h "$HERE/k230_link.h" "$HERE/rtsmart/drivers/sys_stat/sys_stat.h" "$HERE/rtsmart/drivers/ota_nand/ota_nand.h" \
-   "$A/leakcam/src/"
-mkdir -p "$A/leakcam/src/third_party" && cp -r "$HERE/../k230_app/third_party/opus" "$A/leakcam/src/third_party/"
+# its three source folders as they are (k230_app/rtsmart/Makefile: common + main = the normal image's program, common +
+# video = the video image's), the headers shared with the BL616 and the kernel drivers beside them
+cp -r "$HERE/../k230_app/common" "$HERE/../k230_app/main" "$HERE/../k230_app/video" "$A/leakcam/src/"
+cp "$HERE/k230_link.h" "$HERE/rtsmart/drivers/sys_stat/sys_stat.h" "$HERE/rtsmart/drivers/ota_nand/ota_nand.h" \
+   "$HERE/rtsmart/drivers/ota_nand/ota_sha256.h" "$A/leakcam/src/"
 # the program's version, as the BL616's (version_gen.cmake): firmware/VERSION + the commit (+ -dirty-<UTC> with
 # uncommitted changes); in its STATUS frame for the server (DESIGN.md 5.3.10)
 V=$(tr -d '[:space:]' < "$HERE/../VERSION")+g$(git -C "$HERE" rev-parse --short=7 HEAD)
@@ -730,7 +758,7 @@ rm -rf "$SDK"/output/k230d_rtos_leakcam_defconfig/images/sdcard/app/*
 # image update and its fallback change kernel and program together. The program's Makefile writes
 # app_canmv/leakcam_rom.c (rom_c.py); until the first build an empty one stands in. The root table gets "app".
 ROMC=$RTT/app_canmv/leakcam_rom.c
-[ -f "$ROMC" ] || python3 "$HERE/../k230_app/rtsmart/rom_c.py" - "$ROMC" photonet.kmodel=-
+[ -f "$ROMC" ] && [ -f "$RTT/app_canmv/leakcam_rom.h" ] || python3 "$HERE/../k230_app/rtsmart/rom_c.py" - "$ROMC"
 SCON=$RTT/app_canmv/SConscript
 grep -q "leakcam_rom.c" "$SCON" || sed -i "s|^src\t+= Glob('config.c')|src\t+= Glob('config.c')\nsrc\t+= Glob('leakcam_rom.c')     # LEAKCAM: the product program in the ROMFS|" "$SCON"
 grep -q "leakcam_rom.c" "$SCON" || { echo "app_canmv SConscript: leakcam_rom.c not added"; exit 1; }
@@ -740,31 +768,49 @@ p = sys.argv[1]; s = open(p).read()
 a = 'const struct romfs_dirent _root_dirent[] = {\n'
 b = ('/* LEAKCAM: the program in the ROMFS, /app/leakcam (leakcam_rom.c, DESIGN.md 5.3.7) */\n'
      'extern const struct romfs_dirent leakcam_rom_app[];\n\n' + a +
-     '    {ROMFS_DIRENT_DIR, "app",     (rt_uint8_t *)leakcam_rom_app, 2},\n')
+     '    {ROMFS_DIRENT_DIR, "app",     (rt_uint8_t *)leakcam_rom_app, LEAKCAM_ROM_FILES},\n')
 assert s.count(a) == 1, 'mnt.c changed, cannot add the ROMFS program'
 open(p, 'w').write(s.replace(a, b))
 PY
 grep -q 'LEAKCAM: the program in the ROMFS' "$MNT" || { echo "ROMFS program patch not applied"; exit 1; }
-# two files since 2026-12-20: the program and the photographer net beside it (rom_c.py); an SDK patched before that
-sed -i 's|(rt_uint8_t \*)leakcam_rom_app, 1},|(rt_uint8_t *)leakcam_rom_app, 2},|' "$MNT"
-grep -q 'leakcam_rom_app, 2},' "$MNT" || { echo "ROMFS: /app does not list 2 files"; exit 1; }
+# how many files: rom_c.py's leakcam_rom.h (the normal image: the program and the photographer net; the video image:
+# its program alone, 2026-12-21); an SDK patched before that had the number written in
+sed -i -E 's|\(rt_uint8_t \*\)leakcam_rom_app, [12]\},|(rt_uint8_t *)leakcam_rom_app, LEAKCAM_ROM_FILES},|' "$MNT"
+grep -q '#include "leakcam_rom.h"' "$MNT" || sed -i 's|^extern const struct romfs_dirent leakcam_rom_app\[\];|#include "leakcam_rom.h"\nextern const struct romfs_dirent leakcam_rom_app[];|' "$MNT"
+grep -q 'leakcam_rom_app, LEAKCAM_ROM_FILES},' "$MNT" && grep -q '#include "leakcam_rom.h"' "$MNT" || { echo "ROMFS: /app's file count not from leakcam_rom.h"; exit 1; }
 # The SDK builds the kernel, then OpenSBI packs it into the slot image, then the apps: the program must exist before
 # the kernel that carries it. OpenSBI now waits for leakcam-rom: the apps, then the kernel linked again with them.
 MK=$SDK/Makefile
-grep -q 'LEAKCAM: leakcam-rom' "$MK" || python3 - "$MK" <<'PY'
-import sys
+# Two slot images (DESIGN.md 5.3.14, 2026-12-21): first the video image's program (PROGRAM=video), the kernel linked and
+# packed with it, kept as images/leakcam_video/opensbi_rtt_system.bin (for the video slot, written over the air by the
+# normal image); then the normal program and the kernel again, which the opensbi target packs as before.
+python3 - "$MK" <<'PY'
+import re, sys
 p = sys.argv[1]; s = open(p).read()
-a = 'opensbi: prepare rtsmart\n'
-b = ('# LEAKCAM: leakcam-rom: the apps first (the product program -> the kernel\'s ROMFS source), then the kernel again\n'
+b = ('# LEAKCAM: leakcam-rom: the apps first (the product program -> the kernel\'s ROMFS source), then the kernel again;\n'
+     '# before that the same with the video image\'s program, its slot image kept (leakcam two images)\n'
      '.PHONY: leakcam-rom\n'
      'leakcam-rom: prepare rtsmart\n'
+     '\t@$(MAKE) -C $(SDK_APPS_SRC_DIR)/leakcam PROGRAM=video all\n'
+     '\t@$(MAKE) -C $(SDK_RTSMART_SRC_DIR) all\n'
+     '\t@$(MAKE) -C $(SDK_OPENSBI_SRC_DIR) all\n'
+     '\t@mkdir -p $(SDK_BUILD_IMAGES_DIR)/leakcam_video\n'
+     '\t@cp $(SDK_BUILD_IMAGES_DIR)/opensbi/opensbi_rtt_system.bin $(SDK_BUILD_IMAGES_DIR)/leakcam_video/opensbi_rtt_system.bin\n'
      '\t@$(MAKE) -C $(SDK_APPS_SRC_DIR) all\n'
      '\t@$(MAKE) -C $(SDK_RTSMART_SRC_DIR) all\n\n'
      'opensbi: prepare rtsmart leakcam-rom\n')
-assert s.count(a) == 1, 'SDK Makefile changed, cannot order the ROMFS build'
-open(p, 'w').write(s.replace(a, b))
+if 'leakcam two images' in s:
+    sys.exit(0)
+old = re.search(r"# LEAKCAM: leakcam-rom:.*?\nopensbi: prepare rtsmart leakcam-rom\n", s, re.S)
+if old:                                  # an SDK patched before the video image
+    s = s.replace(old.group(0), b)
+else:
+    a = 'opensbi: prepare rtsmart\n'
+    assert s.count(a) == 1, 'SDK Makefile changed, cannot order the ROMFS build'
+    s = s.replace(a, b)
+open(p, 'w').write(s)
 PY
-grep -q 'LEAKCAM: leakcam-rom' "$MK" || { echo "SDK Makefile ROMFS order not applied"; exit 1; }
+grep -q 'leakcam two images' "$MK" || { echo "SDK Makefile ROMFS order (two images) not applied"; exit 1; }
 
 # The USB device on USB-C 1 for the phone's USB setup (DESIGN.md 5.3.8; CherryUSB CDC ACM ttyGS0, 1209:ABD1, tests/
 # test043): the SDK's glue calls rt_ioremap without its header: undeclared, the 64-bit address came back as an int

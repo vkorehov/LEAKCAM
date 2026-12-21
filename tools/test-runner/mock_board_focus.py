@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A board's focus session (DESIGN.md 5.3.17; k230_app/focus.c), mocked from recorded frames, against a server: the
+"""A board's focus session (DESIGN.md 5.3.17; k230_app/main/focus.c), mocked from recorded frames, against a server: the
 stream POST /v1/focus/<id>/stream (records [u32 BE length | 1<<30 text][u64 BE us][payload]: per frame the shown
 camera's access unit, CAM,<cam> before a camera's first, its score FOC,<cam>,<seq>,<score> once a second) and the commands by the long poll GET /v1/focus/<id>/cmd
 ({"cam":n}: the other camera from its next IDR, as the K230 sends it; {"done":s}: FOCUS,OK,<cam>,<s>; {"stop":true}:

@@ -20,7 +20,7 @@
 #define API_HOST_DEFAULT "192.168.1.131"
 #define API_PORT_DEFAULT "8443"
 #define API_MEDIA_PORT "8090"   /* server/main.go Addr: the K230's uploads (media, the leak check's pictures), plain
-                                 * HTTP: the K230 has no TLS yet (k230_app/http_post.h); the server keeps this port on
+                                 * HTTP: the K230 has no TLS yet (k230_app/common/http_post.h); the server keeps this port on
                                  * the LAN also with its public name */
 
 /* THE SERVER'S ADDRESS is a setup parameter (user 2026-12-15, for the feeder and "same for leakcam": "setup should

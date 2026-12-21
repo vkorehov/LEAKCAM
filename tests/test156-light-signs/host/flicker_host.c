@@ -1,5 +1,5 @@
 /*
- * test156, on this machine: firmware/k230_app/flicker.c on made frames whose light is known. A scene with strong row
+ * test156, on this machine: firmware/k230_app/common/flicker.c on made frames whose light is known. A scene with strong row
  * structure (a lattice of diagonal bars, a gradient, the sensor's noise) lit by: nothing that flickers, a 100 Hz mains
  * lamp, the same in the ISP's 320x240 channel, 120 Hz at 15 fps (bands standing still: not seen, documented) and at
  * another frame time, a PWM-dimmed LED lamp, a lamp on the left half with steady light on the right, the exposure

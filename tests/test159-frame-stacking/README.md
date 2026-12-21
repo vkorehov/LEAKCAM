@@ -21,8 +21,8 @@ K230: stack.c, stack.h (the running mean), vicap_cap.c (`cap_stack_all`, `cap_gr
 
 ## Steps
 
-1. Host: `gcc -Wall -Wextra -O1 -I firmware/k230_app -o stack_host tests/test159-frame-stacking/host/stack_host.c
-   firmware/k230_app/stack.c -lm && ./stack_host`: exact rounding for every sum (k 2-8, both rounding ways), identical
+1. Host: `gcc -Wall -Wextra -O1 -I firmware/k230_app/common -o stack_host tests/test159-frame-stacking/host/stack_host.c
+   firmware/k230_app/common/stack.c -lm && ./stack_host`: exact rounding for every sum (k 2-8, both rounding ways), identical
    frames unchanged, the grain of made noise (sigma 8) at 1 / sqrt(k), the running mean within 2.2 levels of the
    exact one (the bound of 0.5 a step) and without bias in luma, U and V, k out of range ignored.
 2. Board: `tests/test159-frame-stacking/run.py`: the same setting (target 105, at most 66 ms) with the room's light

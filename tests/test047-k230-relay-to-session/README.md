@@ -43,5 +43,5 @@ and off only by the BL616.
 
 ## Needs (build features and dependencies)
 
-K230: the product program (k230_app/leakcam.c, job.c). BL616: k230_session.c (both firmwares), usb_full.c,
+K230: the product program (k230_app/main/leakcam.c, job.c). BL616: k230_session.c (both firmwares), usb_full.c,
 usb_setup.c, leak_check.c. Tools: the bench as the phone (tools/test-runner/cable.py).

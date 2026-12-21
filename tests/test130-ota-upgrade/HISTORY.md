@@ -15,6 +15,51 @@ DESIGN.md 5.3.30 (2026-11-17): no model is downloaded to the board (the change n
     11. **A bad model:** one that fails to load or its known-output check: the board falls back to `.old` and reports it;
         the server's next offer is not retried in a loop (one try per offered version).
 
+## Obstacles (2026-12-21: the SPL over the air)
+
+- **The same block erased a second time, by my own order of steps** (07:23 UTC) -> the first SPL copy had just been
+  written again from the old kernel (its part's block range set to 65536..65539 with msh `devmem2`, which the buggy
+  "block 0" test lets through: `the SPL: 256231 B written in 85 ms ... read back and checked`), then the K230
+  restarted (the cable was moved), the patch in memory was gone, and I published the fixed image with `k230_spl.bin`
+  still on the server: the old kernel updated itself and then ran its SPL step once more (`the SPL FAILED: status
+  -3 ... its place holds none`), erasing block 0 again before its restart -> the K230 still booted: **the ROM takes
+  the second SPL copy (512K) when the first is erased** -> the fixed kernel (202612210710) wrote the SPL at its next
+  check and reads it as current. Rule: `k230_spl.bin` is on the server only for a kernel that has the fix, and is
+  taken off again (README).
+
+- **The first SPL copy on the bench board half erased by its own writer -> found at once in the K230's lines over
+  Wi-Fi (`ota: the SPL FAILED: status -3, 0 of 256231 B, not begun; its place holds none`) -> cause: the slot writer
+  (ota_nand.c) used block number 0 for "no block" (`good_block()` returned 0 past a slot's end, `slot_open()` refused
+  `!wr_block`). Every part before started at block 8 or later; the SPL's part (`spl_a`, added that morning for the
+  video image's SPL, DESIGN.md 5.3.14) starts at the chip's block 0. Its begin checked the blocks, ERASED block 0
+  (the SPL's first 128 KB, its header with it) and then returned "no block": the write never started. The read of
+  the part's sum failed the same way (no erase), which was the hint that came first and was not read as one.
+  The K230 was running and kept running; the second copy at 512K was not touched. -> fix: `NO_BLOCK` 0xffffffff
+  in ota_nand.c; the SPL is now taken whole into memory and checked against its own header's SHA-256 before its
+  place is touched, and written again from memory when a write fails (ota.c `part_update`); the host test
+  `slot_cases.py` (host/slot_cases.c: the real driver source on a NAND in memory, the SPL at block 0 among its 18
+  cases) fails 6 cases on the old code and passes on the new. -> my mistake behind it: a path that erases the only
+  copy of something ran on the board first, with no test anywhere; the same code had only ever run on parts that
+  do not start at block 0. Rule (skill leakcam-product-build 10): a change to the slot writer runs `slot_cases.py`
+  before it goes to a board, and a new part gets its cases there first.
+- **Repair, open at the time of writing:** the kernel that runs has the bug, and a fixed kernel needs a K230 start,
+  which reads the SPL. Two ways: (a) the cable: `flash_nand.sh` writes everything; (b) from the running kernel:
+  its msh `devmem2` can set the `spl_a` part's block range to 65536..65539 (g_mtd_partitions[0] at 0xD46480 in this
+  build: block_start +144, block_end +148; read back as 0 and 3, as expected): the driver's erase and bad-block calls
+  take the block as 16 bits (block 0 again), the page address goes to the chip as 0x400000 + page, which a 2 Gbit
+  chip decodes as the page itself; the buggy "block 0 = none" test then never sees 0, and the write is read back and
+  checked like every other. Not done: the session's safety check stopped the memory write, the user decides. Until
+  then: no K230 power-off (the charger stays, no BL616 firmware published: an upgrade restarts the K230), the SPL
+  taken off the server (`k230_spl.bin.held`). Whether the ROM falls back to the second copy at 512K when the first
+  has no header is not known and was not tried.
+- **A K230 `leak check` right after the image update said `noserver` (25 s upload, status -1), once** -> the BL616's
+  console window was open at the time and its check-ins ran one after another (next bullet), beside the K230's
+  bridge -> gone with that fix; the two checks after it uploaded in 0.5-2 s.
+- **Check-ins without end while a console window was open** (7 check-ins with 8 requests each in one 45 s window):
+  every check-in prints a join's ~2 KB into the kept text, more than the 8 pieces it sends, so text always "waited"
+  and the next check-in started at once -> klog.c: only text printed outside a check-in (and all of it at a window's
+  end) asks for a check-in (`own_mark`); a check-in's own lines ride with the next one.
+
 ## Runs
 
 ### By hand 2026-12-20 (bench, server on the PC, the board on USB power without a data cable): K230 steps 7, 8, 12, 13 pass

@@ -11,11 +11,7 @@
 #include <stdint.h>
 #include <time.h>
 
-#include "cap.h"
-
-#define JOB_CAMS 2                      /* 0 = CSI0 CAM2 (J4), 1 = CSI2 CAM1 (J5) */
-#define JOB_W    2592                   /* the cameras' frame (vicap_cap.c: the OV5647's native mode) */
-#define JOB_H    1936                   /* 1944 cropped to whole 16-row blocks (the JPEG encoder, vicap_cap.c) */
+#include "shot.h"
 
 /* the thread; it checks only when asked */
 void job_start(void);
@@ -32,9 +28,6 @@ bool job_restart(void);
  * NV12, no copy), the LEDs already off; *taken the moment (CLOCK_REALTIME, UTC); the bit mask of the cameras that gave
  * one (bit slot), 0: none. Waits for a running leak check: the cameras are one user's at a time */
 int job_shoot(cap_frame_fn fn, void *ctx, struct timespec *taken);
-/* job_shoot's shot, then up to `more` frames per camera as they come, until they span more_ms (a video: the LEDs on to
- * the last when lit), each to fn (y, uv NULL after the first) */
-int job_video(unsigned more, unsigned more_ms, cap_frame_fn fn, void *ctx, struct timespec *taken);
 /* the focus session (focus.c, DESIGN.md 5.3.17): both cameras streaming at once (a switch on the phone is instant: no
  * camera restarts), the LEDs on, their exposures settled once then held, every frame to fn while go(ctx); the luma
  * mapped only for the camera (slot) mapped(ctx) names, -1 none (the others' y NULL: the encoder takes the frame

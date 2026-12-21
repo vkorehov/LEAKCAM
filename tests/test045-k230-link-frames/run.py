@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """test045: link frames reach a K230 program through /dev/link and back (DESIGN.md 5.4, k230_link.h). The BL616 test
-firmware stands in for the product's link code: every READY the K230 product program (k230_app/leakcam.c) sends shows
+firmware stands in for the product's link code: every READY the K230 product program (k230_app/main/leakcam.c) sends shows
 on the BL616 shell as `link rx:`, and this runner answers it at once with `pt_uart frame` ACK, then WAKE setup. Pass:
 the program logs its WAKE step after every start, and link_stat shows the driver's file ops in use (poll saw data).
 2026-11-05: the driver's fops were cleared by rt_device_register(), the program's poll() never saw a frame (HISTORY).

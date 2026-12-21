@@ -3,7 +3,7 @@
 Status: **pass** (2026-11-05, after the kernel fix below): 5/5 K230 starts, the program got ACK + WAKE setup every
 time; READY 0.43 s after pt_run, READY -> WAKE 8 ms inside the program; `/dev/link fops attached`.
 
-The product's K230 program (k230_app/leakcam.c) starts by sending READY over the link and waits for the BL616's ACK and
+The product's K230 program (k230_app/main/leakcam.c) starts by sending READY over the link and waits for the BL616's ACK and
 WAKE `<reason>`, which picks its job (DESIGN.md 5.3.8). Before this test nothing had ever proven that a K230 *program*
 receives a frame: test039 proved the console over the link and the kernel's frame split, test010/018 the wire, but the
 old test agent's READY was never answered either, and nobody looked. This test proves the whole path: BL616 frame ->

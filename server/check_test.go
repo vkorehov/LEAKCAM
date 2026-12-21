@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	imaging "image"
 	"image/jpeg"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -295,5 +296,35 @@ func TestCheckShotKept(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(shots[0]); strings.TrimSpace(string(b)) != TestShot {
 		t.Fatalf("shot kept %q", b)
+	}
+}
+
+func TestCheckPicturesListedAndServed(t *testing.T) {
+	s := testServer(t)
+	withStandIns(t)
+	upload(t, s, "0600", jpegOf(t, 100), jpegOf(t, 110))
+	r, err := http.Get(s.URL + "/v1/devices/" + TestID + "/checks?n=5")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var list []CheckPicture
+	err = json.NewDecoder(r.Body).Decode(&list)
+	r.Body.Close()
+	if err != nil || len(list) != 2 || list[0].Cam != 0 || list[1].Cam != 1 || list[0].Taken == 0 {
+		t.Fatalf("list %+v %v", list, err)
+	}
+	r, err = http.Get(s.URL + "/v1/checks/" + list[1].Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(r.Body)
+	r.Body.Close()
+	if r.StatusCode != http.StatusOK || !bytes.Equal(b, jpegOf(t, 110)) {
+		t.Fatalf("camera 1's picture: %s, %d B", r.Status, len(b))
+	}
+	for _, bad := range []string{"/v1/checks/..%2Fx.jpg", "/v1/devices/" + TestID + "/checks?n=0", "/v1/checks/" + TestID + "-1-cam0.png"} {
+		if r, err := http.Get(s.URL + bad); err != nil || r.StatusCode != http.StatusBadRequest {
+			t.Fatalf("%s: %v %v", bad, r.Status, err)
+		}
 	}
 }

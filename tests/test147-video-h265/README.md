@@ -1,10 +1,9 @@
 # test147: Take video -> two native H.265 videos at the server, live while they are made (product pair)
 
-Status: **both cameras native at 15 fps (2026-11-12 22:30 UTC+2): 225 frames each, both MP4s decode; the upload of
-two 15 fps streams is at the bridge's limit** (one run in two: lwIP "Out of memory", uploads aborted). The cause of
-7.5 fps was VICAP's 2 raw buffers per camera; 3 fit for both cameras only with the raw frames 10-bit packed
-(k230_app/rawpack.c: link-time patch of the closed ISP library; firmware/VIDEO.txt has everything). Open: the upload
-(lwIP memory or a lower bitrate), 3 passing rounds in a row.
+Status: **pass without a cable (2026-12-21 15:58 UTC, run.py alone): 11 of 11 checks; under run_tests.py 2 runs of 2
+failed with a slow link, open.** Both cameras native at 15 fps in the K230's video image, 225 frames each at
+10 Mbit/s, every frame decodes, the live playlist answers while the board records. The two streams' 20 Mbit/s are at
+the Wi-Fi bridge's own level (16-30 Mbit/s): a slow spell of the link drops frames up to the next IDR.
 
 The app's Take video and a leak's videos (DESIGN.md 5.3.14; user 2026-11-12: "h265 with native resolution 15
 frames", "streaming server to be golang, same server", "just add lib"): per camera 15 s at 2592x1936, 15 fps, H.265 on
@@ -12,19 +11,29 @@ the K230's VPU, sent to the LEAKCAM server as it is encoded; the server serves i
 
 ## How it works
 
-- The check-in answer's `capture` kind `video` (IDs `<device>-<unix s>-v1`, `-v2`, `secs` 15) -> `SHOOT` -> the K230
-  (media.c): the Wi-Fi bridge up, per camera an H.265 channel (h265.c: VENC 1 + cam, Main, CBR 4 Mbit/s, an IDR every
-  second) and a chunked `POST /v1/media/<id>` (Content-Type `video/x-leakcam-h265`: per frame [u32 BE length][access
+- The check-in answer's `capture` kind `video` (IDs `<device>-<unix s>-v1`, `-v2`, `secs` 15) -> the K230 on again in
+  its video image (asked for before the `SHOOT` is handed over, capture.c) -> `SHOOT` -> the video program
+  (k230_app/video/video.c): the Wi-Fi bridge up, per camera an H.265 channel (h265.c: VENC 1 + cam, Main, CBR
+  10 Mbit/s, an IDR every second) and a chunked `POST /v1/media/<id>` (Content-Type `video/x-leakcam-h265`: per frame [u32 BE length][access
   unit, Annex-B], headers X-Fps, X-Taken), one uploader thread each.
 - The frames: the job's shot (the room's light or the LEDs, job.c), then 224 more per camera from the running native
   streams (vicap_cap.c cap_stream, no copy, no stream restart), each sent to the encoder and queued for the upload.
 - The server (server/video.go, gohlslib + mediacommon): live fMP4 HLS at `/v1/live/<id>/index.m3u8` while the upload
-  runs (from its 2nd whole segment, ~2 s), then the MP4 (hvc1, creation time X-Taken) at `/v1/media/<id>`.
+  runs (from its 2nd whole segment, ~2 s), then the MP4 (hvc1, creation time X-Taken) at `/v1/media/<id>`. Every PPS
+  the encoder sends is kept, all parameter sets in front of each IDR. A video being recorded is in the device's
+  `media` list with `"live": true`: a client learns its ID there.
 
 ## Setup
 
-Board on the bench, USB-C 1 in (USB power), full firmware, the server deployed (server/deploy.sh), ffprobe/ffmpeg on
-this host. Server side alone: `cd server && go test -run TestVideo` (a real libx265 clip, testdata/clip.h265).
+Board on the bench on USB power, full firmware, the bench server on the PC, ffprobe/ffmpeg on this host. With or
+without a cable (`LEAKCAM_LINK=wifi`: the consoles through the server; run.py then reads the server's state while
+the board records, a console order would wait for a check-in). Server side alone: `cd server && go test -run
+TestVideo` (a real libx265 clip, testdata/clip.h265).
+
+## Needs
+
+capture.c, k230_session.c, presence.c (BL616); video.c, leakcam_video.c, h265.c, shot.c, link.c (K230); video.go,
+alert.go (server).
 
 ## Steps
 
@@ -39,11 +48,15 @@ Every check of run.py.
 
 ## Result
 
-- Both videos: 115 frames (8 IDR), 1.9 MB each over 15.3 / 16.0 s; the K230's part: encode 3.3 s in all (29 ms a
-  frame pair), waiting for camera frames 11.9 s, sending 0.12 s, the upload backlog at most 0.12 MB; uploaded 0.8 /
-  1.2 s after the last frame; live playlist from 25 s after the ask (the session start, the bridge, 2 segments).
-- **7.5 fps**: `vicap: dev N video: 114 frames over 15065 ms of pts` on both cameras; test030's 1280x960 top (32.7 fps
-  each) is the same ~40 MP/s per camera. The ISP clock register (CMU 0x91100068 = 0x00820835): PLL0/4, divider 1/1.
+- 2026-12-21 15:58 UTC, no cable: 11 of 11. Both videos 225 frames (15 IDR), 0 dropped, 375 / 374 sound packets,
+  18.9 / 19.3 MB = 10.0 / 10.1 Mbit/s, stored at 14.9 / 14.7 fps, every frame decodes; both from the same start.
+- Times: SENT 32.6 s after the ask; in the video image the recording starts 5.1-5.5 s after its start and both
+  uploads are answered at 16.7-17.2 s, done at 21.4-21.7 s; the live playlist first answers 14.6 s after the ask.
+- The K230's part of 15.5 s: encode 6.8-7.0 s, waiting for camera frames 8.0-8.2 s, sending 6.6-14.9 s; the upload
+  backlog at most 0.6-2.8 MB of the 2.5 MB queue (9 plain orders, all complete).
+- Three check-ins after the videos: 0x03 each.
+- Open: under run_tests.py the link was slow in 2 runs of 2 (frames dropped; HISTORY.md), cause not found; the
+  metric rows below; 3 passing rounds in a row.
 - Obstacles on the way: HISTORY.md.
 
 ## Metrics (**MISSING** on every run: skill leakcam-test-metrics)

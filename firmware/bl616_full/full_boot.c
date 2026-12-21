@@ -12,6 +12,7 @@
 #include "k230_power.h"
 #include "k230_session.h"
 #include "klog.h"
+#include "rcon.h"
 #include "leak_check.h"
 #include "presence.h"
 #include "switch_to_setup.h"
@@ -51,6 +52,7 @@ static void boot_task(void *arg)
         switch_to_setup(NULL);
     k230_session_init();
     k230_session_text(klog_put);            /* the K230's console text also for the server (klog.h) */
+    rcon_init();                            /* this console's too, while a console order of the server asks (rcon.h) */
     usb_full_start();                       /* on USB power the K230 on the whole time (DESIGN.md 5.3.11) */
     leak_check_start();                     /* the probe and the RTC check (DESIGN.md 5.3.12) */
     /* the AHT20 every 10 min: the room, the 85 %RH alarm (DESIGN.md 5.3.15); before the radio: a wake's first thing */

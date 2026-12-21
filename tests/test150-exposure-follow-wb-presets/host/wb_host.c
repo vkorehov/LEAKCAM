@@ -1,5 +1,5 @@
 /*
- * test150, on this machine: firmware/k230_app/wb.c's logic with the ISP library replaced by stand-ins (the real
+ * test150, on this machine: firmware/k230_app/common/wb.c's logic with the ISP library replaced by stand-ins (the real
  * functions record what a camera was given; the automatic white balance is this program calling the wrappers as
  * libisp does). One preset per light kind (lightmap.h: dark, dim, daylight, warm, cold). What cannot be made on the
  * bench without a hand: the room's light changing colour over minutes, a lamp of each kind.

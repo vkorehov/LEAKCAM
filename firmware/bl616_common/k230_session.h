@@ -30,6 +30,12 @@ void k230_session_check(const char *why);
 /* pictures / videos for the server (SHOOT,<arg>, k230_link.h; full firmware, capture.c): sent once the K230 has its
  * WAKE, also when asked before the session started; answered by the K230's SENT */
 void k230_session_shoot(const char *arg);
+void k230_session_shoot_drop(void);    /* the capture failed: its SHOOT is not sent (again) to a later session */
+/* the next power-on boots the video image (DESIGN.md 5.3.14: both cameras' H.265 does not fit beside the normal
+ * image's program and net): a running K230 is switched off and started again in it, with the WAKE reason `video`; a
+ * SHOOT asked meanwhile goes to that one. A board without the image, or with a boot stage older than this, boots its
+ * normal image */
+void k230_session_video(void);
 /* the rails are about to go off (every end): the full firmware stops its Wi-Fi bridge here (weak, empty by default) */
 void k230_session_rails_going(void);
 /* the battery now (the unplug, DESIGN.md 5.3.11): STATUS asked of the K230, which reads its ADC and sends its STATUS

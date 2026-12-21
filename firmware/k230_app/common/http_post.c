@@ -101,7 +101,7 @@ int http_open(const char *host, const char *port, const char *path, const char *
     int fd = connect_until(host, port, connect_s);
     if (fd < 0)
         return -1;
-    char head[384];
+    char head[768];                     /* a video's headers: ~400 B (video/video.c) */
     int n = snprintf(head, sizeof(head), "POST %s HTTP/1.1\r\nHost: %s:%s\r\nContent-Type: %s\r\n"
                      "Transfer-Encoding: chunked\r\n%s%sConnection: close\r\n\r\n", path, host, port, type, extra,
                      *extra ? "\r\n" : "");

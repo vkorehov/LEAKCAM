@@ -1,5 +1,5 @@
-/* test162: the autofocus pick (firmware/k230_app/af.c) on made-up sweeps, built and run on the host by run.py:
- *     cc -I firmware/k230_app -o af_cases tests/test162-autofocus/af_cases.c firmware/k230_app/af.c -lm
+/* test162: the autofocus pick (firmware/k230_app/main/af.c) on made-up sweeps, built and run on the host by run.py:
+ *     cc -I firmware/k230_app/main -I firmware/k230_app/common -o af_cases tests/test162-autofocus/af_cases.c firmware/k230_app/main/af.c -lm
  * One line per case, "ok" or "FAIL"; exit 1 when any failed. */
 #include <math.h>
 #include <stdio.h>

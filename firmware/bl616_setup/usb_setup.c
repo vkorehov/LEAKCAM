@@ -1,6 +1,6 @@
 /*
  * Setup over the USB cable (DESIGN.md 5.3.4, 5.3.8; tests/test113): the phone app on USB-C 1, the K230 relaying its
- * lines (WAKE setup, k230_app/leakcam.c), the provisioning the same as over BLE (provision.c). One line per command,
+ * lines (WAKE setup, k230_app/main/leakcam.c), the provisioning the same as over BLE (provision.c). One line per command,
  * commands and answer keywords uppercase, values hex or decimal:
  *
  *   ID                       -> ID <device id> <network stored 0|1> <battery mV, -1 none> <USB power 0|1> setup

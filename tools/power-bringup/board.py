@@ -8,17 +8,28 @@
   wifi_credentials()                  (ssid, psk) from ~/.leakcam_wifi, never from the repo
   log(*parts)                         time-stamped line to stdout
 
+Without a cable (the default bench since 2026-12-21: a charger on the relay box, the board on Wi-Fi) the same calls go
+through the bench server's console orders (server/console.go, firmware/bl616_full/rcon.h): wifi() says which way this
+process talks, decided once at its first use (LEAKCAM_LINK=usb|wifi forces it). Only the full firmware takes orders:
+the setup firmware, a sleeping board, ISP and flashing need the cable.
+
 The K230 console interleaves kernel log lines with shell output character by character: judge results by counters
 or exact checksums, not by long text matches (tests/test100).
 """
 import atexit
 import os
 import re
+import json
+import math
 import select
+import socket
 import subprocess
 import sys
 import termios
+import threading
 import time
+import urllib.error
+import urllib.request
 
 # the BL616's two CDC ports by USB interface, not ttyACM0/1: a phone on adb adds its own ACM port, and a port held
 # open across a BL616 reset shifts the numbers (tests/test040, 2026-10-28: the board came back as ttyACM1/ttyACM3).
@@ -31,9 +42,166 @@ def log(*parts):
     print(time.strftime("%H:%M:%S ") + " ".join(str(p) for p in parts), flush=True)
 
 
+# the server the tests talk to (tools/test-runner/phone.py SERVER): the bench server on the LAN, or from anywhere its
+# public name, LEAKCAM_SERVER=https://<name>:8443 (user 2026-12-21: "even if you leave wifi, you can run tests?",
+# "implement simple APIs for public endpoint to allow tests"). There the server lets in only listed client keys
+# (server/auth.go): this host's own, CLIENT_DIR's key.pem + cert.pem (600, made once by openssl, never printed; its
+# code is in the server's LEAKCAM_ALLOWED file). One opener for the whole process: every urlopen() of every tool
+# carries the key.
+SERVER = os.environ.get("LEAKCAM_SERVER", "http://192.168.1.131:8090").rstrip("/")
+CLIENT_DIR = os.path.expanduser("~/.leakcam_client")
+if SERVER.startswith("https://"):
+    import ssl
+    _ctx = ssl.create_default_context()
+    _ctx.load_cert_chain(os.path.join(CLIENT_DIR, "cert.pem"), os.path.join(CLIENT_DIR, "key.pem"))
+    urllib.request.install_opener(urllib.request.build_opener(urllib.request.HTTPSHandler(context=_ctx)))
+BENCH_BOARD = os.environ.get("LEAKCAM_BOARD", "7C3E8262B149")   # the bench board, when no cable names it
+NET_SLACK = 8                            # s over a command's own time: the order's check-in and the text's way back
+# s an order may wait at the server for its turn: the server gives one order per check-in answer and keeps at most 8
+# (server/console.go ConsoleWaiting); with orders ahead of it, its "console <n>:" line comes that much later. An order
+# read only for secs + NET_SLACK was given up and asked again behind itself, the queue filled and every further order
+# got 429 (test166 2026-12-21: firmware() said None twice with the board online on the full firmware)
+ORDER_WAIT = 60
+_link = []                               # ["usb" | "wifi"], decided at the first use
+_nets = {}                               # fd -> _Net: the consoles this process has open through the server
+_bl_net = []
+
+
+def _http(method, path, body=None, secs=5):
+    """one request to the bench server: (status, text, headers); (0, "", {}) when it does not answer"""
+    req = urllib.request.Request(SERVER + path, data=json.dumps(body).encode() if body is not None else None,
+                                 method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=secs) as r:
+            return r.status, r.read().decode(errors="replace"), r.headers
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode(errors="replace"), e.headers
+    except OSError:
+        return 0, "", {}
+
+
+def wifi():
+    """True: this process reaches the board through the server (no BL616 port at its first use and the server has
+    the bench board present), False: over the cable"""
+    if not _link:
+        want = os.environ.get("LEAKCAM_LINK")
+        if not want:
+            st, text, _ = (0, "", None) if os.path.exists(BL_PORT) else _http("GET", f"/v1/devices/{BENCH_BOARD}")
+            want = "wifi" if st == 200 and json.loads(text).get("online") else "usb"
+        _link.append(want)
+        if want == "wifi":
+            log(f"no cable: the board's consoles through "
+                f"{'the public name' if SERVER.startswith('https://') else SERVER} (board {BENCH_BOARD})")
+    return _link[0] == "wifi"
+
+
+class _Net:
+    """one console through the server as a file descriptor a test reads like a port: the BL616's own ("blog": its
+    lines only while a console order's window is open) or the K230's ("klog": always, a few seconds late). A thread
+    copies the server's log from where it ended at the open into the descriptor; lines a test writes to the
+    descriptor itself go out as orders with 5 s windows (cmd() gives its own time)."""
+
+    def __init__(self, which):
+        self.which = which
+        mine, theirs = socket.socketpair()
+        mine.setblocking(False)
+        theirs.setblocking(False)
+        self.mine, self.fd = mine, theirs.detach()
+        self.ino = os.fstat(self.fd).st_ino
+        self.at = int(_http("GET", f"/v1/devices/{BENCH_BOARD}/{which}?from=999999999999")[2].get("X-End", 0))
+        _nets[self.fd] = self
+        threading.Thread(target=self._copy, daemon=True).start()
+
+    def order(self, line, secs):
+        """a line (None: only listen) to this console, the BL616 keeping its own text for secs: the order's number,
+        0 when the server did not take it"""
+        body = {"ms": max(100, min(300000, math.ceil(secs * 1000)))}
+        if line is not None:
+            body["k230" if self.which == "klog" else "cmd"] = line
+        t0 = time.time()
+        st, text, _ = _http("POST", f"/v1/devices/{BENCH_BOARD}/console", body)
+        while st == 429 and time.time() - t0 < ORDER_WAIT:   # the queue full: wait for room, not fail (ORDER_WAIT)
+            time.sleep(1)
+            st, text, _ = _http("POST", f"/v1/devices/{BENCH_BOARD}/console", body)
+        if st != 200:
+            log(f"console order not taken ({st} {text.strip()[:80]})")
+            return 0
+        return json.loads(text)["n"]
+
+    def _copy(self):
+        typed = b""
+        while True:
+            try:
+                typed += self.mine.recv(4096)
+                if not typed:
+                    break                        # the test closed its end
+            except BlockingIOError:
+                pass
+            except OSError:
+                break
+            while b"\n" in typed:
+                line, typed = typed.split(b"\n", 1)
+                if line.strip():
+                    self.order(line.decode(errors="replace").strip(), 5)
+            st, text, h = _http("GET", f"/v1/devices/{BENCH_BOARD}/{self.which}?from={self.at}")
+            if st == 200 and text:
+                self.at = int(h.get("X-End", self.at + len(text.encode())))
+                try:
+                    self.mine.sendall(text.encode())
+                except OSError:
+                    break
+            time.sleep(0.25)
+        self.mine.close()
+
+
+def _net(fd):
+    """the server console behind a descriptor, None for a real port (or a number used again after a close)"""
+    n = _nets.get(fd)
+    try:
+        return n if n and os.fstat(fd).st_ino == n.ino else None
+    except OSError:
+        return None
+
+
+def _read(fd, secs, until, end=None):
+    out, t0 = b"", time.time()
+    while time.time() - t0 < secs:
+        if select.select([fd], [], [], 0.05)[0]:
+            try:
+                out += os.read(fd, 65536)
+            except OSError:
+                break
+        if (until and re.search(until.encode(), out)) or (end and end in out):
+            break
+    return out
+
+
+def _net_cmd(net, c, secs, until):
+    """cmd() through the server. The BL616's console: the text between the order's own two lines, back as soon as
+    its window ends ("console <n>: end") or `until` is there. The K230's: until `until`, else for secs. A read
+    without a command: the BL616's needs a listening order (1 s or more), the K230's none."""
+    if c is None and (net.which == "klog" or secs < 1):
+        return _read(net.fd, secs + (NET_SLACK if until else 0), until).decode(errors="replace").replace("\r", "")
+    _read(net.fd, 0.05, None)                    # what waited: a leftover prompt must not end the read
+    n = net.order(c, secs)
+    if not n:
+        return ""
+    if net.which == "klog":
+        return _read(net.fd, secs + NET_SLACK, until).decode(errors="replace").replace("\r", "")
+    # its turn first (ORDER_WAIT: orders ahead of it), then its window
+    out = _read(net.fd, ORDER_WAIT, None, f"console {n}: ".encode())
+    if f"console {n}: ".encode() in out and f"console {n}: end".encode() not in out:
+        out += _read(net.fd, secs + NET_SLACK, until, f"console {n}: end".encode())
+    out = out.decode(errors="replace").replace("\r", "")
+    m = re.search(rf"console {n}: [^\n]*\n", out)   # not at a line's start when a prompt waited before it
+    return out[m.end():].split(f"console {n}: end")[0] if m else ""
+
+
 def openp(path):
-    """a console port, raw; OSError also when its device is going (a firmware switch: the node is still there but
+    """a console port, raw (without a cable: the same console through the server, _Net); OSError also when its device is going (a firmware switch: the node is still there but
     tcgetattr fails with EIO, 2026-11-07 test117), so callers retry it like a missing port"""
+    if path in (BL_PORT, K230_PORT) and wifi():
+        return _Net("blog" if path == BL_PORT else "klog").fd
     fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
     try:
         a = termios.tcgetattr(fd)
@@ -47,6 +215,9 @@ def openp(path):
 
 
 def cmd(fd, c, secs, until=None):
+    net = _net(fd)
+    if net:
+        return _net_cmd(net, c, secs, until)
     if c is not None:
         t1 = time.time()
         while time.time() - t1 < 0.3 and select.select([fd], [], [], 0.05)[0]:
@@ -92,6 +263,11 @@ _bl_seen = [0.0]                         # when this process last opened the BL6
 
 
 def bl(c, secs=1.5, until=None, _retry=True):
+    if wifi():
+        if not _bl_net:
+            _bl_net.append(_Net("blog"))         # one for the process: an open per command would miss late lines
+        _bl_seen[0] = time.time()
+        return _net_cmd(_bl_net[0], c, secs, until)
     for i in range(150):                # 30 s, polled every 0.2 s (no fixed waits, user 2026-11-09)
         try:
             fd = openp(BL_PORT)
@@ -132,6 +308,15 @@ def bl_back(secs=60):
     """after a BL616 reboot or switch: its port gone (up to 3 s), then back with a shell that answers; seconds, None if
     not in secs. In place of fixed sleeps after `reboot` (user 2026-11-09: "no need to wait")"""
     t0 = time.time()
+    if wifi():
+        # the board's next check-in at the server (asking before it would only queue orders), then its shell
+        seen = lambda: json.loads(_http("GET", f"/v1/devices/{BENCH_BOARD}")[1] or "{}").get("last_seen_s", -1)  # noqa: E731
+        while time.time() - t0 < secs:
+            s = seen()
+            if 0 <= s < time.time() - t0 - 1 and "leakcam-build" in bl("slot", 1, r"leakcam-build \S+"):
+                return time.time() - t0
+            time.sleep(0.3)
+        return None
     while time.time() - t0 < 3 and os.path.exists(BL_PORT):
         time.sleep(0.05)
     while time.time() - t0 < secs:

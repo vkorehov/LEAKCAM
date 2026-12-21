@@ -24,7 +24,7 @@ TEST_APK = os.path.join(REPO, "android/app/build/outputs/apk/androidTest/debug/a
 ARGS_FILE = "/data/local/tmp/leakcam_bleop.json"
 RUNNER = "com.leakcam.setup.test/androidx.test.runner.AndroidJUnitRunner"
 PHONE_FILE = os.path.expanduser("~/.leakcam_phone")   # "<ip>:<port>" of the phone's Wireless debugging (adb over Wi-Fi)
-SERVER = "http://192.168.1.131:8090"   # the presence server (server/, the Windows PC since 2026-11-12, server/windows): the board's pairing PIN comes from it
+SERVER = __import__("board").SERVER   # LEAKCAM_SERVER or the bench server (board.py); the presence server (server/, the Windows PC since 2026-11-12, server/windows): the board's pairing PIN comes from it
 
 
 BOARD_SERVER = ("192.168.1.131", 8443)  # the boards' port: mTLS only (server/mtls.go, DESIGN.md 5.3.12)
@@ -158,7 +158,9 @@ def board_id():
     """the board's serial (device ID) from its USB serial number; the last one seen while the console is away (a
     firmware switch: it never changes), "" when never seen"""
     global _board_id
-    from board import BL_PORT
+    from board import BENCH_BOARD, BL_PORT, wifi
+    if wifi():
+        return BENCH_BOARD                       # no cable to name it: the bench board
     usb = subprocess.run(["udevadm", "info", "-q", "property", BL_PORT], capture_output=True, text=True).stdout
     m = re.search(r"ID_SERIAL_SHORT=([0-9A-F]{12})\b", usb)
     if m:
@@ -854,8 +856,13 @@ def session_start():
     """the start of a session: adb to the phone - over USB when it is on one (connect(): Wireless debugging on, the
     current <ip>:<port> recorded), else over Wi-Fi from PHONE_FILE. The bench has no USB path from the PC to the phone
     (2026-11-10: the relays only move the board's USB-C 1), so the relays are not switched for it; they work without
-    adb anyway (the relay app's HTTP port). True when adb answers"""
+    adb anyway (the relay app's HTTP port). True when adb answers. Through the public name (LEAKCAM_SERVER https, away
+    from the bench's LAN) the phone and the relay box cannot be reached: False at once, no adb timeouts; tests that
+    need the phone or the relays do not run away from home"""
     from board import log
+    if SERVER.startswith("https://"):
+        log("session start: away (the public name): no phone, no relay box")
+        return False
     usb = connect()
     wifi = open(PHONE_FILE).read().strip() if os.path.exists(PHONE_FILE) else "?"
     if not usb and "device" not in adb("get-state", secs=10):

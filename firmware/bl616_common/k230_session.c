@@ -42,7 +42,7 @@ static bool uart_on;
 static volatile bool listening;
 static TaskHandle_t task;
 
-enum state { OFF, BOOT, RUN };
+enum state { OFF, BOOT, RUN, AGAIN };     /* AGAIN: off, on again at once in the video image (no other start) */
 static volatile enum state state;
 static char reason[16];
 static void (*cmd_fn)(const struct link_msg *m);
@@ -57,6 +57,14 @@ static unsigned q_head, q_count;
 static bool q_sending;
 static volatile bool battery_ask;          /* k230_session_battery(): a STATUS to ask for */
 static volatile uint32_t statuses;        /* STATUS frames taken: k230_session_battery() waits for the next */
+
+/* the video image (DESIGN.md 5.3.14): the K230's boot stage loads it in place of the normal slot when 'V' bytes wait
+ * on its receive side as it picks a slot. Sent from the run until it says it took the wish, or until the next stage
+ * prints (a boot stage older than the wish, no image written: the normal image boots and takes the video as before) */
+#define VIDEO_WISH_MS   5000u
+#define VIDEO_TAKEN     "the video image asked"   /* the boot stage's line (k230_board/install.sh) */
+static volatile bool video_next;          /* k230_session_video(): the next power-on asks for the video image */
+static bool video_wish, video_taken;      /* this boot: 'V' still sent; the boot stage took it */
 static char check_reason[72];             /* CHECK's argument: <why>,<device>,<host>,<port>,<slot> (leak_check.c) */
 static volatile bool check_ask;            /* k230_session_check(): a CHECK to send */
 static char shoot_arg[LINK_MAX_LINE - 16];
@@ -157,6 +165,12 @@ void link_text(const char *p, unsigned n)
             continue;
         }
         con_line[con_len] = 0;
+        if (video_wish && strstr(con_line, VIDEO_TAKEN)) {
+            video_wish = false;
+            video_taken = true;
+        } else if (video_wish && strstr(con_line, "OpenSBI")) {
+            video_wish = false;                  /* past the boot stage: it did not take it */
+        }
         const char *f = strstr(con_line, "FATAL: ");
         if (f) {
             crash_rec_k230(f + 7);
@@ -191,12 +205,12 @@ __attribute__((weak)) void k230_session_rails_going(void)
 {
 }
 
-static void off(const char *why)
+static void off(const char *why, bool again)
 {
     k230_session_rails_going();
     uart_stop();
     uint32_t fall = k230_power_off();
-    state = OFF;
+    state = again ? AGAIN : OFF;                 /* AGAIN: nobody else starts it in between (usb_full.c's watch) */
     printf("k230: off (%s) %lu ms after power-on: READY at %ld ms, %u heartbeat edges, 3V3 fall %lu us, rx dropped %lu,"
            " fifo overflows %lu, tx %lu B, tx failed %lu\r\n", why, (unsigned long)ms_since(t_on), t_ready ? (long)(t_ready - t_run) : -1L, edges,
            (unsigned long)fall, (unsigned long)rx_dropped, (unsigned long)rx_fifo_err, (unsigned long)tx_bytes,
@@ -251,6 +265,8 @@ bool k230_session_fatal(void)
     return fatal_seen;
 }
 
+static void start(const char *why, void (*fn)(const struct link_msg *m));
+
 static void session_task(void *arg)
 {
     (void)arg;
@@ -284,6 +300,16 @@ static void session_task(void *arg)
                 printf("k230: WAKE %s taken %lu ms after the run\r\n", reason, (unsigned long)ms_since(t_run));
             } else
                 stop_why = "WAKE not answered";
+        } else if (r && !strcmp(r->cmd, "SHOOT")) {
+            /* state, not an event: an unanswered SHOOT is asked again (the capture's own time limit ends it), and the
+             * console says which it was (tests/test147, 2026-12-21: a video image that never answered looked the
+             * same as one that took the SHOOT and did nothing) */
+            if (r->end == LINK_ACKED)
+                printf("k230: SHOOT taken\r\n");
+            else {
+                printf("k230: SHOOT not answered: asked again\r\n");
+                shoot_ask = true;
+            }
         } else if (r && !strcmp(r->cmd, "USB")) {
             if (r->end != LINK_ACKED)
                 stop_why = "a USB line not answered: link down";
@@ -297,8 +323,17 @@ static void session_task(void *arg)
             battery_ask = false;
         if (state == RUN && check_ask && link_send_cmd("CHECK", check_reason))
             check_ask = false;                   /* answered by the job's DONE */
-        if (state == RUN && shoot_ask && link_send_cmd("SHOOT", shoot_arg))
-            shoot_ask = false;                   /* answered by the K230's SENT */
+        if (state == RUN && shoot_ask && !video_next && link_send_cmd("SHOOT", shoot_arg))
+            shoot_ask = false;                   /* answered by the K230's SENT; a video's waits for the video image */
+        if (state == BOOT && video_wish) {
+            if (ms_since(t_run) > VIDEO_WISH_MS)
+                video_wish = false;
+            else
+                link_tx("VVVVVVVV", 8);          /* every pass (10 ms at most): 4 in a row are the wish */
+            if (!video_wish)
+                printf("k230: the video image %s\r\n", video_taken ? "taken by the boot stage"
+                       : "NOT taken (the boot stage did not answer): the normal image");
+        }
         if (state == RUN && !q_sending && q_count) {
             char line[LINK_MAX_LINE];
             taskENTER_CRITICAL();
@@ -319,7 +354,10 @@ static void session_task(void *arg)
             if (!asked && !fatal_seen)
                 crash_rec_k230(why);             /* the session failed: in the record, sent once Wi-Fi is up */
             metrics_k230_session(ms_since(t_on), asked && !fatal_seen);   /* for the check-in (metrics.h) */
-            off(why);
+            bool again = video_next;             /* a video asked of a running K230: on again in the video image */
+            off(why, again);
+            if (again)
+                start("video", cmd_fn);
         }
     }
 }
@@ -331,13 +369,13 @@ void k230_session_init(void)
         crash_rec_fatal("k230 session task not created");
 }
 
-void k230_session_start(const char *why, void (*fn)(const struct link_msg *m))
+/* the power-on and the session's start, whatever the state (the caller owns it) */
+static void start(const char *why, void (*fn)(const struct link_msg *m))
 {
-    if (state != OFF)
-        return;
     evlog_add(EV_K230, 1, 0);
     if (k230_power_is_on()) {               /* `k230 usbboot`: the K230 is being flashed */
         printf("k230: on for flashing (k230 usbboot): no %s session\r\n", why);
+        state = OFF;
         return;
     }
     snprintf(reason, sizeof(reason), "%s", why);
@@ -358,15 +396,36 @@ void k230_session_start(const char *why, void (*fn)(const struct link_msg *m))
     if (!ramp) {
         metrics_k230_session(0, false);
         crash_rec_k230("3V3 did not come up");
+        state = OFF;
         return;
     }
     uart_start(true);
     link_reset();
     level = k230_alive();
+    video_wish = video_next;                /* this boot's image: asked for from the first moment of the run */
+    video_next = video_taken = false;
     t_run = bflb_mtimer_get_time_ms();
     k230_power_run();
     state = BOOT;
-    printf("k230: session %s: rails on (3V3 in %lu us), running\r\n", reason, (unsigned long)ramp);
+    printf("k230: session %s: rails on (3V3 in %lu us), running%s\r\n", reason, (unsigned long)ramp,
+           video_wish ? ", the video image asked for" : "");
+    xTaskNotifyGive(task);
+}
+
+void k230_session_start(const char *why, void (*fn)(const struct link_msg *m))
+{
+    if (state != OFF)
+        return;
+    start(why, fn);
+}
+
+void k230_session_video(void)
+{
+    video_next = true;
+    if (state != OFF) {                     /* a running K230: off, then on again in the video image (session_task) */
+        stop_asked = true;
+        stop_why = "a video: the video image";
+    }
     xTaskNotifyGive(task);
 }
 
@@ -398,6 +457,11 @@ void k230_session_check(const char *why)
     snprintf(check_reason, sizeof(check_reason), "%s", why);
     check_ask = true;
     xTaskNotifyGive(task);
+}
+
+void k230_session_shoot_drop(void)
+{
+    shoot_ask = false;
 }
 
 void k230_session_shoot(const char *arg)

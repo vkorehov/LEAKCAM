@@ -1,9 +1,9 @@
 /*
- * test159, on this machine: firmware/k230_app/stack.c, the shot's frame as the running mean of k frames (DESIGN.md
+ * test159, on this machine: firmware/k230_app/common/stack.c, the shot's frame as the running mean of k frames (DESIGN.md
  * 5.3.21 "Several short frames"): exact rounding for every sum, identical frames unchanged, the grain down by ~sqrt(k),
  * the running mean within a level of the true mean, k out of range ignored.
- *   gcc -Wall -Wextra -O1 -I firmware/k230_app -o stack_host tests/test159-frame-stacking/host/stack_host.c \
- *       firmware/k230_app/stack.c -lm && ./stack_host       prints CHECK pass|FAIL <name>: <detail>
+ *   gcc -Wall -Wextra -O1 -I firmware/k230_app/common -o stack_host tests/test159-frame-stacking/host/stack_host.c \
+ *       firmware/k230_app/common/stack.c -lm && ./stack_host       prints CHECK pass|FAIL <name>: <detail>
  */
 #include <math.h>
 #include <stdarg.h>

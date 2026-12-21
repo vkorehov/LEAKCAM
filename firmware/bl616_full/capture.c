@@ -24,7 +24,9 @@
  * goes to the K230 as one line (k230_link.h):
  *   SHOOT,<kind>,<dev>-<unix s>,<cams>,<photos>,<gap_ms>,<secs>,<host>,<port>
  * photos: a photo has one per camera, a leak "photos" (2 per camera, gap_ms apart: the water's movement); videos:
- * one per camera (video, leak), secs long. The K230 uploads each to http://<host>:<port>/v1/media/<id> (plain HTTP on
+ * one per camera (video, leak), secs long, taken by the K230's video image (DESIGN.md 5.3.14): a leak goes to the K230
+ * as two SHOOTs, its pictures to the normal image (secs 0), then after their SENT its video (kind video, the same
+ * <dev>-<unix s>) to the video image. The K230 uploads each to http://<host>:<port>/v1/media/<id> (plain HTTP on
  * the LAN until the K230 has TLS, tests/test109), the IDs numbered as the server's: picture n from camera (n-1) % cams.
  *
  * The K230's WIFI: the bridge (wifi_link_start, NetHub over SDIO) for this session, in a task of its own (the first
@@ -36,6 +38,8 @@
                                    * + the uploads) */
 
 static volatile bool busy, bridged, bridging, more;   /* bridging: its task starting it; more: another waits */
+static volatile bool video_image;       /* this capture's K230 session was started for the video image */
+static char leak_video[LINK_MAX_LINE - 16];   /* a leak's video: its SHOOT, sent after its pictures' SENT ("": none) */
 static uint64_t busy_since;
 static unsigned asked, sent_ok, sent_fail;
 static char last[48];
@@ -61,10 +65,11 @@ static void stop_if_battery(const char *why)
  * session ends, its rails take the bridge down; on USB the K230 comes back at once (usb_full_again) */
 static void end_session(const char *why)
 {
-    if (!bridged) {
+    if (!bridged && !video_image) {
         stop_if_battery(why);
         return;
     }
+    video_image = false;                 /* the video image has only the video: the normal image again */
     if (usb_present())
         usb_full_again();
     k230_session_stop(why);
@@ -76,7 +81,9 @@ static void guard_fired(TimerHandle_t t)
     if (!busy)
         return;
     printf("capture: no SENT in time after SHOOT: failed\r\n");
+    k230_session_shoot_drop();
     busy = false;
+    leak_video[0] = 0;
     sent_fail++;
     end_session("capture: no SENT");
 }
@@ -91,7 +98,10 @@ void capture_session_ended(void)
     if (!busy || (uint32_t)(bflb_mtimer_get_time_ms() - busy_since) < CAPTURE_NEW_MS)
         return;
     printf("capture: the K230's session ended before SENT: failed\r\n");
+    k230_session_shoot_drop();
     busy = false;
+    leak_video[0] = 0;
+    video_image = false;
     sent_fail++;
     if (guard)
         xTimerStop(guard, 0);
@@ -133,8 +143,13 @@ void capture_answer(const char *body)
     long photos = !strcmp(kind, "photo") ? cams : !strcmp(kind, "leak") || !strcmp(kind, "ignore") ? field(c, "photos") : 0;
     long gap = field(c, "gap_ms"), secs = field(c, "secs");
     char arg[LINK_MAX_LINE - 16];
+    bool leak = !strcmp(kind, "leak");
+    leak_video[0] = 0;
+    if (leak && secs > 0)                /* its video after its pictures, in the video image (capture_cmd, SENT) */
+        snprintf(leak_video, sizeof(leak_video), "video,%.*s,%ld,0,0,%ld,%s,%s", (int)(dash - id), id, cams, secs,
+                 api_host(), API_MEDIA_PORT);
     snprintf(arg, sizeof(arg), "%s,%.*s,%ld,%ld,%ld,%ld,%s,%s", kind, (int)(dash - id), id, cams,
-             photos > 0 ? photos : 0, gap > 0 ? gap : 0, secs > 0 ? secs : 0, api_host(), API_MEDIA_PORT);
+             photos > 0 ? photos : 0, gap > 0 ? gap : 0, secs > 0 && !leak ? secs : 0, api_host(), API_MEDIA_PORT);
     snprintf(last, sizeof(last), "%s %.*s", kind, (int)(dash - id), id);
     asked++;
     busy = true;
@@ -144,9 +159,21 @@ void capture_answer(const char *body)
     if (guard)                           /* a focus session runs up to its secs (10 min): its SENT comes after them */
         xTimerChangePeriod(guard, pdMS_TO_TICKS(!strcmp(kind, "focus") && secs > 0 ? (uint32_t)secs * 1000u + 60000u
                                                                                       : SENT_MAX_MS), 0);
+    /* a video: the K230's video image (DESIGN.md 5.3.14: both cameras' encoders do not fit beside the normal image's
+     * program and net, tests/test164 HISTORY 2026-12-20). A running K230 is started again in it; the session after
+     * SENT is the normal image's again (end_session) */
+    bool video = !strcmp(kind, "video");
     printf("capture: %s for the server (%ld pictures, %ld cameras)%s\r\n", last, photos, cams,
-           k230_session_active() ? ": SHOOT to the running K230" : ": K230 session");
-    k230_session_shoot(arg);             /* sent once the K230 has its WAKE */
+           video ? ": K230 session in the video image"
+           : k230_session_active() ? ": SHOOT to the running K230" : ": K230 session");
+    /* the video image asked for BEFORE the SHOOT is handed over: the session task wakes at each call, and with the
+     * SHOOT first it sent it to the running normal image, switched that off and started the video image with
+     * nothing to do (no SENT, 120 s; tests/test147 HISTORY 2026-12-21) */
+    if (video) {
+        video_image = true;
+        k230_session_video();
+    }
+    k230_session_shoot(arg);             /* sent once the K230 (a video: the video image) has its WAKE */
     if (!k230_session_active())
         k230_session_start(kind, usb_full_cmd);
 }
@@ -199,13 +226,26 @@ bool capture_cmd(const struct link_msg *m)
         }
         return true;
     }
-    if (!strcmp(m->cmd, "SENT")) {       /* SENT,<uploaded>,<failed>,<skipped: the videos, not built yet> */
+    if (!strcmp(m->cmd, "SENT")) {       /* SENT,<uploaded>,<failed>,<skipped> */
         unsigned ok = 0, fail = 0, skipped = 0;
         (void)sscanf(m->args, "%u,%u,%u", &ok, &fail, &skipped);
         sent_ok += ok;
         sent_fail += fail;
         printf("capture: SENT %u uploaded, %u failed, %u skipped, %lu ms after the ask\r\n", ok, fail, skipped,
                busy ? (unsigned long)(bflb_mtimer_get_time_ms() - busy_since) : 0UL);
+        if (busy && leak_video[0]) {     /* a leak's pictures are up: its video now, the K230 again in the video image */
+            printf("capture: the leak's video: K230 session in the video image\r\n");
+            busy_since = bflb_mtimer_get_time_ms();
+            if (guard)
+                xTimerChangePeriod(guard, pdMS_TO_TICKS(SENT_MAX_MS), 0);
+            video_image = true;
+            k230_session_video();            /* before the SHOOT, as in capture_answer */
+            k230_session_shoot(leak_video);
+            leak_video[0] = 0;
+            if (!k230_session_active())
+                k230_session_start("video", usb_full_cmd);
+            return true;
+        }
         busy = false;
         if (guard)
             xTimerStop(guard, 0);

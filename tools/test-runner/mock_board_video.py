@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A board's video upload, mocked from a saved recording: the H.265 (Annex-B) split into access units and the Opus
-packets (Ogg), sent as the K230 sends them (k230_app/media.c): one chunked POST /v1/media/<id>, frames of
+packets (Ogg), sent as the K230 sends them (k230_app/main/media.c): one chunked POST /v1/media/<id>, frames of
 [u32 BE length (| 1<<31 for audio)][u64 BE us][payload], 15 pictures a second, a 40 ms packet each 40 ms.
     mock_board_video.py <server> <id> <video.h265> <audio.opus> [fps]
 The inputs from a stored MP4 (tests/test148): ffmpeg -i x.mp4 -map 0:v -c copy -bsf:v hevc_mp4toannexb -f hevc v.h265;

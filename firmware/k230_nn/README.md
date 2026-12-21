@@ -7,7 +7,7 @@ qemu-user (skill k230-kpu).
 | File | What |
 |---|---|
 | `run_x86.sh <script.py>` | runs a script of this folder in the `python:3.11-slim` amd64 image (container name `k230nn`) |
-| `compile_photographer.py` | `data/photographer-light.onnx` -> `../k230_app/photonet.kmodel`, then the check frames on the simulator against the trained net's answers |
+| `compile_photographer.py` | `data/photographer-light.onnx` -> `../k230_app/main/photonet.kmodel`, then the check frames on the simulator against the trained net's answers |
 | `data/` | the net and its frames, copied from leakcam-ml `step0-photographer-train/output/kpu/` (made by `model_export_photographer.py`); not in git |
 | `build/` | the compiler's IR dump (which layers stay on the CPU); not in git |
 
@@ -20,7 +20,7 @@ qemu-user (skill k230-kpu).
 4. `grep -o -E "\b[A-Z][A-Za-z0-9]+\(" build/6_QuantizePass/1_LowerFakeMain/main/End_main.il | sort | uniq -c`:
    no plain `Conv2D(` may be left (a layer on the CPU costs seconds an inference, tests/test013).
 5. Build and flash the K230 image (`../k230_board/install.sh`): the kmodel is inside the program
-   (`../k230_app/photonet_data.c`).
+   (`../k230_app/main/photonet_data.c`).
 
 ## Local installs (not in git)
 

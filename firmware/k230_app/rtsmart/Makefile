@@ -6,14 +6,32 @@
 include ../mkenv.mk
 include $(SDK_RTSMART_SRC_DIR)/libs/mk/toolchain_riscv64_musl.mk
 
-SRC_ROOT ?= $(if $(wildcard $(CURDIR)/src/leakcam.c),$(CURDIR)/src,$(realpath $(CURDIR)/..))
-BUILD    := $(SDK_APPS_BUILD_DIR)/leakcam
-PROG     := $(BUILD)/leakcam
+#
+# Two programs from three source folders (DESIGN.md 5.3.14): common/ (the cameras, the lit shot, the encoders, the
+# link to the BL616, the uploads) with main/ = the normal image's program (leak check, pictures, focus session, the
+# photographer net, the image update), or with video/ = the video image's (PROGRAM=video: only the video, plain C, no
+# nncase runtime, alone in its ROMFS). Each builds on its own, in its own build folder. The SDK's top Makefile
+# (install.sh) builds the video one first, links and packs the kernel with it, keeps that slot image, then the normal.
+PROGRAM  ?= main
+SRC_ROOT ?= $(if $(wildcard $(CURDIR)/src/common/shot.c),$(CURDIR)/src,$(realpath $(CURDIR)/..))
 ROM_C    := $(SDK_RTSMART_SRC_DIR)/rtsmart/kernel/bsp/maix3/app_canmv/leakcam_rom.c
-OBJS     := $(patsubst $(SRC_ROOT)/%.c,$(BUILD)/%.o,$(wildcard $(SRC_ROOT)/*.c))
+ifeq ($(PROGRAM),video)
+APP      := video
+BUILD    := $(SDK_APPS_BUILD_DIR)/leakcam_video
+ROM_MORE :=
+else
+APP      := main
+BUILD    := $(SDK_APPS_BUILD_DIR)/leakcam
+ROM_MORE := photonet.kmodel=$(SRC_ROOT)/main/photonet.kmodel
+endif
+SRCS     := $(wildcard $(SRC_ROOT)/common/*.c $(SRC_ROOT)/$(APP)/*.c)
+CXXSRCS  := $(wildcard $(SRC_ROOT)/$(APP)/*.cc)
+PROG     := $(BUILD)/leakcam
+OBJS     := $(patsubst $(SRC_ROOT)/%.c,$(BUILD)/%.o,$(SRCS))
+CXXOBJS  := $(patsubst $(SRC_ROOT)/%.cc,$(BUILD)/%.o,$(CXXSRCS))
 # the microphone's Opus (audio.c): libopus 1.5.2 (third_party/opus, BSD), float build, from its own source lists, as
 # tests/firmware/k230_apps/rtsmart/Makefile (leakcam_stream, tests/test012)
-OPUS_DIR := third_party/opus
+OPUS_DIR := common/third_party/opus
 include $(SRC_ROOT)/$(OPUS_DIR)/celt_sources.mk $(SRC_ROOT)/$(OPUS_DIR)/silk_sources.mk \
         $(SRC_ROOT)/$(OPUS_DIR)/opus_sources.mk
 OPUS_SRC := $(addprefix $(OPUS_DIR)/,$(CELT_SOURCES) $(SILK_SOURCES) $(SILK_SOURCES_FLOAT) \
@@ -31,9 +49,15 @@ LIB_LDFLAGS :=
 LIB_CFLAGS  :=
 # the cameras (vicap_cap.c, 2026-11-12): MPP's headers and libraries, as tests/firmware/k230_apps/rtsmart/Makefile
 include $(SDK_RTSMART_SRC_DIR)/libs/mk/libmpp.mk
-CXXOBJS  := $(patsubst $(SRC_ROOT)/%.cc,$(BUILD)/%.o,$(wildcard $(SRC_ROOT)/*.cc))
+# a program without C++ (the video image's) links as C and without the nncase runtime
+ifeq ($(CXXOBJS),)
+NNCASE_LDFLAGS :=
+LINK     = $(CC)
+else
+LINK     = $(CXX)
+endif
 
-CFLAGS   := -march=rv64imafdcv -mabi=lp64d -mcmodel=medany -Os -std=gnu11 -I$(SRC_ROOT)
+CFLAGS   := -march=rv64imafdcv -mabi=lp64d -mcmodel=medany -Os -std=gnu11 -I$(SRC_ROOT)/$(APP) -I$(SRC_ROOT)/common -I$(SRC_ROOT)
 CFLAGS   += $(LIB_CFLAGS) -I$(SDK_SRC_ROOT_DIR)/include -include "generated/autoconf.h"
 CFLAGS   += -Wall -Wextra -ffunction-sections -fdata-sections
 CXXFLAGS := $(filter-out -std=gnu11,$(CFLAGS)) $(NNCASE_CFLAGS) -std=c++20 -Wno-multichar   # nncase model.h
@@ -59,17 +83,19 @@ $(PATCHED)/libisp.a: $(ISP_LIB) $(CURDIR)/Makefile
 	  $(OBJCOPY) --weaken-symbol=VIHalWriteReg isp_mcm.o && \
 	  $(AR) r $@ isp_mcm.o
 
-.PHONY: all clean distclean
-all: $(ROM_C)
-	@$(ECHO) [BUILD] applications leakcam done.
+.PHONY: all clean distclean rom
+all: rom
+	@$(ECHO) [BUILD] applications leakcam \($(PROGRAM)\) done.
 
-$(ROM_C): $(PROG) $(CURDIR)/rom_c.py $(SRC_ROOT)/photonet.kmodel
-	$(Q)python3 $(CURDIR)/rom_c.py $(PROG) $@ photonet.kmodel=$(SRC_ROOT)/photonet.kmodel
+# written every time: the two images' programs share this one file, so its date says nothing (rom_c.py leaves files
+# with the same content alone, and the kernel is linked again only when they changed)
+rom: $(PROG) $(CURDIR)/rom_c.py $(foreach m,$(ROM_MORE),$(lastword $(subst =, ,$(m))))
+	$(Q)python3 $(CURDIR)/rom_c.py $(PROG) $(ROM_C) $(ROM_MORE)
 
 $(PROG): $(OBJS) $(CXXOBJS) $(PATCHED)/libisp.a
 	@echo "[LD] $@"
 	@mkdir -p $(dir $@)
-	$(Q)$(CXX) $(CFLAGS) $(OBJS) $(CXXOBJS) $(filter-out $(LIB_LDFLAGS),$(LDFLAGS)) $(NNCASE_LDFLAGS) $(LIB_LDFLAGS) -lm -o $@
+	$(Q)$(LINK) $(CFLAGS) $(OBJS) $(CXXOBJS) $(filter-out $(LIB_LDFLAGS),$(LDFLAGS)) $(NNCASE_LDFLAGS) $(LIB_LDFLAGS) -lm -o $@
 	$(Q)$(STRIP) $@
 
 $(BUILD)/$(OPUS_DIR)/%.o: $(SRC_ROOT)/$(OPUS_DIR)/%.c
@@ -86,6 +112,7 @@ $(BUILD)/%.o: $(SRC_ROOT)/%.c
 
 clean:
 	$(Q)rm -rf $(BUILD)
-	$(Q)python3 $(CURDIR)/rom_c.py - $(ROM_C) photonet.kmodel=-
+	$(Q)python3 $(CURDIR)/rom_c.py - $(ROM_C)
+	$(Q)rm -rf $(SDK_APPS_BUILD_DIR)/leakcam_video
 
 distclean: clean

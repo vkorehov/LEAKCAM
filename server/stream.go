@@ -40,7 +40,7 @@ func waitingLocked(id, newest string) bool {
 	if p, ok := phones[id]; ok && len(p) == 0 {
 		return true // no user left: the next check-in's 410
 	}
-	if len(captures[id]) > 0 || notLeak[id] == "camera change" {
+	if len(captures[id]) > 0 || notLeak[id] == "camera change" || len(consoles[id]) > 0 {
 		return true
 	}
 	if c := wifiChanges[id]; c != nil && c.Delivered.IsZero() {

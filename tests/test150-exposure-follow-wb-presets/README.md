@@ -14,7 +14,7 @@ light in every stream: a focus / live session and a 15 s video, both cameras.
 
 ## Setup
 
-Two parts. **Host** (this machine, no board): `firmware/k230_app/wb.c` built with stand-ins for the three ISP library
+Two parts. **Host** (this machine, no board): `firmware/k230_app/common/wb.c` built with stand-ins for the three ISP library
 functions it wraps (`host/wb_host.c`); the "automatic white balance" is the test calling the wrappers as the library
 does. This covers what the bench cannot make without a hand: a room whose light changes colour over minutes.
 **Board:** product BL616 pair + product K230 image, the full firmware with a network stored, on USB power at the

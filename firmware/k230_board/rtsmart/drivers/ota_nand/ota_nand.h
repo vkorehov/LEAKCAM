@@ -18,6 +18,20 @@
  *   ioctl(OTA_IOC_RUNNING, struct ota_running *)  the image that runs and the one the next power-up boots, each by the
  *                                             SHA-256 in its slot's K230 header
  *   ioctl(OTA_IOC_RECORDS, struct ota_records *)  both records as the SPL reads them
+ *
+ * The video image's own slot (rtt_v, DESIGN.md 5.3.14; no record, never the running one), written the same way:
+ *   ioctl(OTA_IOC_VIDEO_SUM, uint8_t sum[32])  the slot read whole against its K230 header: its SHA-256, or an error
+ *                                             when no whole image is there (never written, a write cut short)
+ *   ioctl(OTA_IOC_VIDEO_BEGIN)                its first block erased, positions at its start; then write() as above
+ *   ioctl(OTA_IOC_VIDEO_COMMIT)               the flush and the same check; a slot that fails it is left without an
+ *                                             image (its first block erased)
+ *
+ * The SPL (spl_a at the chip's start, DESIGN.md 5.3.14 "The SPL over the air"), the same three:
+ *   ioctl(OTA_IOC_SPL_SUM, uint8_t sum[32])    the SPL on the chip by its header's SHA-256
+ *   ioctl(OTA_IOC_SPL_BEGIN)                   refused when a block of its part is bad; its first block erased: from
+ *                                             here to a commit that passes this copy does not boot
+ *   ioctl(OTA_IOC_SPL_COMMIT)                  the flush and the check; a failure leaves it as written (the writer
+ *                                             writes again)
  */
 #ifndef LEAKCAM_OTA_NAND_H
 #define LEAKCAM_OTA_NAND_H
@@ -29,6 +43,12 @@
 #define OTA_IOC_COMMIT  0x4f03
 #define OTA_IOC_RECORDS 0x4f04
 #define OTA_IOC_RUNNING 0x4f05
+#define OTA_IOC_VIDEO_BEGIN  0x4f06
+#define OTA_IOC_VIDEO_COMMIT 0x4f07
+#define OTA_IOC_VIDEO_SUM    0x4f08
+#define OTA_IOC_SPL_BEGIN    0x4f09
+#define OTA_IOC_SPL_COMMIT   0x4f0a
+#define OTA_IOC_SPL_SUM      0x4f0b
 
 #define OTA_META_MAGIC  0x4f544156u   /* 'OTAV', the SPL's (k230_boot.c) */
 

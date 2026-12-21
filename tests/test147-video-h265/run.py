@@ -16,7 +16,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "test-runner"))
 from harness import Run, bl   # noqa: E402
-from board import K230_PORT, cmd, log, openp   # noqa: E402
+from board import K230_PORT, cmd, log, openp, wifi   # noqa: E402
 from phone import SERVER, board_id, firmware   # noqa: E402
 
 ROUNDS = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 1
@@ -60,6 +60,11 @@ def probe(path):
     return info, dec.stderr.strip()
 
 
+def server_dev():
+    with urllib.request.urlopen(f"{SERVER}/v1/devices/{dev}", timeout=5) as f:
+        return json.loads(f.read())
+
+
 r = Run(__file__)
 dev = board_id()
 if firmware() != "full":
@@ -92,8 +97,21 @@ for rnd in range(1, ROUNDS + 1):
 
     th = threading.Thread(target=watch_live, daemon=True)
     th.start()
+    held = False
     while time.time() - t0 < SENT_S:
         r.console += cmd(r.fd, None, 1)
+        if wifi():
+            # no cable: a console order travels on a check-in and the board holds its check-ins while it records and
+            # uploads. Orders sent meanwhile piled up at the server (8, then 429), took a minute to work off after
+            # SENT and used up the three check-ins this test counts at its end (2026-12-21). So: the video's id from
+            # the server, and `capture` asked only once a check-in came after the hold
+            d = server_dev()
+            new = [m["id"] for m in d.get("media", []) if m.get("kind") == "video" and m.get("at", 0) >= t0 - 5]
+            if base is None and new:
+                base = new[0].rsplit("-", 1)[0]
+            held = held or d.get("last_seen_s", 0) >= 6
+            if not held or d.get("last_seen_s", 99) >= 6:
+                continue
         s = clean(bl("capture", 1.5))
         m = re.search(r"last video ([^\s,]+)", s)
         if m and m.group(1) == prev:
@@ -156,6 +174,14 @@ for rnd in range(1, ROUNDS + 1):
 
 states = []
 for i in range(3):
+    if wifi():   # no cable: the check-in's own line is not in its order's text; the server says it came, the board its state
+        bl("presence now", 2)
+        t = time.time()
+        while time.time() - t < 25 and server_dev().get("last_seen_s", 99) > 3:
+            time.sleep(1)
+        m = re.search(r"state (0x\w+)", clean(bl("presence", 2))) if server_dev().get("last_seen_s", 99) <= 3 else None
+        states.append(m.group(1) if m else "none")
+        continue
     o = clean(bl("presence now", 25, r'check of "[^"]*": state[^\n]*\n'))
     m = re.search(r'check of "[^"]*": state (0x\w+)', o)
     states.append(m.group(1) if m else "none")

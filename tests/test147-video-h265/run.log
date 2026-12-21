@@ -1,0 +1,12 @@
+17:34:45 test147-video-h265: 7 metric rows MISSING: Boot, reset release -> app init, Speed / rate against the top, Current idle / during, Voltage under load (min), Power, energy per operation, Temperature die / board (start / peak / end), Memory BL616 / K230 (start / min / end), leak
+17:34:45 no cable: the board's consoles through http://192.168.1.131:8090 (board 7C3E8262B149)
+17:35:41 CHECK pass round 1: SENT within 90 s of the check-in 34.7 s, 7C3E8262B149-1797867302
+17:35:41 CHECK FAIL round 1: the K230 uploaded 2 videos, failed 0 no media: done line
+17:35:41 K230 media: v1: first picture time 17251969 us, monotonic 17711260 us
+17:35:41 K230 media: v2: first picture time 17665739 us, monotonic 17760307 us
+17:35:41 CHECK FAIL round 1: live HLS of camera 1 answered while it was recorded never
+17:35:41 CHECK FAIL round 1: v1 (J4) at the server HTTP 404
+17:35:41 CHECK FAIL round 1: v2 (J5) at the server HTTP 404
+17:36:04 CHECK pass 3 check-ins after the videos: all reach the server (0x03) 0x03 0x03 0x03
+clean_media: removed 8 files (50.3 MB), kept 6 ids
+17:36:07 test147-video-h265: FAIL; filled 0: -; still MISSING 7: Boot, reset release -> app init, Speed / rate against the top, Current idle / during, Voltage under load (min), Power, energy per operation, Temperature die / board (start / peak / end), Memory BL616 / K230 (start / min / end), leak; run in HISTORY.md - README Status/Result by hand

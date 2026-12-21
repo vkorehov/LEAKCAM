@@ -23,7 +23,7 @@ pixels when sharp (tests/test144), a soft smear when not.
   the server decodes the key frames, scores each over the 70 tiles and relays `FOC,<cam>,<seq>,<score>` with the
   pictures to the app (`/v1/focus/<id>/live`); the camera buttons, Done (Apply) and Stop go back through
   `/v1/focus/<id>/cmd`. Apply keeps the reference **on the server** (`focus_ref.json` per device and camera); nothing
-  is scored or kept on the K230 (k230_app/focus.c keeps only the stream).
+  is scored or kept on the K230 (k230_app/main/focus.c keeps only the stream).
 
 ## Setup
 

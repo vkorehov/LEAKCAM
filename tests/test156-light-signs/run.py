@@ -13,7 +13,7 @@ import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-APP = os.path.join(HERE, "..", "..", "firmware", "k230_app")
+APP = os.path.join(HERE, "..", "..", "firmware", "k230_app", "common")
 sys.path.insert(0, os.path.join(HERE, "..", "..", "tools", "test-runner"))
 checks = []
 

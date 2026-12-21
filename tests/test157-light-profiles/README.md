@@ -26,8 +26,8 @@ wb.kinds). Server: check.go (the map kept, compared per block). Runner: pictures
 
 ## Steps
 
-On this machine first: `gcc -Wall -Wextra -O1 -I firmware/k230_app -o lightmap_host
-tests/test157-light-profiles/host/lightmap_host.c firmware/k230_app/lightmap.c -lm && ./lightmap_host` (19 checks: the
+On this machine first: `gcc -Wall -Wextra -O1 -I firmware/k230_app/common -o lightmap_host
+tests/test157-light-profiles/host/lightmap_host.c firmware/k230_app/common/lightmap.c -lm && ./lightmap_host` (19 checks: the
 nine lights as made probes, the shifts, the blend on a UV plane).
 
 On the board: each case: the light set (by hand, the runner says which), 3 checks, the last one's map (shot line) and picture

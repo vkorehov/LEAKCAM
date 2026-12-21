@@ -22,9 +22,9 @@ import focus_sweep   # noqa: E402
 CODES = list(range(0, 1024, 64))
 bad = 0
 
-# the board's own rule (firmware/k230_app/af.c af_stack) built for this host: it must choose what the host's does
+# the board's own rule (firmware/k230_app/main/af.c af_stack) built for this host: it must choose what the host's does
 _so = os.path.join(tempfile.mkdtemp(prefix="test163-"), "libaf.so")
-subprocess.run(["gcc", "-shared", "-fPIC", "-O2", "-o", _so, os.path.join(REPO, "firmware", "k230_app", "af.c"), "-lm"],
+subprocess.run(["gcc", "-shared", "-fPIC", "-O2", "-I", os.path.join(REPO, "firmware", "k230_app", "common"), "-o", _so, os.path.join(REPO, "firmware", "k230_app", "main", "af.c"), "-lm"],
                check=True)
 AF = ctypes.CDLL(_so)
 AF.af_add.argtypes = (ctypes.c_uint, ctypes.c_uint, ctypes.c_uint, ctypes.c_float)

@@ -1,5 +1,5 @@
 /*
- * test157, on this machine: firmware/k230_app/lightmap.c on made probes: each block's light kind (dark, dim, daylight,
+ * test157, on this machine: firmware/k230_app/common/lightmap.c on made probes: each block's light kind (dark, dim, daylight,
  * warm lamp, cold lamp; flicker apart: it tells a lamp from daylight), the main kind, the colour shift per block between the kinds' presets, the shift applied
  * to an NV12 UV plane (smooth between the block centres).
  *   lightmap_host     prints CHECK pass|FAIL <name>: <detail>

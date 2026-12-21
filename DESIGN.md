@@ -609,7 +609,7 @@ Not over BLE or USB: the console still prints it at boot and with `crash`, as to
   heartbeat stops and the BL616 cuts the rails 2 s later and logs it (user, 2026-11-05: battery).
 - **Every failed allocation is fatal (DECIDED, user, 2026-11-19: "always fail fast on any failed allocation",
   "allocation should exit, we cannot do much and staying will be worse", "fatal errors leave crash recorder
-  record"):** on the K230 every allocation of the program goes through link wraps (firmware/k230_app/alloc.c):
+  record"):** on the K230 every allocation of the program goes through link wraps (firmware/k230_app/common/alloc.c):
   malloc / calloc / realloc / memalign / aligned_alloc / posix_memalign, MPP's kd_mpi_sys_mmap(_cached),
   kd_mpi_sys_mmz_alloc(_cached), kd_mpi_vb_create_pool; ours, Canaan's libraries' and libc's
   own. A failure prints `leakcam: FATAL: out of memory: <call>(<size>) from <caller>` and the program ends; the BL616
@@ -796,7 +796,7 @@ Not over BLE or USB: the console still prints it at boot and with `crash`, as to
 - **The K230 image's update, as built (2026-12-20; user: "do it as a priority, i dont want to hold cable"):**
   - **Who asks:** the K230 itself, at the end of every leak check, before the check's last `DONE` (the BL616 ends
     the Wi-Fi bridge with it): `GET /v1/images/k230_rtt` with `If-None-Match: "<the running image's SHA-256>"`
-    (k230_app/ota.c). 304: current, ~50 ms. 200: the image streamed into the other slot. State, not an event: a
+    (k230_app/main/ota.c). 304: current, ~50 ms. 200: the image streamed into the other slot. State, not an event: a
     missed update is found by the next check, and every board keeps itself current with no order from anybody.
   - **The writer** `/dev/otaslot` (drivers/ota_nand; not `/dev/ota`: Canaan's own components/ota has that name):
     the inactive slot by the SPL's rule, bad blocks skipped as the SPL skips them. `OTA_IOC_COMMIT` itself checks
@@ -954,10 +954,30 @@ RAM, `bl616_full/klog.c`) and sends it after a check-in's answer on the same joi
 quiet for 2 s ends a held check-in, so it reaches the server about 2-5 s after it was printed. The server keeps it per
 board (`klog-<id>.log` beside the crash file, each piece under a line with its time and offset, gaps and BL616
 restarts marked, a piece sent twice kept once); the bench reads `GET /v1/devices/<id>/klog?tail=<bytes>`. Limits:
-one radio, so nothing arrives while the K230's bridge has it (a capture's text comes right after the capture); output
-only, no commands to the K230's shell; a BL616 reset loses what was not sent. A capture whose K230 session ended
+one radio, so nothing arrives while the K230's bridge has it (a capture's text comes right after the capture); lines
+typed to the K230's shell go the other way since 2026-12-21 (the next paragraph); a BL616 reset loses what was not
+sent. A capture whose K230 session ended
 (a FATAL) is failed at once (`capture_session_ended`), not at its 120 s guard: until then the guard held every
 check-in, and the console text with them, for 2 min after a K230 fault.
+
+**The console over the check-in link (2026-12-21; user: the high level tests "to be able to run over wifi", the
+bench's default is a charger on the relay box and no data cable).** The bench types a line through the server:
+`POST /v1/devices/<id>/console` `{"cmd": a line for the BL616's shell | "k230": a line for the K230's console, "ms":
+how long the BL616 keeps its own console's text, 100-300000}` (server/console.go). The order ends a held check-in and
+rides in its answer (`"console":{"cmd"|"k230", "n", "ms"}`), given to one answer only: an order that resets the board
+never comes back after the reset; a lost one shows as no `console <n>` line. The full firmware (`bl616_full/rcon.c`)
+runs the line as if typed on the cable and, between `console <n>: ...` and `console <n>: end`, keeps everything its
+own console prints in a second log (4 KB, `klog.c`), sent like the K230's: `POST .../blog?o=`. A window of 3 s or
+less is waited out inside the check-in that brought the order, so its text goes back on that same link: about 2-5 s
+for a command (measured 2026-12-21; 9.5 s before that, a check-in more). Longer windows run beside the check-ins, so
+the radio is free for what the command starts (a leak check, a capture); only text printed outside a check-in asks
+for a check-in of its own (a check-in's own lines, a join's ~2 KB, would start the next one without end). The server
+counts both logs' bytes for reading on from a place: `GET .../klog?from=<n>` and `.../blog?from=<n>`, `X-End` = the
+count now. The harness uses it by itself when no cable is there (`tools/power-bringup/board.py` `wifi()`): `bl()`,
+`cmd()`, `k230()` and `bl_back()` work as over USB. Only the full firmware takes orders: the setup firmware, a
+sleeping board, ISP and flashing need the cable. **Open: this is a test hook in the product firmware** (a line typed
+by whoever reaches the server's plain port runs on the board): it is to be limited to bench builds or removed before
+a release.
 
 ### 5.3.12 The full firmware on battery: HBN between events (user, 2026-11-07)
 
@@ -1386,7 +1406,7 @@ in their holders; a knock, a loose lock ring or a lens swapped for another (the 
   away: asked for again 3 s later; a live picture without a record for 8 s: the stream reconnected.
 - **After tuning:** the histories of that camera are no longer comparable (every block changed): the K230 deletes
   them when it saves the reference, so the next check reads `new` (never a leak) and stores fresh ones.
-- **Built (2026-11-12, not yet on the board):** k230_app/focus.c (score, reference, session; FOCUS lines only after
+- **Built (2026-11-12, not yet on the board):** k230_app/main/focus.c (score, reference, session; FOCUS lines only after
   the phone's PIN got the BL616's OK: the preview is the camera's picture), DONE / `job=` as
   `<cam0>,<cam1>,<foc0>,<foc1>` (the BL616's job field 32 B: the % capped at 999), server/alert.go focusAlerts
   (one `focus` push per camera and reason, `unfocused` / `untuned`), the app's notification, row icon and PIN step.
@@ -1499,7 +1519,7 @@ next time?"
   instead of searching again: a search costs frames, and every frame of a lit shot costs LED time.
   - **Exposure: kept** (per camera, the LED shots' and the sensor's last: `/sdcard/leakcam/exposure`, since
     2026-11-12).
-  - **White balance: two kept presets, the same for both cameras** (k230_app/wb.c; user 2026-11-14: "maybe we should
+  - **White balance: two kept presets, the same for both cameras** (k230_app/common/wb.c; user 2026-11-14: "maybe we should
     not recalibrate white balance all the time? only exposure", "keep two presets one with led lighting and another
     with native lighting", "make it very slowly adjusting or fixed"). The SDK has no call for it, so the closed
     library's three setters the AWB uses are wrapped at link time (found by disassembly: `CamerIcIspWbSetGains` 4
@@ -1717,8 +1737,14 @@ next time?"
       KPU, 1.6 ms an inference. Its input is the probe frame the ISP gave (320x240 NV12 to RGB), with the white
       balance's gains divided out and the brightness scaled to one reference exposure (PN_REF_EXP), both on linear
       light. Its answer per camera goes to the console and into the picture's header (`netwb= netexp= netface=
-      netled= netus=`, "What the board tells the server"). It sets nothing yet: the rules below (lightmap.c,
-      vicap_cap.c) still choose the shot until the net is proven on real views. Open (test164): on the bench's
+      netled= netus= netctl=`, "What the board tells the server"). It sets what the `netctl=<n>` token names
+      (since 2026-12-21, user: "need to have camera control by photographer net"; tests/test166; a sum, shot.h
+      NET_*): 1 the blocks metered on (its lamp blocks left out, in place of vicap_cap.c's lamp mask), 2 the LEDs on
+      or off (on when it asks for power on either camera), 4 in the room's light each block's kind where it names
+      daylight, a warm or a cold lamp (so the white-balance preset); dark and dim stay the rules' (a level). Its 3 x
+      3 blocks map onto the rules' 4 x 3 by block centre. Only with its answer for both cameras, else the rules.
+      The rules (lightmap.c, vicap_cap.c) set the rest, and everything while the default is 0 (job.c
+      NETCTL_DEFAULT): until test166 shows its shots at least as good as the rules' on real views. Open (test164): on the bench's
       evening light it says warm lamp on camera 0 and daylight on camera 1 where the rules say dim; its LED power
       is not steady from check to check; a probe far below the reference exposure (the 10 ms cold start) reads as
       dark. Not outputs yet: the light's amount per block as a number and the side the light comes from (a
@@ -1940,7 +1966,7 @@ next time?"
   | `seen` | the colour the board measured on that lit picture (R/G/B, `wb_measure`); 0/0/0 in room light |
   | `flk`, `fhz`, `fstr`, `blk` | the room's flicker (LEDs off, 2 ms x 8, flicker.c): `dark` / `steady` / `flicker`, its frequency (Hz) and strength (% of the brightness, the two frames' ratio), each block's strength (12 values, 4x3, left to right, top to bottom) |
   | `lvl`, `uv` | the probe's brightness and colour per block (12 values each; `u/v` the NV12 offsets from grey: +u bluer, +v redder, seen through the white balance on during the probe: the last shot's, not this shot's `wbr`/`wbb`): the light map's level and colour |
-  | `netwb`, `netexp`, `netface`, `netled`, `netus` | the photographer net's judgement of the probe (photonet.cc, since 2026-12-20; tests/test164): 9 letters each for its 3 x 3 blocks, row by row: the white-balance kind (`d` dark, `m` dim, `s` daylight, `w` warm lamp, `c` cold lamp), the exposure profile (`l` lamp in view, `b` bright, `n` normal, `m` dim, `d` dark), the facing (0 none, 1 partial, 2 full); the LED power it asks for (%); the inference's time (us). `netwb=none`: the net did not run. Sent, not used: the rules above still set the shot |
+  | `netwb`, `netexp`, `netface`, `netled`, `netus`, `netctl` | the photographer net's judgement of the probe (photonet.cc, since 2026-12-20; tests/test164) and what it set (`netctl`, the sum of NET_* in the shot, 0 the rules set it all; tests/test166): 9 letters each for its 3 x 3 blocks, row by row: the white-balance kind (`d` dark, `m` dim, `s` daylight, `w` warm lamp, `c` cold lamp), the exposure profile (`l` lamp in view, `b` bright, `n` normal, `m` dim, `d` dark), the facing (0 none, 1 partial, 2 full); the LED power it asks for (%); the inference's time (us). `netwb=none`: the net did not run. With `netctl` 0 the rules above set the shot |
 
   The server judges with them: two pictures of a slot are compared knowing whether the light (profile, light level,
   LED power) or the camera's settings changed between them; a picture at the gain's limit is expected to be noisy; a
@@ -2548,7 +2574,7 @@ every layer on the KPU, ~210 KB, no upsampling, no two-pass head) and change wit
   encoder's GOP set to 15 frames; the recording test146 replays has one only every 90 and is to be made again); the
   server decodes the key frames, scores each over the 70 tiles and sends `FOC,<cam>,<seq>,<score>` in the relay to the
   app as the K230 did; Apply keeps the reference on the server (`focus_ref.json` per device and camera). The guide,
-  the screen and the commands stay as in 5.3.17; k230_app/focus.c keeps only the stream.
+  the screen and the commands stay as in 5.3.17; k230_app/main/focus.c keeps only the stream.
 
 **The net: chosen by measurement, without the board's limits** (user: "choose better net, dont be constrained").
 The KPU rules of 5.3.25 / 5.3.28 no longer apply: float32, any layer, any size the server answers in time with,
@@ -2564,7 +2590,7 @@ model best on server"; "implement waiting for server decision before shutting do
 next wake from k230 to bl616"):
 - **Where to upload:** the BL616's `CHECK,<why>,<device>,<host>,<port>,<slot>` (slot: the RTC check's time of day to
   the nearest 30 min, HHMM UTC; `-` off-slot), sent after the WAKE of every session started for a check; the K230
-  checks only when asked (bl616_full/leak_check.c, k230_app/job.c).
+  checks only when asked (bl616_full/leak_check.c, k230_app/main/job.c).
 - **The K230 (job.c):** both native frames to JPEG (the video encoder, quality 90, the moment in EXIF), one
   `POST /v1/devices/<id>/check` (camera 0's JPEG then camera 1's, `X-Cam0-Length`, `X-Slot`, `X-Taken`), the answer
   waited for up to 20 s (http_post_answer), `DONE,<sent|failed|noserver>x2,n=,c=`; a follow-up of 60 s or less taken
@@ -2955,7 +2981,7 @@ capture (LEDs at 100 %, AE settled)
 ### 5.7 Streaming and audio (built, not run)
 
 **Superseded for the product's videos (2026-11-13):** the videos go as chunked HTTP uploads to the Go server
-(5.3.14, firmware/VIDEO.txt), each with the microphone as Opus 24 kbit/s (k230_app/audio.c, the settings below);
+(5.3.14, firmware/VIDEO.txt), each with the microphone as Opus 24 kbit/s (k230_app/common/audio.c, the settings below);
 measured in tests/test148. The RTMP path below stays the test program's (leakcam_stream).
 
 - **Streaming (`leakcam_stream`).**

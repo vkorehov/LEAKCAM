@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -15,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -450,4 +452,83 @@ func setCheckAnswer(w http.ResponseWriter, r *http.Request) {
 	mockAnswers[id] = m
 	log.Printf("%s: check answers mocked: next %d, checkin %d, delay %d ms", id, m.Next, m.Checkin, m.DelayMs)
 	reply(w, m)
+}
+
+// checkRe: a kept check picture's or shot line's file name (check below: <device>-<unix s>-cam<N>.jpg / .shot)
+var checkRe = regexp.MustCompile(`^([0-9A-F]{12})-(\d+)-cam(\d)\.(jpg|shot)$`)
+
+// CheckList: at most this many in one GET /v1/devices/{id}/checks
+const CheckList = 60
+
+// CheckPicture: one camera's picture of a check as GET /v1/devices/{id}/checks lists it
+type CheckPicture struct {
+	Name  string `json:"name"`  // <device>-<unix s>-cam<N>.jpg: GET /v1/checks/{name}
+	Taken int64  `json:"taken"` // the check's moment (unix s, X-Taken)
+	Cam   int    `json:"cam"`
+	Shot  string `json:"shot,omitempty"` // how the board took it (the X-Cam<N>-Shot line kept beside it)
+}
+
+// checkPictures: GET /v1/devices/{id}/checks?n=<count>: the device's newest kept check pictures (default 2: the last
+// check's two cameras), newest first, with their shot lines. The bench's tests fetch the pictures they took with
+// it and GET /v1/checks/{name}: from anywhere through the public name with a listed key (auth.go), not only over
+// ssh to the server's disk (user 2026-12-21: "even if you leave wifi, you can run tests?")
+func checkPictures(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !idRe.MatchString(id) {
+		http.Error(w, "id: 12 hex digits", http.StatusBadRequest)
+		return
+	}
+	n := 2
+	if v := r.URL.Query().Get("n"); v != "" {
+		k, err := strconv.Atoi(v)
+		if err != nil || k < 1 || k > CheckList {
+			http.Error(w, fmt.Sprintf("n: 1-%d", CheckList), http.StatusBadRequest)
+			return
+		}
+		n = k
+	}
+	ents, err := os.ReadDir(filepath.Join(mediaDir, "check"))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	list := []CheckPicture{}
+	for _, e := range ents {
+		m := checkRe.FindStringSubmatch(e.Name())
+		if m == nil || m[1] != id || m[4] != "jpg" {
+			continue
+		}
+		at, _ := strconv.ParseInt(m[2], 10, 64)
+		cam, _ := strconv.Atoi(m[3])
+		list = append(list, CheckPicture{Name: e.Name(), Taken: at, Cam: cam})
+	}
+	// newest first, camera 0 before camera 1 within a check
+	slices.SortFunc(list, func(a, b CheckPicture) int {
+		if a.Taken != b.Taken {
+			return cmp.Compare(b.Taken, a.Taken)
+		}
+		return cmp.Compare(a.Cam, b.Cam)
+	})
+	list = list[:min(len(list), n)]
+	for i := range list {
+		if b, err := os.ReadFile(filepath.Join(mediaDir, "check", strings.TrimSuffix(list[i].Name, ".jpg")+".shot")); err == nil {
+			list[i].Shot = strings.TrimSpace(string(b))
+		}
+	}
+	reply(w, list)
+}
+
+// checkPicture: GET /v1/checks/{name}: one kept check picture (.jpg) or its shot line (.shot)
+func checkPicture(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	if !checkRe.MatchString(name) {
+		http.Error(w, "name: <device>-<unix s>-cam<N>.jpg or .shot", http.StatusBadRequest)
+		return
+	}
+	path := filepath.Join(mediaDir, "check", name)
+	if _, err := os.Stat(path); err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	http.ServeFile(w, r, path)
 }

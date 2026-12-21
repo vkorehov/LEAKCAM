@@ -11,7 +11,7 @@ import (
 func TestKlogKeepsPiecesOnceAndMarksGaps(t *testing.T) {
 	testServer(t)
 	mu.Lock()
-	klogEnd, klogDir = map[string]int64{}, t.TempDir()
+	devLogs, klogDir = map[string]*devLog{}, t.TempDir()
 	mu.Unlock()
 	post := func(off, text string) int {
 		w := httptest.NewRecorder()

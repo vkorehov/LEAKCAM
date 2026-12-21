@@ -629,8 +629,9 @@ func putMedia(w http.ResponseWriter, r *http.Request) {
 // MediaItem: a picture or video a device uploaded, as the app lists it (links, user 2026-11-07)
 type MediaItem struct {
 	ID   string `json:"id"`
-	Kind string `json:"kind"` // "photo" or "video"
-	At   int64  `json:"at"`   // unix s: when it was asked for (the ID's time)
+	Kind string `json:"kind"`           // "photo" or "video"
+	At   int64  `json:"at"`             // unix s: when it was asked for (the ID's time)
+	Live bool   `json:"live,omitempty"` // a video still being recorded: /v1/live/<id>/index.m3u8 plays it, /v1/media/<id> comes after
 }
 
 // deviceMedia: the device's pictures and videos on the server, newest first, at most MediaList
@@ -649,6 +650,16 @@ func deviceMedia(id string) []MediaItem {
 		}
 		list = append(list, MediaItem{ID: name, Kind: kind, At: at})
 	}
+	// the videos being recorded now: state a client can read (the bench without a cable learns a video's ID here
+	// while it runs, tests/test147 2026-12-21; before, an ID showed only once its file was stored)
+	liveMu.Lock()
+	for name := range live {
+		if strings.HasPrefix(name, id+"-") && mediaRe.MatchString(name) {
+			at, _ := strconv.ParseInt(name[13:23], 10, 64)
+			list = append(list, MediaItem{ID: name, Kind: "video", At: at, Live: true})
+		}
+	}
+	liveMu.Unlock()
 	slices.SortFunc(list, func(a, b MediaItem) int { return strings.Compare(b.ID, a.ID) })
 	return list[:min(len(list), MediaList)]
 }

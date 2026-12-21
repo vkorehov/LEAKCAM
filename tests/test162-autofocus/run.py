@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test162: autofocus on the motorised-focus cameras (DESIGN.md 5.3.31; firmware/k230_app/af.c, vcm.c, job.c).
+"""test162: autofocus on the motorised-focus cameras (DESIGN.md 5.3.31; firmware/k230_app/main/af.c, vcm.c, job.c).
 
 User 2026-12-20: "test them and lest code taking picture with ideal focus", "we need to take best picture possbiel
 under various condition, and maximize focus at all areas visible", "cover with testcases motorized focus".
@@ -72,8 +72,8 @@ def sweep(r, dev, tmp, name):
 r = Run(__file__)
 # 1. the pick's rules, on the host
 exe = os.path.join(tempfile.mkdtemp(prefix="test162-"), "af_cases")
-app = os.path.join(REPO, "firmware", "k230_app")
-cc = subprocess.run(["cc", "-Wall", "-Wextra", "-Werror", "-I", app, "-o", exe, os.path.join(HERE, "af_cases.c"),
+app = os.path.join(REPO, "firmware", "k230_app", "main")
+cc = subprocess.run(["cc", "-Wall", "-Wextra", "-Werror", "-I", app, "-I", os.path.join(app, "..", "common"), "-o", exe, os.path.join(HERE, "af_cases.c"),
                      os.path.join(app, "af.c"), "-lm"], capture_output=True, text=True)
 out = subprocess.run([exe], capture_output=True, text=True) if cc.returncode == 0 else None
 shutil.rmtree(os.path.dirname(exe), ignore_errors=True)
