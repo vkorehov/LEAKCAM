@@ -9,7 +9,7 @@ detection", "focus test should also be done on server side now", "board will wai
 wake period, if leak present then server should make wakes every 15 seconds"). Every leak check's two pictures come
 to `POST /v1/devices/<id>/check` with their settings in EXIF; before it answers, the server judges each picture:
 usable (`dark`, the focus score against the reference, `untuned`, the net's `unreliable`; an ignored camera skipped),
-the long-gap net against the slot's "before" (`media/base/<device>-cam<N>-<HHMM>.jpg`; light only renews it), a
+the long-gap net against the slot's "before" (`media/base/<device>-cam<N>-<HHMM>-led.jpg` or `-room.jpg`, the same LED state: DESIGN.md 5.3.35; light only renews it), a
 candidate gets follow-ups through `next` (15 s, 1 min, 5 min, 25 min, 2 h), each judged by the long net, the short net
 against the follow-up before it and the series net over all of them, then the water judge. The answer carries
 `next` (-1 = the next slot) and `checkin`; while a leak is open `checkin` is 15 s with the backoff by the day.

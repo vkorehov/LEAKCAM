@@ -7,7 +7,7 @@ REAL 16/16, LIGHT false alarms 23/30, 2026-11-12) is in HISTORY.md and is the fi
 Why (user 2026-11-12): the board shoots in the room's light when it is enough (the LEDs only when it is too dark). A
 room-lit picture compared with an earlier one sees daylight, lamps and shadows move: those must not be leaks, and a
 puddle must never be taken for a shadow. Since 5.3.30 the server compares each uploaded picture with the slot's
-"before" (`media/base/<device>-cam<N>-<HHMM>.jpg`): `light` only renews the "before", a change that is not light is a
+"before" (`media/base/<device>-cam<N>-<HHMM>-led.jpg` or `-room.jpg`, the same LED state: DESIGN.md 5.3.35): `light` only renews the "before", a change that is not light is a
 candidate and gets follow-ups (test152).
 
 ## Setup

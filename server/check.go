@@ -26,7 +26,8 @@ import (
 // The leak check on the server (DESIGN.md 5.3.30, decided 2026-11-17): the board takes both cameras and uploads them
 // here; nothing is compared on the board any more. Each picture is judged before the answer: usable (not dark, the
 // change net's "unreliable"), then the change net against the camera's "before" of that slot
-// (media/base/<device>-cam<N>-<HHMM>.jpg, change/change.py). A change that is not light is a candidate: the answer
+// (media/base/<device>-cam<N>-<HHMM>[-led|-room].jpg, change/change.py), taken in the same light: with the board's LEDs
+// against with them, without against without (their shadows would read as a change, 5.3.35). A change that is not light is a candidate: the answer
 // asks for follow-up pictures (`next`); each follow-up that still shows it goes to the water judge (judge.go), and
 // water opens the leak (its record asked at the next check-in). The answer always carries the
 // check-in interval (`checkin`: 15 s while a leak is open), which the K230 hands to the BL616 at once in its DONE.
@@ -46,7 +47,7 @@ var FollowS = []int{15, 60, 300, 1500, 7200}
 var (
 	changeURL = "" // LEAKCAM_CHANGE: the change service (http://127.0.0.1:8092); none: every picture "unjudged"
 	slotRe    = regexp.MustCompile(`^([01][0-9]|2[0-3])[0-5][0-9]$`)
-	// per device the candidate being followed: when it was seen, its slot, which cameras, the follow-ups taken
+	// per device the candidate being followed: when it was seen, its slots, which cameras, the follow-ups taken
 	series = map[string]*Series{}
 	// per device a fixed answer to its checks, set by a test (PUT /v1/devices/{id}/check-answer): no judging, the
 	// board's flow tested without the nets' time (user 2026-11-18: "use mock answers for server asap")
@@ -62,7 +63,7 @@ type MockAnswer struct {
 
 type Series struct {
 	Start time.Time
-	Slot  string
+	Slots [Cameras]string // the slot whose "before" each camera is judged against
 	Cams  [Cameras]bool
 	Taken int
 }
@@ -75,19 +76,57 @@ type ChangeAnswer struct {
 	Ms    int     `json:"ms"`
 }
 
-// slotBase: the camera's "before" of the slot
-func slotBase(dev string, cam int, slot string) string {
-	return filepath.Join(mediaDir, "base", fmt.Sprintf("%s-cam%d-%s.jpg", dev, cam, slot))
+// The light a picture was taken in, as its "before"'s file name says it: with the board's own LEDs or in the room's
+// light; "" when the shot line does not say (an older board)
+const (
+	LightLed  = "-led"
+	LightRoom = "-room"
+)
+
+// shotLight: the light from a shot line's led=<ms the LEDs were on>
+func shotLight(shot string) string {
+	for _, kv := range strings.Fields(shot) {
+		if v, ok := strings.CutPrefix(kv, "led="); ok {
+			if ms, err := strconv.Atoi(v); err != nil {
+				return ""
+			} else if ms > 0 {
+				return LightLed
+			}
+			return LightRoom
+		}
+	}
+	return ""
 }
 
-// nearestSlot: of the slots the camera has a "before" for, the one nearest the time of day (an off-slot check is
-// judged against it, 5.3.23); "" when it has none
-func nearestSlot(dev string, cam int, at time.Time) string {
-	files, _ := filepath.Glob(filepath.Join(mediaDir, "base", fmt.Sprintf("%s-cam%d-*.jpg", dev, cam)))
+// slotBase: the camera's "before" of the slot in that light
+func slotBase(dev string, cam int, slot, light string) string {
+	return filepath.Join(mediaDir, "base", fmt.Sprintf("%s-cam%d-%s%s.jpg", dev, cam, slot, light))
+}
+
+// judgeSlot: the slot whose "before" in this light a picture is judged against: its own; without one there the nearest
+// slot's for an off-slot check and for a lit picture (the LEDs' light is the same at any hour, the room's is not);
+// "" when there is none
+func judgeSlot(dev string, cam int, slot, light string, at time.Time) string {
+	if slot != "" {
+		if _, err := os.Stat(slotBase(dev, cam, slot, light)); err == nil {
+			return slot
+		}
+		if light != LightLed {
+			return ""
+		}
+	}
+	return nearestSlot(dev, cam, light, at)
+}
+
+// nearestSlot: of the slots the camera has a "before" for in this light, the one nearest the time of day (5.3.23); ""
+// when it has none
+func nearestSlot(dev string, cam int, light string, at time.Time) string {
+	prefix := fmt.Sprintf("%s-cam%d-", dev, cam)
+	files, _ := filepath.Glob(filepath.Join(mediaDir, "base", prefix+"*"+light+".jpg"))
 	now := at.UTC().Hour()*60 + at.UTC().Minute()
 	best, bestD := "", 24*60
 	for _, f := range files {
-		s := strings.TrimSuffix(f[strings.LastIndex(f, "-")+1:], ".jpg")
+		s := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(f), prefix), light+".jpg")
 		if !slotRe.MatchString(s) {
 			continue
 		}
@@ -178,8 +217,8 @@ var warming sync.WaitGroup
 // the features on disk under the before's name (a renewed one is still in its memory: only written). Else the slot's
 // next check paid them: two pictures' features for that camera (~27 s on the bench PC), the other camera past CheckS
 // and "unjudged" (2026-11-19 06:45 and 06:59 UTC)
-func warmUp(dev string, cam int, slot string, pic []byte) {
-	u, name := changeURL, beforeName(dev, cam, slot)
+func warmUp(dev string, cam int, slot, light string, pic []byte) {
+	u, name := changeURL, beforeName(dev, cam, slot, light)
 	if u == "" {
 		return
 	}
@@ -193,16 +232,16 @@ func warmUp(dev string, cam int, slot string, pic []byte) {
 }
 
 // beforeName: the slot's "before" as the change service names its features (the file's name without .jpg)
-func beforeName(dev string, cam int, slot string) string {
-	return strings.TrimSuffix(filepath.Base(slotBase(dev, cam, slot)), ".jpg")
+func beforeName(dev string, cam int, slot, light string) string {
+	return strings.TrimSuffix(filepath.Base(slotBase(dev, cam, slot, light)), ".jpg")
 }
 
 // judgeCamera: one camera's picture of a check -> its verdict: failed (no picture), ignored, dark, new (no "before"
 // yet: kept as it), unjudged (no change service), unreliable, same (no change but light; the slot's "before" renewed),
-// changed (a candidate), and the change answer. base: the slot whose "before" to judge against; renew: a slot check
-// (an off-slot check and the follow-ups renew nothing); at: when the board took the picture (X-Taken), kept as the
+// changed (a candidate), and the change answer. light: the picture's; base: the slot whose "before" in that light to
+// judge against, "" none; renew: the slot whose "before" it becomes, "" none (an off-slot check, a follow-up); at: when the board took the picture (X-Taken), kept as the
 // "before" file's time: the pair's two moments for the sun inputs (DESIGN.md 5.3.30)
-func judgeCamera(ctx context.Context, dev string, cam int, pic []byte, base string, renew bool, deadline, at time.Time) (string, ChangeAnswer) {
+func judgeCamera(ctx context.Context, dev string, cam int, pic []byte, light, base, renew string, deadline, at time.Time) (string, ChangeAnswer) {
 	var a ChangeAnswer
 	if len(pic) == 0 {
 		return "failed", a
@@ -219,15 +258,15 @@ func judgeCamera(ctx context.Context, dev string, cam int, pic []byte, base stri
 	} else if g < DarkMean {
 		return "dark", a
 	}
-	before, err := os.ReadFile(slotBase(dev, cam, base))
+	before, err := os.ReadFile(slotBase(dev, cam, base, light))
 	if base == "" || errors.Is(err, os.ErrNotExist) {
-		if renew {
-			keepBefore(dev, cam, base, pic, at, "kept")
+		if renew != "" {
+			keepBefore(dev, cam, renew, light, pic, at, "kept")
 		}
 		return "new", a
 	}
 	if err == nil {
-		a, err = askChange(ctx, before, pic, time.Until(deadline), beforeName(dev, cam, base), false)
+		a, err = askChange(ctx, before, pic, time.Until(deadline), beforeName(dev, cam, base, light), false)
 	}
 	if err != nil {
 		log.Printf("%s: camera %d: not judged: %v", dev, cam, err)
@@ -239,16 +278,16 @@ func judgeCamera(ctx context.Context, dev string, cam int, pic []byte, base stri
 	case a.Score >= ChangeThr:
 		return "changed", a
 	}
-	if renew {
-		keepBefore(dev, cam, base, pic, at, "renewed")
+	if renew != "" {
+		keepBefore(dev, cam, renew, light, pic, at, "renewed")
 	}
 	return "same", a
 }
 
 // keepBefore: pic becomes the slot's "before", its file time the capture time at (the pair's first moment for the
 // sun inputs), and its features warmed up
-func keepBefore(dev string, cam int, slot string, pic []byte, at time.Time, what string) {
-	p := slotBase(dev, cam, slot)
+func keepBefore(dev string, cam int, slot, light string, pic []byte, at time.Time, what string) {
+	p := slotBase(dev, cam, slot, light)
 	if err := writeAtomic(p, pic); err != nil {
 		log.Printf("%s: camera %d: the slot's before not %s: %v", dev, cam, what, err)
 		return
@@ -256,7 +295,7 @@ func keepBefore(dev string, cam int, slot string, pic []byte, at time.Time, what
 	if err := os.Chtimes(p, at, at); err != nil {
 		log.Printf("%s: camera %d: the before's time not set: %v", dev, cam, err)
 	}
-	warmUp(dev, cam, slot, pic)
+	warmUp(dev, cam, slot, light, pic)
 }
 
 // check: POST /v1/devices/{id}/check, the body camera 0's JPEG then camera 1's (X-Cam0-Length: the first's bytes; a
@@ -335,24 +374,21 @@ func check(w http.ResponseWriter, r *http.Request) {
 		reply(w, map[string]any{"next": mock.Next, "checkin": checkin, "cams": [Cameras]string{"mock", "mock"}})
 		return
 	}
+	var lights, bases [Cameras]string
 	for cam, pic := range pics {
-		base, renew := slot, slot != ""
+		want, renew := slot, slot
 		if s != nil {
-			base, renew = s.Slot, false // a follow-up: against the candidate's "before", renews nothing
-		} else if slot == "" {
-			base = nearestSlot(id, cam, at)
+			want, renew = s.Slots[cam], "" // a follow-up: against the candidate's "before", renews nothing
 		}
-		verdicts[cam], answers[cam] = judgeCamera(r.Context(), id, cam, pic, base, renew, t0.Add(CheckS*time.Second), at)
+		lights[cam] = shotLight(r.Header.Get(fmt.Sprintf("X-Cam%d-Shot", cam)))
+		bases[cam] = judgeSlot(id, cam, want, lights[cam], at)
+		verdicts[cam], answers[cam] = judgeCamera(r.Context(), id, cam, pic, lights[cam], bases[cam], renew, t0.Add(CheckS*time.Second), at)
 	}
 	next := NoFollowUp
 	mu.Lock()
 	switch {
 	case s == nil && (verdicts[0] == "changed" || verdicts[1] == "changed"):
-		base := slot
-		if base == "" {
-			base = nearestSlot(id, 0, at)
-		}
-		s = &Series{Start: at, Slot: base}
+		s = &Series{Start: at, Slots: bases}
 		for cam := range verdicts {
 			s.Cams[cam] = verdicts[cam] == "changed"
 		}
@@ -363,7 +399,8 @@ func check(w http.ResponseWriter, r *http.Request) {
 		s.Taken++
 		still := false
 		for cam := range verdicts {
-			still = still || (s.Cams[cam] && verdicts[cam] == "changed")
+			// "new": the light changed since the candidate and there is no "before" in this one: not judged, not gone
+			still = still || (s.Cams[cam] && (verdicts[cam] == "changed" || verdicts[cam] == "new"))
 		}
 		if !still {
 			log.Printf("%s: the change is gone at follow-up %d: no leak", id, s.Taken)
@@ -376,7 +413,7 @@ func check(w http.ResponseWriter, r *http.Request) {
 			if !s.Cams[cam] || verdicts[cam] != "changed" {
 				continue
 			}
-			before, err := os.ReadFile(slotBase(id, cam, s.Slot))
+			before, err := os.ReadFile(slotBase(id, cam, bases[cam], lights[cam]))
 			var v Verdict
 			if err == nil {
 				v, err = askJudge(before, pics[cam])
@@ -400,8 +437,8 @@ func check(w http.ResponseWriter, r *http.Request) {
 			// a change that stays as it is and is no water (an object): the slot's "before" from now on
 			delete(series, id)
 			for cam := range pics {
-				if s.Cams[cam] && len(pics[cam]) > 0 {
-					writeAtomic(slotBase(id, cam, s.Slot), pics[cam])
+				if s.Cams[cam] && verdicts[cam] == "changed" {
+					writeAtomic(slotBase(id, cam, bases[cam], lights[cam]), pics[cam])
 				}
 			}
 			log.Printf("%s: the change stayed, no water: the new before", id)

@@ -112,8 +112,70 @@ func uploadShotAt(t *testing.T, s *httptest.Server, slot string, cam0, cam1 []by
 
 func before(t *testing.T, cam int, slot string) []byte {
 	t.Helper()
-	b, _ := os.ReadFile(slotBase(TestID, cam, slot))
+	light := "" // camera 1 sends no shot line, camera 0's TestShot has the LEDs on
+	if cam == 0 {
+		light = LightLed
+	}
+	b, _ := os.ReadFile(slotBase(TestID, cam, slot, light))
 	return b
+}
+
+// TestRoomShot: the same view in the room's light, the LEDs off
+const TestRoomShot = "profile=daylight time=20.0 gain=1.00 led=0 white=0 ir=0 frames=4 mean=105 room=60"
+
+// a picture with the LEDs is compared only with one with them, one without only with one without (DESIGN.md 5.3.35)
+func TestCheckComparesTheSameLight(t *testing.T) {
+	s := testServer(t)
+	st := withStandIns(t)
+	upload(t, s, "0600", jpegOf(t, 100), nil)
+	st.score = 0.99 // any comparison would be a candidate: the LEDs' shadows
+	a := uploadShot(t, s, "0600", jpegOf(t, 120), nil, TestRoomShot)
+	if a.Cams[0] != "new" || st.changes != 0 || a.Next != NoFollowUp {
+		t.Fatalf("the room's light against the LEDs': %+v, change service asked %d times", a, st.changes)
+	}
+	led, _ := os.ReadFile(slotBase(TestID, 0, "0600", LightLed))
+	room, _ := os.ReadFile(slotBase(TestID, 0, "0600", LightRoom))
+	if !bytes.Equal(led, jpegOf(t, 100)) || !bytes.Equal(room, jpegOf(t, 120)) {
+		t.Fatal("not one before for each light")
+	}
+	if a = upload(t, s, "0600", jpegOf(t, 100), nil); a.Cams[0] != "changed" || st.changes != 1 {
+		t.Fatalf("with the LEDs again: %+v, asked %d times", a, st.changes)
+	}
+}
+
+// a lit picture in a slot without a lit "before" is judged against the nearest slot's lit one, and becomes its slot's
+func TestCheckLitPictureUsesAnotherSlot(t *testing.T) {
+	s := testServer(t)
+	st := withStandIns(t)
+	upload(t, s, "0600", jpegOf(t, 100), nil)
+	st.score = 0.1
+	if a := upload(t, s, "1800", jpegOf(t, 110), nil); a.Cams[0] != "same" || st.changes != 1 {
+		t.Fatalf("answer %+v, asked %d times", a, st.changes)
+	}
+	if !bytes.Equal(before(t, 0, "0600"), jpegOf(t, 100)) || !bytes.Equal(before(t, 0, "1800"), jpegOf(t, 110)) {
+		t.Fatal("each slot's before is not its own picture")
+	}
+	uploadShot(t, s, "0600", jpegOf(t, 120), nil, TestRoomShot)
+	if a := uploadShot(t, s, "1800", jpegOf(t, 120), nil, TestRoomShot); a.Cams[0] != "new" || st.changes != 1 {
+		t.Fatalf("the room's light of another hour was compared: %+v", a)
+	}
+}
+
+// the light changes while a candidate is followed: the candidate stays, nothing is judged across the two lights
+func TestCheckLightChangesInAFollowUp(t *testing.T) {
+	s := testServer(t)
+	st := withStandIns(t)
+	upload(t, s, "0600", jpegOf(t, 100), nil)
+	st.score, st.severity = 0.99, 0.4
+	upload(t, s, "0600", jpegOf(t, 150), nil)
+	a := uploadShot(t, s, "", jpegOf(t, 150), nil, TestRoomShot)
+	if a.Cams[0] != "new" || series[TestID] == nil || a.Next < 5 || st.judges != 0 {
+		t.Fatalf("the follow-up in the other light: %+v, series %v, judge asked %d", a, series[TestID], st.judges)
+	}
+	upload(t, s, "", jpegOf(t, 150), nil)
+	if _, open := leaks[TestID]; !open {
+		t.Fatal("the next follow-up in the candidate's light found water, no leak")
+	}
 }
 
 func TestCheckFirstPictureIsTheBefore(t *testing.T) {
