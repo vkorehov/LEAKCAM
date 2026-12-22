@@ -37,8 +37,8 @@ SAME_EXP = 1.5                                   # probes whose exposures are wi
 NEUTRAL = dict(lit="auto", target=105, tmax=66, ledpct=100, stack=1)
 NAMES = {"d": "dark", "m": "dim", "s": "daylight", "w": "warm", "c": "cold"}
 CON = re.compile(r"job: net cam(\d): white balance ([dmswc]{9}), exposure ([lbnmd]{9}), facing ([012]{9}), "
-                 r"LEDs (\d+) % \((\d+) us\)")
-HDR = re.compile(r"netwb=([dmswc]{9}) netexp=([lbnmd]{9}) netface=([012]{9}) netled=(\d+) netus=(\d+)")
+                 r"LEDs (\d+) %, time \d+ ms \((\d+) us\)")
+HDR = re.compile(r"netwb=([dmswc]{9}) netexp=([lbnmd]{9}) netface=([012]{9}) netled=(\d+) netms=\d+ netus=(\d+)")
 RULE = re.compile(r"job: light cam(\d): probe ([\d.]+) ms[^\n]*kinds (\w+), lamps (\w+), main (\w+)")
 checks = []
 

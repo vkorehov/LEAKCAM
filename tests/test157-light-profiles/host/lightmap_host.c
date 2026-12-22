@@ -144,15 +144,54 @@ int main(void)
     uint8_t py[FLK_GH][FLK_GW];
     memset(py, 105, sizeof(py));
     float du[FLK_GH][FLK_GW], dv[FLK_GH][FLK_GW];
-    light_shifts(k, main, gains, have, py, du, dv);
+    uint16_t own[FLK_GH][FLK_GW][2];
+    light_mix(k, k, NULL, gains, have, own);
+    light_shifts(own, gains[main], py, du, dv);
     check("the main kind's blocks: no shift", fabsf(du[0][0]) < 0.01f && fabsf(dv[0][0]) < 0.01f, "du %.2f dv %.2f",
           du[0][0], dv[0][0]);
     check("the warm blocks: bluer and less red (the warm preset's lower red, higher blue gain)",
           du[0][3] > 5 && dv[0][3] < -5, "du %.2f dv %.2f", du[0][3], dv[0][3]);
     have[LK_WARM] = false;
-    light_shifts(k, main, gains, have, py, du, dv);
+    light_mix(k, k, NULL, gains, have, own);
+    light_shifts(own, gains[main], py, du, dv);
     check("a kind without a preset yet: no shift", fabsf(du[0][3]) < 0.01f && fabsf(dv[0][3]) < 0.01f,
           "du %.2f dv %.2f", du[0][3], dv[0][3]);
+
+    /* our LEDs mixed with the room's light, the board's presets of 2026-12-22 (tests/test166) */
+    uint16_t bench[LK_KINDS][2] = { { 1955, 1397 }, { 1840, 1668 }, { 1490, 1483 }, { 1354, 1847 }, { 0, 0 } };
+    bool known[LK_KINDS] = { true, true, true, true, false };
+    uint8_t dim[FLK_GH][FLK_GW], sun[FLK_GH][FLK_GW], cold[FLK_GH][FLK_GW], pr[FLK_GH][FLK_GW];
+    float share[FLK_GH][FLK_GW];
+    memset(dim, LK_DIM, sizeof(dim));
+    memset(sun, LK_DAYLIGHT, sizeof(sun));
+    memset(cold, LK_COLD, sizeof(cold));
+    memset(pr, 94, sizeof(pr));
+    light_share(pr, 0.1725f, py, 0.1386f, share);
+    check("14:00 on 2026-12-22 (the room 94 at 172 ms, lit 105 at 139 ms): the room gives 64 %",
+          fabsf(share[1][1] - 0.644f) < 0.01f, "%.3f", share[1][1]);
+    light_mix(dim, sun, share, bench, known, own);
+    check("its gains between daylight's and the LEDs', by the shares (r 1629 b 1451)",
+          abs(own[1][1][0] - 1629) <= 3 && abs(own[1][1][1] - 1451) <= 3, "r %u b %u", own[1][1][0], own[1][1][1]);
+    light_shifts(own, bench[LK_DIM], py, du, dv);
+    check("less red and less blue than dim's preset gave (the pink taken out)", dv[1][1] < -3 && du[1][1] < -3,
+          "du %.1f dv %.1f", du[1][1], dv[1][1]);
+    memset(pr, 3, sizeof(pr));
+    light_share(pr, 0.338f, py, 0.351f, share);
+    light_mix(dim, sun, share, bench, known, own);
+    check("the 70 % dark room (3 at 338 ms): the LEDs' own gains within 1 %",
+          abs(own[0][0][0] - 1955) < 20 && abs(own[0][0][1] - 1397) < 14, "r %u b %u", own[0][0][0], own[0][0][1]);
+    memset(pr, 200, sizeof(pr));
+    light_share(pr, 0.1f, py, 0.1f, share);
+    light_mix(dim, sun, share, bench, known, own);
+    check("a probe brighter than the picture: all room light, daylight's gains", share[0][0] == 1 &&
+          own[0][0][0] == 1490 && own[0][0][1] == 1483, "share %.2f r %u b %u", share[0][0], own[0][0][0], own[0][0][1]);
+    light_mix(dim, cold, share, bench, known, own);
+    check("the room's kind without a preset yet: dim's own", own[0][0][0] == 1840 && own[0][0][1] == 1668, "r %u b %u",
+          own[0][0][0], own[0][0][1]);
+    memset(pr, 0, sizeof(pr));
+    light_share(pr, 0, pr, 0.1f, share);
+    check("a black picture and no probe exposure: no room light, no division by 0", share[0][0] == 0, "%.2f",
+          share[0][0]);
 
     /* applied to a flat UV plane */
     const unsigned w = 640, h = 480, cw = w, chh = h / 2;

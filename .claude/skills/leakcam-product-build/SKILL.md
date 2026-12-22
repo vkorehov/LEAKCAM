@@ -599,7 +599,9 @@ Measured tops to keep in mind (details in the tests):
   `send()` ENOMEM/EAGAIN is retried, never taken as a dead link; after a failed send close the socket without the
   chunked end marker (the server would read it as data).
  drain (dump with timeout 0) before a probe; judge "lit" frames by pts
-  (>= probe pts + 1.5 periods), not by frame counts (a part-lit frame passes the brightness band).
+  (>= probe pts + 1.5 periods), not by frame counts (a part-lit frame passes the brightness band), **and by the moment the
+  LEDs were on** (`cap_lit()`: read out and exposed wholly after it; test166, 2026-12-22: the net and the presets between
+  the probe and the LEDs let half-lit pictures pass). A check for it: each picture's rows against a wholly lit one.
 - **No second native frame while one is held** (tests/test159, test163): the channel's 2 NV12 output buffers = one
   held + one the ISP's; a dump then times out. Work on a second frame = copy the held one to plain memory (7.6 MB),
   release it, take the next, write the result into a fresh dumped frame (vicap_cap.c cap_focus_begin / add / end).
@@ -613,6 +615,11 @@ Measured tops to keep in mind (details in the tests):
 - Auto exposure moves in 3-frame steps: keep the frame once 7 frames are within 2 levels (one step's plateau is not
   steady), black frames never count (a just-started stream gives ~14 black frames, then a ramp to frame ~40); warm,
   with the LEDs just on: 14-25 frames, LEDs ~0.5-0.7 s per shot (was a fixed 20 frames, wrong for cold starts).
+- **LED dimming needs CTRL low for 2.5 ms before each start** (test166, 2026-12-22): the TPS61161 picks its dimming mode at
+  start-up and keeps it; without the pause (`led_set()` LED_SHUTDOWN_US 5 ms) it ignored the duty and ran at full. Prove a
+  power setting by the light in the picture, never by the shot line. 50 % = 0.60, 75 % = 0.85 of full.
+- **After an update cut the K230's power (`k230 off` on the BL616), never the K230's own `reboot`:** it came back without a
+  network interface (test166, 2026-12-22). Open: whether a K230 crash or watchdog restart does the same.
 - LEDs: PWM0..2 share one counter, a never-configured channel outputs high: disable all off channels first
   (`led_set()`). 100 % duty ~1.7-1.9 W per chain; short lit shots (< 1 s) within the cell's 2C (test009).
 

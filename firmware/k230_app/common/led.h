@@ -13,6 +13,12 @@ enum { LED_WHITE, LED_IR };
  * shorter than the 260 us that would select EasyScale mode after enable, or the 2.5 ms that
  * shuts the driver down. Both channels share one K230 PWM controller, so one period for both. */
 #define LED_PWM_PERIOD_NS 40000
+/* CTRL low for 2.5 ms shuts the TPS61161 down, and only a new start-up picks its dimming mode again (datasheet). Without
+ * this pause between switching the off chain off and the other on, every shot had the white chain at full current
+ * whatever its duty (ledpct= 10 to 100 gave the same picture; the same duty from the shell, seconds apart, dimmed:
+ * 2026-12-22, tests/test166): likely the kernel's pwm_stop() moves the shared counter, CTRL blips high, and the driver
+ * takes what follows for its one-wire mode (full current, the PWM ignored). */
+#define LED_SHUTDOWN_US   5000
 #define LED_SOFTSTART_US  10000   /* TPS61161: 32 steps x 213 us = 6.8 ms to full current */
 
 /* white: PWM1 = GPIO61 = LED_CTL2 -> U14, IR: PWM0 = GPIO60 = LED_CTL1 -> U15 */

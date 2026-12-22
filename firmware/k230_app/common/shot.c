@@ -77,6 +77,7 @@ long shot_since_ms(const struct timespec *t0)
 
 static int sim_lit;                             /* `lit=led` 1, `lit=room` -1, else 0: the lighting forced */
 static bool sim_mix;
+static bool sim_roomwb = true;                  /* `roomwb=0`: a dim block keeps dim's preset (no light_mix) */
 static unsigned sim_pct[2];                     /* `mix=white|ir|none`: the chains for this shot (else led_percent) */
 
 /* the last `<key>` in buf, the text after it; NULL: none */
@@ -120,6 +121,8 @@ void shot_sim(char *buf, size_t size)
     const char *g = last_token(buf, "target=");
     unsigned tg = g ? (unsigned)strtoul(g, NULL, 10) : CAP_TARGET_DEFAULT;
     cap_target = tg < 60 ? 60 : tg > 160 ? 160 : tg;
+    const char *w = last_token(buf, "roomwb=");
+    sim_roomwb = !w || *w != '0';
     const char *p = last_token(buf, "ledpct=");
     if (p) {                                    /* the white chain at that power, the IR chain as mix= says */
         unsigned v = (unsigned)strtoul(p, NULL, 10);
@@ -265,10 +268,18 @@ static void lit_frame(const struct cap_cam *c, const uint8_t *y, const uint8_t *
     uint16_t g[LK_KINDS][2];
     bool have[LK_KINDS];
     uint8_t by[FLK_GH][FLK_GW];
+    uint16_t own[FLK_GH][FLK_GW][2];
     float du[FLK_GH][FLK_GW], dv[FLK_GH][FLK_GW];
+    unsigned s = c->slot;
     wb_table(g, have);
     frame_blocks(y, c->fw, c->fh, stride, by);
-    light_shifts(shot.kinds[c->slot], (enum light_kind)shot.main, g, have, by, du, dv);
+    bool mix = shot.lit[s] && sim_roomwb && shot.light[s].flk_rc != -2;    /* -2: no probe, the room's part unknown */
+    memset(shot.share[s], 0, sizeof(shot.share[s]));
+    if (mix)
+        light_share(shot.light[s].y, shot.ambient_exp[s], by, shot.exp[s], shot.share[s]);
+    light_mix(shot.kinds[s], shot.room_kinds[s], mix ? shot.share[s] : NULL, g, have, own);
+    static const uint16_t none[2] = { 0, 0 };
+    light_shifts(own, have[shot.main] ? g[shot.main] : none, by, du, dv);
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     if (light_apply((uint8_t *)uv, c->fw, c->fh, stride, du, dv))
@@ -427,14 +438,15 @@ int shot_lights(struct cap_cam *c, int n, struct shot_run *r)
     shot.led[LED_IR] = leds ? r->pct[LED_IR] : 0;
     if (leds && led_set(true, r->pct, 0) < 0)
         logmsg("job: LEDs not on: the shot without full illumination");
+    if (leds)
+        cap_lit(n);
     /* the white balance: the preset of the kind lighting most of the picture (lightmap.c), on both cameras from the
      * first frame (wb.c); the other blocks moved to their own kind's in lit_frame */
-    uint8_t room_kinds[JOB_CAMS][FLK_GH][FLK_GW];
-    shot.room_main = kinds_main(c, n, false, r, room_kinds);
+    shot.room_main = kinds_main(c, n, false, r, shot.room_kinds);
     if (leds)
         shot.main = shot.led_main = kinds_main(c, n, true, r, shot.kinds);
     else
-        shot.main = shot.room_main, memcpy(shot.kinds, room_kinds, sizeof(shot.kinds));
+        shot.main = shot.room_main, memcpy(shot.kinds, shot.room_kinds, sizeof(shot.kinds));
     /* what the kinds came from, every grab (videos have no shot line: test150 2026-11-19, a video in the 100 % dark
      * room took "dim" where its check took "dark", and nothing said why) */
     for (int i = 0; i < n; i++) {

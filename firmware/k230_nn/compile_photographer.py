@@ -4,7 +4,7 @@ model_export_photographer.py; copy its output/kpu/* into data/) -> the int8 kmod
 ../k230_app/main/photonet.kmodel, then the check frames on the nncase simulator against the trained net's own answers.
 
 Input: RGB uint8 NCHW 1x3x168x224; the training's mean and std are the compiler's preprocess. Outputs: the cells map
-(13 classes x 6 x 7: 5 white-balance kinds, 5 exposure profiles, 3 facings) and the 5 LED logits; the board pools the
+(13 classes x 6 x 7: 5 white-balance kinds, 5 exposure profiles, 3 facings) and per frame 5 LED and 3 exposure-time logits; the board pools the
 cells into the 3 x 3 blocks (k230_app/main/photonet.cc). int8 activations and weights: int16 leaves layers on the CPU
 (tests/test013: 6.3 s an inference).
 Usage: ./run_x86.sh compile_photographer.py
@@ -68,7 +68,7 @@ def main():
     check = np.load(os.path.join(D, "check.npy"))
     ref_c, ref_l = np.load(os.path.join(D, "check-cells.npy")), np.load(os.path.join(D, "check-led.npy"))
     same = {g: 0 for g, _, _ in GROUPS}
-    led = 0
+    led = tim = 0
     worst = 0.0
     for x, rc, rl in zip(check, ref_c, ref_l):
         sim.set_input_tensor(0, nncase.RuntimeTensor.from_numpy(x[None].copy()))
@@ -80,11 +80,13 @@ def main():
         a, b = blocks(c), blocks(rc)
         for g, lo, hi in GROUPS:
             same[g] += int((a[lo:hi].argmax(0) == b[lo:hi].argmax(0)).sum())
-        led += int(l.argmax() == rl.argmax())
+        l, rl = l.ravel(), rl.ravel()
+        led += int(l[:5].argmax() == rl[:5].argmax())
+        tim += int(l[5:].argmax() == rl[5:].argmax())
     n = len(check)
     print("kmodel on the simulator against the trained net, %d check frames: " % n
           + ", ".join(f"{g} {same[g]} of {n * 9} blocks" for g, _, _ in GROUPS)
-          + f", led {led} of {n}; worst cell logit off by {worst:.2f}", flush=True)
+          + f", led {led} of {n}, time {tim} of {n}; worst cell logit off by {worst:.2f}", flush=True)
 
 
 if __name__ == "__main__":

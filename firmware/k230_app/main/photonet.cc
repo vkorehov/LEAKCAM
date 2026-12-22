@@ -21,7 +21,7 @@ using namespace nncase::runtime;
 namespace {
 
 interpreter *net;
-const unsigned NWB = 5, NEXP = 5, NFACE = 3, NCELL = NWB + NEXP + NFACE, NLED = 5;
+const unsigned NWB = 5, NEXP = 5, NFACE = 3, NCELL = NWB + NEXP + NFACE, NLED = 5, NTIME = 3;
 
 template <class T> T *host_ptr(runtime_tensor &t, map_access_t acc)
 {
@@ -90,6 +90,7 @@ void photonet_unload(void)
 int photonet_run(const uint8_t *rgb, struct photonet_out *o)
 {
     static const uint8_t led_pct[] = PN_LED_PCT;
+    static const uint16_t time_ms[] = PN_TIME_MS;
     if (!net)
         return -1;
     struct timespec t0, t1;
@@ -106,7 +107,7 @@ int photonet_run(const uint8_t *rgb, struct photonet_out *o)
         runtime_tensor t = net->output_tensor(i).unwrap();
         auto shape = net->output_shape(i);
         size_t n = compute_size(shape);
-        if (n == NLED)
+        if (n == NLED + NTIME)              /* the LEDs' logits, then the time's */
             led = host_ptr<float>(t, map_access_::map_read);
         else if (shape.size() == 4 && shape[1] == NCELL) {
             cells = host_ptr<float>(t, map_access_::map_read);
@@ -139,12 +140,13 @@ int photonet_run(const uint8_t *rgb, struct photonet_out *o)
             o->exposure[b] = (uint8_t)best(sum + NWB, NEXP);
             o->facing[b] = (uint8_t)best(sum + NWB + NEXP, NFACE);
         }
-    for (unsigned k = 0; k < NLED; k++)
+    for (unsigned k = 0; k < NLED + NTIME; k++)
         if (!std::isfinite(led[k])) {
             fprintf(stderr, "photonet: a value that is no number\n");
             return -1;
         }
     o->led = led_pct[best(led, NLED)];
+    o->time_ms = time_ms[best(led + NLED, NTIME)];
     clock_gettime(CLOCK_MONOTONIC, &t1);
     o->us = (unsigned)((t1.tv_sec - t0.tv_sec) * 1000000 + (t1.tv_nsec - t0.tv_nsec) / 1000);
     return 0;

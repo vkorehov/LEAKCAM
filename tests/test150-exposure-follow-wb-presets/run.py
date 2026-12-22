@@ -67,7 +67,7 @@ def host():
         return
     if os.path.exists(presets):
         os.remove(presets)
-    for phase in ("1", "2"):
+    for phase in ("1", "2", "3"):
         out = subprocess.run([exe, phase], capture_output=True, text=True, timeout=30).stdout
         for m in re.finditer(r"^CHECK (pass|FAIL) (.*?): (.*)$", out, re.M):
             check("host: " + m.group(2), m.group(1) == "pass", m.group(3))

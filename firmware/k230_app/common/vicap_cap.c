@@ -23,6 +23,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "k_type.h"
 #include "k_vb_comm.h"
@@ -54,6 +55,8 @@ static int vb_ready, dev_started[CAP_MAX_CAMS], dev_inited[CAP_MAX_CAMS];
 static k_video_frame_info held[CAP_MAX_CAMS];      /* each camera's kept frame, until cap_release_all() */
 static k_vicap_chn held_chn;                       /* their channel: 0 native, 1 the 320x240 one */
 static k_u64 probe_pts[CAP_MAX_CAMS], period[CAP_MAX_CAMS];   /* cap_ambient's frame and the frame period (pts) */
+static k_u64 ambient_pts[CAP_MAX_CAMS], ambient_us[CAP_MAX_CAMS];   /* cap_ambient's frame: its pts, and our clock when it came */
+static k_u64 lit_pts[CAP_MAX_CAMS];                /* the LEDs fully on, on the frames' clock (cap_lit); 0: not lit since */
 static float cur_exp[CAP_MAX_CAMS];                /* the exposure the sensor has now (set_exposure) */
 static float cur_t[CAP_MAX_CAMS], cur_g[CAP_MAX_CAMS];   /* ... as time and gain: a new split of the same product
                                                      * is a change too (cap_t_max moved, test155 2026-11-18) */
@@ -344,6 +347,21 @@ static void probe_rgb(uint8_t *rgb, const k_u8 *y, const k_u8 *uv, unsigned w, u
     }
 }
 
+static k_u64 now_us(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (k_u64)t.tv_sec * 1000000u + (k_u64)t.tv_nsec / 1000u;
+}
+
+/* the LEDs are fully on now (after led_set): the grabs up to the next probe keep only frames exposed after this. The
+ * frames' clock is the camera's own: tied to ours by the probe's frame, both read when it came. */
+void cap_lit(int n)
+{
+    for (int i = 0; i < n; i++)
+        lit_pts[i] = ambient_us[i] ? ambient_pts[i] + (now_us() - ambient_us[i]) : 0;
+}
+
 int cap_ambient(struct cap_cam *cams, int n, int timeout_ms)
 {
     for (int i = 0; i < n; i++) {
@@ -370,6 +388,9 @@ int cap_ambient(struct cap_cam *cams, int n, int timeout_ms)
             }
         }
         probe_pts[i] = f.v_frame.pts;                      /* the last frame with the LEDs off */
+        ambient_pts[i] = f.v_frame.pts;
+        ambient_us[i] = now_us();
+        lit_pts[i] = 0;
         if (f.v_frame.pts > first_pts)
             period[i] = f.v_frame.pts - first_pts;
         unsigned stride = f.v_frame.stride[0] ? f.v_frame.stride[0] : f.v_frame.width;
@@ -503,8 +524,17 @@ int cap_grab_all(struct cap_cam *cams, int n, int small, unsigned settle, int ti
             /* exposed at least 1.5 frame periods after the probe (LEDs off): the frame overlapping the switch, and any
              * older one still queued (channel 1 queues 3), is not the lit scene (a part-lit one passed the brightness
              * band: "changed" against the history, test137 2026-11-12) */
-            if (probe_pts[i] && period[i] &&
-                f.v_frame.pts < probe_pts[i] + period[i] * 3 / 2 + (k_u64)period[i] * cap_light_frames) {
+            bool early = probe_pts[i] && period[i] &&
+                         f.v_frame.pts < probe_pts[i] + period[i] * 3 / 2 + (k_u64)period[i] * cap_light_frames;
+            /* ... and exposed whole after the LEDs were fully on: read out (one period) and exposed (a period, or the
+             * exposure when longer) after it, half a period for the way to us. Counted from the probe alone it depended on
+             * how long the net and the presets took in between: 3 of 8 pictures came lit in their lower half only
+             * (2026-12-22, tests/test166) */
+            if (lit_pts[i] && period[i]) {
+                k_u64 shut = (k_u64)(cur_t[i] * 1e6f);
+                early = early || f.v_frame.pts < lit_pts[i] + period[i] * 3 / 2 + (shut > period[i] ? shut : period[i]);
+            }
+            if (early) {
                 kd_mpi_sys_munmap((void *)y, ysize);
                 kd_mpi_vicap_dump_release((k_vicap_dev)c->node, ch, &f);
                 continue;

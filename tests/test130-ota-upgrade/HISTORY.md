@@ -15,6 +15,14 @@ DESIGN.md 5.3.30 (2026-11-17): no model is downloaded to the board (the change n
     11. **A bad model:** one that fails to load or its known-output check: the board falls back to `.old` and reports it;
         the server's next offer is not retried in a loop (one try per offered version).
 
+## Obstacles (2026-12-22: a slot that did not read back right)
+
+- 2026-12-22 20:50 UTC, update to 0.6 of 20:44 UTC (5917157 B, slot B, version 14 -> 15): `ota: slot B read back does not
+  match its header's SHA-256`, no record written, the old image kept running: the check does what it is for. The image on
+  the PC was whole (SHA-256 41e7d770... as built); the next leak check wrote the same bytes to the same slot and passed.
+  **Open:** damaged on the way (plain HTTP over the Wi-Fi bridge) or in the NAND write / read; the log cannot tell,
+  since nothing sums the bytes as they arrive. First case seen. If it comes again: sum the received bytes too (ota.c).
+
 ## Obstacles (2026-12-21: the SPL over the air)
 
 - **The same block erased a second time, by my own order of steps** (07:23 UTC) -> the first SPL copy had just been

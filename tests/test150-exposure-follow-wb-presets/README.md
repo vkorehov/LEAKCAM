@@ -36,7 +36,9 @@ Host (`run.py --host` runs only these):
   at a 1:1 colour answer (the job's WB_CAL_ROUNDS), then still; a room kind is never moved by the pictures;
 - the kinds apart: a warm lamp learns its own preset, daylight's stays; the table and wb_gains per kind; the file one
   line per kind (5);
-- a new start reads the presets from the file and uses them from the first round (the dark one marked calibrated).
+- a new start reads the presets from the file and uses them from the first round (the dark one marked calibrated);
+- a room kind takes only gains that fit its light: a kept daylight preset with a lamp's gains is dropped, an evening of
+  lamp light under the name daylight moves nothing, nor daylight under the name warm (2026-12-22; host 44/44).
 
 Board:
 

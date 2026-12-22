@@ -3,6 +3,7 @@
  * functions record what a camera was given; the automatic white balance is this program calling the wrappers as
  * libisp does). One preset per light kind (lightmap.h: dark, dim, daylight, warm, cold). What cannot be made on the
  * bench without a hand: the room's light changing colour over minutes, a lamp of each kind.
+ *   wb_host 3 : a file whose room presets are each other's light (as the bench's of 2026-12-22)
  *   wb_host 1 : learn, hold, follow, calibrate, keep (writes WB_FILE)      wb_host 2 : a new start reads WB_FILE
  */
 #include <stdarg.h>
@@ -86,6 +87,36 @@ static void frame(float r, float g, float b)
 int main(int argc, char **argv)
 {
     int phase = argc > 1 ? atoi(argv[1]) : 1;
+    if (phase == 3) {
+        FILE *w = fopen(WB_FILE, "w");
+        if (!w)
+            return 2;
+        static const unsigned kept[LK_KINDS][2] = { { 1955, 1397 }, { 1840, 1668 }, { 1044, 2448 }, { 1354, 1847 }, { 0, 0 } };
+        for (int k = 0; k < LK_KINDS; k++)
+            fprintf(w, "%u %u %u %u 1 2 3 4 5 6 7 8 9 1 2 3 %d\n", kept[k][0], kept[k][0] ? 1024 : 0, 1024, kept[k][1], k < 2);
+        fclose(w);
+        wb_load();
+        uint16_t t[LK_KINDS][2];
+        bool kn[LK_KINDS];
+        wb_table(t, kn);
+        check("daylight kept with a lamp's gains, warm with daylight's: both dropped, the LEDs' kept", kn[LK_DARK] &&
+              kn[LK_DIM] && !kn[LK_DAYLIGHT] && !kn[LK_WARM], "%d%d%d%d", kn[0], kn[1], kn[2], kn[3]);
+        both(1500, 1500, 1500, 1500, 10, 1);        /* the cameras open */
+        wb_kind(LK_DAYLIGHT);
+        both(1049, 2408, 1040, 2491, 10, 20);
+        check("named daylight, a lamp since switched on: nothing learnt", !wb_known(), "");
+        both(1490, 1483, 1490, 1483, 10, 6);
+        check("daylight again: learnt", wb_known() && R(0) == 1490 && B(0) == 1483, "r %u b %u", R(0), B(0));
+        both(1049, 2408, 1040, 2491, 10, 3000);
+        check("an evening of lamp light under the name daylight: its preset stays", R(0) == 1490 && B(0) == 1483, "r %u b %u",
+              R(0), B(0));
+        wb_kind(LK_WARM);
+        both(1044, 2448, 1044, 2448, 10, 6);
+        check("the lamp named warm: learnt", wb_known() && R(0) == 1044 && B(0) == 2448, "r %u b %u", R(0), B(0));
+        both(1490, 1483, 1490, 1483, 10, 3000);
+        check("a day of daylight under the name warm: its preset stays", R(0) == 1044 && B(0) == 2448, "r %u b %u", R(0), B(0));
+        return fails != 0;
+    }
     wb_load();
     if (phase == 2) {                           /* a new start: both presets from the file, from the first round */
         check("new start: the room's preset known before any frame", wb_known(), "");

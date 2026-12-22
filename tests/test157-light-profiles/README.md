@@ -1,6 +1,6 @@
 # test157: light profiles per block: the light map and the white balance per block (whole product flow, product firmware)
 
-Status: **built, host part PASS 19/19, board cases not run** (2026-11-19): lightmap.c's kinds, main kind and
+Status: **built, host part PASS 26/26 (2026-12-22, with the mixed light), board cases not run** (built 2026-11-19): lightmap.c's kinds, main kind and
 per-block shift pass on this machine (host/lightmap_host.c); the K230 image with them is built, not flashed yet (the
 PC with the server was off).
 
@@ -27,8 +27,8 @@ wb.kinds). Server: check.go (the map kept, compared per block). Runner: pictures
 ## Steps
 
 On this machine first: `gcc -Wall -Wextra -O1 -I firmware/k230_app/common -o lightmap_host
-tests/test157-light-profiles/host/lightmap_host.c firmware/k230_app/common/lightmap.c -lm && ./lightmap_host` (19 checks: the
-nine lights as made probes, the shifts, the blend on a UV plane).
+tests/test157-light-profiles/host/lightmap_host.c firmware/k230_app/common/lightmap.c -lm && ./lightmap_host` (26 checks: the
+nine lights as made probes, the shifts, our LEDs mixed with the room's light, the blend on a UV plane).
 
 On the board: each case: the light set (by hand, the runner says which), 3 checks, the last one's map (shot line) and picture
 measured per block (R/G, B/G of each block's lit pixels on the white surface).
@@ -36,7 +36,7 @@ measured per block (R/G, B/G of each block's lit pixels on the white surface).
 | # | Light | Expected map | Expected picture |
 |---|---|---|---|
 | 1 | 100 % dark | every block `d` dark, LEDs on | grey in every block (the LEDs' preset, test154) |
-| 2 | 70 % dark (a little room light) | `m` dim, LEDs on (its own calibrated preset) | grey in every block, the same as case 1 within 0.03 |
+| 2 | 70 % dark (a little room light) | `m` dim, LEDs on (the LEDs' and the room's presets mixed by share) | grey in every block, the same as case 1 within 0.03 |
 | 3 | daylight only (curtains open, lamps off) | `s` daylight, steady, LEDs off | grey within 0.05 per block |
 | 4 | halogen only | `w` warm, 100 Hz a few % | grey within 0.05 (not orange) |
 | 5 | LED lamp 2700 K, then 6500 K | `w` warm, then `c` cold on PWM or `s` on steady current | grey within 0.05 in both |
@@ -53,10 +53,11 @@ the shot line recorded.
 
 ## Result
 
-- Host (2026-11-19): 19/19: every light case's kind per block (warm judged with the probe's gains divided out: the
+- Host (2026-12-22): 26/26: every light case's kind per block (warm judged with the probe's gains divided out: the
   same lamp warm under any preset), the main kind of a split room (daylight, the brighter
   half), the warm blocks' shift (bluer, less red), no shift without a preset, a step between halves blended at most
-  1 a pixel.
+  1 a pixel; the LEDs mixed with daylight get the gains of the mix by the measured shares, a nearly dark room the LEDs'
+  own, a room kind without a preset dim's.
 - Board: not run.
 
 Open: the thresholds (LK_DARK_LIGHT 5, LK_WARM_RB 1.6 (the bench lamp 2.35-2.6), LK_LAMP_FLICKER 1 %) are provisional until the light sessions;

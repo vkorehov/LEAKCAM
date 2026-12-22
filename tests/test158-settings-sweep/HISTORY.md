@@ -37,6 +37,10 @@ window-side: best lit=room target=105 tmax=264 ledpct=100 (proposed/window-side-
 - 2026-11-19: written (run.py, the sim tokens target= and ledpct= in job.c, pictures.py's room mask and halo); not run.
 
 ## Obstacles
+
+- **Every `ledpct=` setting of these sweeps ran at full power** (found 2026-12-22, test166 HISTORY: the LED driver
+  ignored the duty at each start; fixed in led.h LED_SHUTDOWN_US). The sweeps' comparisons of LED power say nothing; the
+  other settings (target, tmax, stack, lit) are not touched by it. To be swept again where the power matters.
 - 2026-11-20 13:54 UTC (the LED sweep for the photographer net, not a test158 run): pictures.sim_tokens raised "the
   sim file does not hold" -> /sdcard/leakcam/sim was gone and its `cp` from exposure had not taken (the first command
   after opening the console) -> a hand `cp` made it from revision.txt, which holds a NUL that the flashed image's

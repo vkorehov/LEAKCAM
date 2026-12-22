@@ -63,6 +63,9 @@ struct shot_info {
     /* the light kinds (lightmap.c, DESIGN.md 5.3.21 "Light profiles per block"): each block's, the kind whose preset
      * the ISP got, the room's own (the LEDs off) and the last lit shot's (focus sessions) */
     uint8_t kinds[JOB_CAMS][FLK_GH][FLK_GW];
+    uint8_t room_kinds[JOB_CAMS][FLK_GH][FLK_GW];   /* each block's kind of the room's light alone */
+    float share[JOB_CAMS][FLK_GH][FLK_GW];  /* a lit shot: the room's share of each block's light, 0..1 (lightmap.h
+                                             * light_share; 0s: room light, or `roomwb=0`) */
     int main, room_main, led_main;
     struct timespec at;                 /* the moment (CLOCK_REALTIME) */
 };
@@ -72,6 +75,7 @@ extern struct shot_info shot;
  * DESIGN.md 5.3.21 "The photographer net") */
 #define NET_METER 1u                    /* the blocks left out of the metering: a light into the camera */
 #define NET_LEDS  2u                    /* the LEDs on or off */
+#define NET_TIME  8u                    /* the longest exposure time (cap.h cap_t_max) */
 #define NET_KIND  4u                    /* in the room's light: each block's light kind, so the white balance's preset */
 
 /* one shot's run through the steps */
@@ -99,7 +103,7 @@ int shot_cams(struct cap_cam **cams);
 int shot_open(void);
 
 /* the test tokens in SHOT_DIR/sim (the K230 console's `echo` appends, `rm` ends it; the last token counts) that change
- * the light: curve, mix=, lit=, kick=, tmax=, target=, ledpct= (main/job.c lists them all). The file's newest text is
+ * the light: curve, mix=, lit=, kick=, tmax=, target=, ledpct=, roomwb= (main/job.c lists them all). The file's newest text is
  * left in buf (NULs as spaces) for the caller's own tokens */
 void shot_sim(char *buf, size_t size);
 

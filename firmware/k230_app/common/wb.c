@@ -33,7 +33,12 @@
  *     fixed"): each steady round moves the kind's gains by 1/FOLLOW of the difference, both cameras pulling on the one
  *     preset: about two minutes of live video for a new light, a leak check's few frames move nothing to see. Written
  *     again when it moved by 3 %.
- * A preset is learnt anew only when its line is gone (the file removed on the console: all anew). The two-light file of
+ *   - a room kind learns and follows only gains that fit its light (fits(): a warm lamp's red / blue is LK_WARM_RB or
+ *     more, daylight's and a cold lamp's less). The streams run all day on USB power and the kind stays the last
+ *     probe's until the next one, so a lamp switched on in between pulled the presets into each other (2026-12-22,
+ *     tests/test166: daylight r 1044 b 2448, warm r 1354 b 1847). A kept preset that does not fit is not read: that
+ *     kind is learnt anew.
+ * A preset is learnt anew only when its line is gone or does not fit (the file removed on the console: all anew). The two-light file of
  * before (/sdcard/leakcam/wb.presets, room + LEDs learnt in the bench's 70 % dark room) is not read.
  * The cameras are told apart by their handles in the order they first set gains (dev 0 first).
  */
@@ -101,6 +106,16 @@ void wb_cams_closed(void)
     }
 }
 
+/* gains this kind's light can need: gain blue / gain red is the light's red / blue as the sensor sees it (lightmap.c
+ * warm_rb judges the kind by the same number) */
+static bool fits(int kind, const uint16_t *g)
+{
+    if (LED_KIND(kind))
+        return true;
+    bool warm = (float)g[3] >= LK_WARM_RB * (float)g[0];
+    return warm == (kind == LK_WARM);
+}
+
 static bool near(const uint16_t *a, const uint16_t *b, int n, unsigned permille)
 {
     for (int i = 0; i < n; i++) {
@@ -162,12 +177,12 @@ int __wrap_CamerIcIspWbSetGains(void *h, const uint16_t *g)
     bool steady = near(g, last[c].g, NG, 10);
     memcpy(last[c].g, g, sizeof(last[c].g));
     int k = cur;
-    if (named && !have[k] && ++calls[c] >= LEARN && g[1] && steady) {
+    if (named && !have[k] && ++calls[c] >= LEARN && g[1] && steady && fits(k, g)) {
         learnt[c] = last[c];
         settled[c] = true;
         learn(k);
     }
-    if (have[k] && !LED_KIND(k) && g[1] && steady) {   /* a room kind drifts (the day, the lamps): followed slowly */
+    if (have[k] && !LED_KIND(k) && g[1] && steady && fits(k, g)) {   /* a room kind drifts (the day, the lamps): followed slowly */
         for (int i = 0; i < NG; i++) {
             if (!follow_q8[k][i])
                 follow_q8[k][i] = (uint32_t)preset[k].g[i] << 8;
@@ -297,7 +312,9 @@ void wb_load(void)
             v[n++] = (uint16_t)x;
         if (fscanf(f, "%u", &cal) != 1)
             break;
-        if (n == NG + NM + NO && s.g[1]) {
+        if (n == NG + NM + NO && s.g[1] && !fits(l, s.g))
+            logmsg("wb: the kept %s preset r %u b %u is another light's: dropped", light_kind_name(l), s.g[0], s.g[3]);
+        else if (n == NG + NM + NO && s.g[1]) {
             preset[l] = s;
             have[l] = preset_mo[l] = true;
             grey[l] = cal == 1;

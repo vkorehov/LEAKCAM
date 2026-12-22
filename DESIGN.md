@@ -1606,7 +1606,7 @@ next time?"
       | Kind | A block is it when (the probe, LEDs off; in this order) | Preset |
       |---|---|---|
       | dark | light (brightness / exposure) < 5 (100 % dark reads 0, "70 % dark" ~9) | LEDs, calibrated to grey |
-      | dim | not dark, the shot lit by the LEDs | LEDs, calibrated to grey (its own: the "70 % dark" colour differs) |
+      | dim | not dark, the shot lit by the LEDs | the ISP: LEDs, calibrated to grey (its own); each block then moved to the mix of the LEDs' and the room's preset by the light's shares (below) |
       | warm lamp | red / blue >= 1.6 as the sensor sees it (the probe's white-balance gains divided out: the probe runs under the last shot's preset, judged as seen the kind flapped, 2026-11-19) | learnt from the AWB, followed slowly |
       | cold lamp | not warm, flicker >= 1 % in that block | learnt, followed |
       | daylight | otherwise (a cool LED lamp on steady current too, until the KPU net) | learnt, followed |
@@ -1621,6 +1621,17 @@ next time?"
       last one measured, at most 8 rounds (7 at a 1:1 colour answer from R/G 0.78), every step pushed to both cameras
       at once. Presets in `/sdcard/leakcam/wb.kinds` (5 lines: gains 4, matrix 9, offsets 3, grey flag). The shot line
       says `profile=<main kind>` and `kinds=` (a letter per block, rows top to bottom: d dark, m dim, s daylight, w warm, c cold).
+    - **A dim block's colour from the light's shares (2026-12-22, lightmap.c `light_share`, `light_mix`; host-tested
+      and simulated on real pictures, not yet on the board):** one dim preset cannot fit every mix. The bench's (r 1840
+      b 1668) was calibrated with a lamp on; at 14:00 the room's light was mostly daylight (r 1490 b 1483) and the
+      LED-lit picture came out pink (R/G 1.18, B/G 1.16; without the LEDs 0.98 / 0.97). Now per block: the room's share
+      s = (probe brightness / picture brightness)^2 x picture exposure / probe exposure, at most 1; the gain
+      1 / (s / g_room + (1 - s) / g_LEDs), g_room the block's room kind's preset, g_LEDs the dark preset. On the 14:00
+      pictures: 1.03-1.08 / 0.99-1.00. Without one of the two presets: dim's own, as before. The shot line's `rsh=` (the
+      shares, %); off with the token `roomwb=0`. It needs true room presets: a room kind learns and follows only gains that fit its light
+      (blue / red gain 1.6 or more: warm; less: daylight, cold), and a kept preset that does not is dropped at the start
+      (wb.c `fits`). On USB power the streams run all day under the last probe's kind, and by 2026-12-22 lamp light had
+      turned the daylight preset into r 1044 b 2448, daylight the warm one into r 1354 b 1847. Pictures only: a video's frames take the main kind's preset as they are.
   - **The light estimator on the KPU (planned; user 2026-11-18: "actually KPU might help you to get type of light is
     currently present in the room?", "it is perfectly capable of saying how much daylight, how much lamps, etc"):** a
     small net on the probe frame (the 320x240 picture with the LEDs off, both cameras) answers the room's light as
@@ -1737,11 +1748,14 @@ next time?"
       KPU, 1.6 ms an inference. Its input is the probe frame the ISP gave (320x240 NV12 to RGB), with the white
       balance's gains divided out and the brightness scaled to one reference exposure (PN_REF_EXP), both on linear
       light. Its answer per camera goes to the console and into the picture's header (`netwb= netexp= netface=
-      netled= netus= netctl=`, "What the board tells the server"). It sets what the `netctl=<n>` token names
+      netled= netms= netus= netctl=`, "What the board tells the server"). It sets what the `netctl=<n>` token names
       (since 2026-12-21, user: "need to have camera control by photographer net"; tests/test166; a sum, shot.h
       NET_*): 1 the blocks metered on (its lamp blocks left out, in place of vicap_cap.c's lamp mask), 2 the LEDs on
       or off (on when it asks for power on either camera), 4 in the room's light each block's kind where it names
-      daylight, a warm or a cold lamp (so the white-balance preset); dark and dim stay the rules' (a level). Its 3 x
+      daylight, a warm or a cold lamp (so the white-balance preset); dark and dim stay the rules' (a level), 8 the longest
+      exposure time, 66, 132 or 264 ms (since 2026-12-22, user: "find optimum parameters for dark room please that
+      train NN to tune the same"; its label: the shortest time that keeps the gain at 2, measured in test166; the
+      longer of the two cameras' answers). Its 3 x
       3 blocks map onto the rules' 4 x 3 by block centre. Only with its answer for both cameras, else the rules.
       The rules (lightmap.c, vicap_cap.c) set the rest, and everything while the default is 0 (job.c
       NETCTL_DEFAULT): until test166 shows its shots at least as good as the rules' on real views. Open (test164): on the bench's
@@ -1787,15 +1801,12 @@ next time?"
         sharpest lens position telling distance and surface apart; where our light does not reach (far corners,
         an opening) and where it burns (a pipe close by); a veil on the lens (LED light where the scene returns
         none). Everything in stages 2 and 3 is built on this pair.
-      - **LEDs at full power to start with, no dimming (user 2026-12-20: "maybe initially no need to PWM leds,
-        always use full, we kinda underpowering").** Every lit frame at 100 %; exposure time and gain alone set the
-        brightness. The LED power stops being a decision (stage 1: LEDs on or off; stage 2: the exposure
-        correction), the return is always measured at the one known power, and more light means shorter
-        exposures and lower gain. Dimming comes back only for a view where a block still clips at the shortest
-        exposure (a short throw), shown on measured near distances, and then only for that camera ("on short throw
-        only need pwm cut only for one camera"): the white chain lights both views (led.h: the chains are white
-        and IR, not one per camera), so the near camera's picture gets its own LED window at the reduced power
-        after the far camera's at full power. Until built, job.c still chooses a power (`ledpct=`).
+      - **LED power: the lowest of 0, 50, 75 and 100 % that gives an equally good picture (user 2026-12-22: "we shoudl
+        minimize shadows if possible", "maybe also take 50% LED and 75% led"; it replaces the full power only of
+        2026-12-20).** Less of our light means fewer shadows and less energy. Which power is enough at which light and
+        distance comes from the 36 cases (tests/test167, on the assembled unit); until then the board switches between
+        off and 100 % (shot.c led_percent). The white chain lights both views (led.h: the chains are white and IR, not one
+        per camera), so a power of its own for one camera means a second LED window for its picture.
       - **Overlit is reported, per block and per camera (user 2026-12-20: "maybe NN needs to report overlit").** A
         block burnt out by our own LEDs (as opposed to bright from the room's lamp or window) is its own answer:
         it is what asks for the shorter exposure and, when that is at its end, for the dimmed window of that
@@ -1966,7 +1977,7 @@ next time?"
   | `seen` | the colour the board measured on that lit picture (R/G/B, `wb_measure`); 0/0/0 in room light |
   | `flk`, `fhz`, `fstr`, `blk` | the room's flicker (LEDs off, 2 ms x 8, flicker.c): `dark` / `steady` / `flicker`, its frequency (Hz) and strength (% of the brightness, the two frames' ratio), each block's strength (12 values, 4x3, left to right, top to bottom) |
   | `lvl`, `uv` | the probe's brightness and colour per block (12 values each; `u/v` the NV12 offsets from grey: +u bluer, +v redder, seen through the white balance on during the probe: the last shot's, not this shot's `wbr`/`wbb`): the light map's level and colour |
-  | `netwb`, `netexp`, `netface`, `netled`, `netus`, `netctl` | the photographer net's judgement of the probe (photonet.cc, since 2026-12-20; tests/test164) and what it set (`netctl`, the sum of NET_* in the shot, 0 the rules set it all; tests/test166): 9 letters each for its 3 x 3 blocks, row by row: the white-balance kind (`d` dark, `m` dim, `s` daylight, `w` warm lamp, `c` cold lamp), the exposure profile (`l` lamp in view, `b` bright, `n` normal, `m` dim, `d` dark), the facing (0 none, 1 partial, 2 full); the LED power it asks for (%); the inference's time (us). `netwb=none`: the net did not run. With `netctl` 0 the rules above set the shot |
+  | `netwb`, `netexp`, `netface`, `netled`, `netms`, `netus`, `netctl` | the photographer net's judgement of the probe (photonet.cc, since 2026-12-20; tests/test164) and what it set (`netctl`, the sum of NET_* in the shot, 0 the rules set it all; tests/test166): 9 letters each for its 3 x 3 blocks, row by row: the white-balance kind (`d` dark, `m` dim, `s` daylight, `w` warm lamp, `c` cold lamp), the exposure profile (`l` lamp in view, `b` bright, `n` normal, `m` dim, `d` dark), the facing (0 none, 1 partial, 2 full); the LED power it asks for (%); the longest exposure time it asks for (ms); the inference's time (us). `netwb=none`: the net did not run. With `netctl` 0 the rules above set the shot |
 
   The server judges with them: two pictures of a slot are compared knowing whether the light (profile, light level,
   LED power) or the camera's settings changed between them; a picture at the gain's limit is expected to be noisy; a
@@ -2039,7 +2050,7 @@ they are annoying". On the bench every person, lamp and moved phone in the camer
 
 ### 5.3.23 Leak checks at fixed times of the day; what a check keeps is kept per time slot (user, 2026-11-14)
 
-**Since 5.3.30 (decided 2026-11-17): the per-slot history pictures live on the server (`media/base/<device>-cam<N>-<HHMM>.jpg`); exposure and white balance per slot stay on the board.**
+**Since 5.3.30 (decided 2026-11-17): the per-slot history pictures live on the server (`media/base/<device>-cam<N>-<HHMM>-led.jpg` / `-room.jpg`); exposure and white balance per slot stay on the board.**
 
 User: "we should quantize time we are running leak detection, so we get same lighting condition on each slot, so
 00:00 06:00 12:00... and store white balance presets for each slot separately and initially use current adjusted
@@ -2059,7 +2070,7 @@ room and reads `changed` for the light alone.
 
   | What | Now | Per slot |
   |---|---|---|
-  | The history picture the check compares with (5.3.8) | `cam<N>.hist` (LEDs), `cam<N>.amb.hist` (room) | since 5.3.30 on the server: `media/base/<device>-cam<N>-<HHMM>.jpg`; no history on the board |
+  | The history picture the check compares with (5.3.8) | `cam<N>.hist` (LEDs), `cam<N>.amb.hist` (room) | since 5.3.30 on the server: `media/base/<device>-cam<N>-<HHMM>-led.jpg` / `-room.jpg`; no history on the board |
   | The exposure (5.3.21) | one per camera and lighting, `exposure` | the same per slot, `exposure.<HHMM>` |
   | The room's white balance preset (5.3.21) | one per room kind, `wb.kinds` | one per slot, `wb.<HHMM>` line 1 |
   | The LEDs' white balance preset | two (dark, dim), `wb.kinds` | stays one for all slots, fixed (user: "keep one preset, but decision to turn on led is based on lighting around"): the LEDs go on only when the room is too dark for the shot (below), so a lit shot's light is nearly the LEDs' alone at any hour |
@@ -2078,7 +2089,7 @@ room and reads `changed` for the light alone.
   nearest slot's exposure and preset as the start, the exposure following the light in the stream (5.3.21), nothing
   kept.
 - **The server's judge (5.3.22)** keeps its "before" picture per device, camera and slot too
-  (`media/base/<device>-cam<N>-<HHMM>.jpg`); the slot from the leak check's time.
+  (`media/base/<device>-cam<N>-<HHMM>-led.jpg` / `-room.jpg`); the slot from the leak check's time.
 - **The change net** (NN.txt), when it is on the board, compares with the same per-slot history.
 - **UTC, no daylight saving:** the slots do not jump with the clock change; the seasons move the light inside a slot
   slowly, which the history's own renewal and the preset's slow follow take up.
@@ -2559,7 +2570,7 @@ every layer on the KPU, ~210 KB, no upsampling, no two-pass head) and change wit
    camera and is told once (the `focus` push), as before. An ignored camera (5.3.18) is still sent by the board and
    skipped here: the ignore mask stays on the server only.
 2. **The long-gap change net** against the camera's "before" of the same slot (5.3.23; the history moves from the
-   K230's flash to `media/base/<device>-cam<N>-<HHMM>.jpg`): a change map of the whole frame. Light only: the picture
+   K230's flash to `media/base/<device>-cam<N>-<HHMM>-led.jpg` / `-room.jpg`): a change map of the whole frame. Light only: the picture
    becomes the slot's "before" (as the K230's history renewal did), the answer is the next slot. A check off its
    slot (the probe, humidity, asked) is judged against the nearest slot's "before" and renews nothing (5.3.23).
 3. **A candidate** (a change that is not light): the answer asks for follow-ups (15 s, 1 min, 5 min, then 25 min and
@@ -2853,6 +2864,37 @@ User (on the cat feeder, which shares this firmware): "setup should include serv
 - **Not run on the LEAKCAM board yet:** built (full, setup, setup_test, powertest firmwares and the app); the test
   firmware runs it first (tests/test040/test106 for the setup, test100/test148 for the check-in) when the board is on
   the bench again.
+
+### 5.3.35 Our LEDs' shadows are never a change: the LED state is part of every comparison (DECIDED, user, 2026-12-22)
+
+User: "always take into account lighting presence LED on/off because that could create false shadows"; "we should
+minimize shadows if possible".
+
+**Why.** The LEDs sit beside the camera, so everything near them throws a shadow that is in the picture only while they
+are on, darker bands and edges on a wall that is dry. A picture taken in the room's light compared with an LED-lit one
+shows these shadows as new dark areas: what a damp spot looks like. The state flips by itself, at dusk and dawn, or
+when somebody switches a lamp, in the same time slot (5.3.23).
+
+- **The state is known, not guessed:** every picture's shot line says it (`led=`, `white=`: on for how long, at what
+  power). It is kept with the picture wherever the picture is kept.
+- **Like with like** (user: "compare led with led and no led with no led"): a check is compared only with an earlier
+  picture of the same LED state. The server keeps one "before" per slot AND state
+  (`media/base/<device>-cam<N>-<HHMM>-led.jpg` / `-room.jpg`). With the LEDs on, the same view gives the same shadows in both
+  pictures, so they cancel out.
+- **No "before" in that state in the slot yet:** a lit picture is judged against the nearest slot's lit one (the LEDs' light
+  is the same at any hour); a room-light picture becomes the slot's first. Nothing is ever compared across the two states.
+- **The state flips while a candidate is followed up (5.3.26):** without a "before" in the new state the follow-up decides
+  nothing, neither water nor "gone"; the next one does.
+- **The nets are taught it:** pairs of the same dry view with the LEDs off, at 50, 75 and 100 % are "no change",
+  shadows included. The board's own LED sets (leakcam-ml `step1-change-real/board-<date>-daylight/`) are such pairs,
+  real ones; the made pairs get LED shadows on one side only. The LED state of both pictures is given to the net or, until
+  then, decides which pictures are paired. Water stays a change in every combination.
+- **Fewer shadows at the source:** nothing in front of the LEDs (the enclosure's openings, cables on the bench); the room's
+  light used where it is enough; the shot settings chosen for the least LED shadow at equal sharpness (5.3.21).
+  Exposure alone does not soften an LED shadow in a dark room: it brightens light and shadow alike.
+- **State 2026-12-22:** the comparison is built in the server (check.go `shotLight`, `judgeSlot`; three tests in
+  check_test.go), not run with the board yet. "Before" pictures kept without a state (older files) are used only for pictures whose shot line
+  names none. To do: the pairs in the change nets' training and their own line in the report.
 
 ### 5.4 K230-BL616 link and time
 

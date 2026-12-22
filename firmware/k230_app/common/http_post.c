@@ -181,7 +181,7 @@ int http_post_answer(const char *host, const char *port, const char *path, const
     int fd = connect_until(host, port, connect_s);
     if (fd < 0)
         return -1;
-    char head[1600];                                /* the check's X-Cam<N>-Shot lines: up to ~1.2 KB with the light map (384 cut them) */
+    char head[2048];                                /* the check's X-Cam<N>-Shot lines: job.c's extra (1792) + ~170 of its own */
     int n = snprintf(head, sizeof(head), "POST %s HTTP/1.1\r\nHost: %s:%s\r\nContent-Type: %s\r\nContent-Length: %zu\r\n"
                      "%s%sConnection: close\r\n\r\n", path, host, port, type, len, extra, *extra ? "\r\n" : "");
     int status = -2;

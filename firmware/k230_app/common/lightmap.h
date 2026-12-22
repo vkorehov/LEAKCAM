@@ -4,6 +4,8 @@
  * light_blocks, flicker.c) each block of the 4x3 map gets a light kind; the ISP gets the preset of the kind that lights
  * most of the picture; every other block's colour is moved towards its own kind's preset on the NV12 UV plane before
  * the JPEG, blended between the block centres (no seams).
+ * Under the LEDs a block's light is a mix of theirs and the room's: its gains are the mix's, by the shares measured
+ * (light_mix; tests/test166, 2026-12-22).
  * The thresholds are provisional until the bench's light sessions (tests/test157) set them.
  */
 #ifndef LEAKCAM_LIGHTMAP_H
@@ -45,11 +47,21 @@ struct light_probe {                    /* one camera's probe with the LEDs off 
 void light_kinds(const struct light_probe *p, bool leds, uint8_t kind[FLK_GH][FLK_GW]);
 /* the kind that lights most of the picture (the ISP's preset): the most blocks, ties to the brighter */
 enum light_kind light_main(const struct light_probe *p, const uint8_t kind[FLK_GH][FLK_GW]);
-/* the colour shift per block (NV12 U, V units) that moves a block from the main kind's gains to its own kind's:
- * gains[kind] = {red, blue} (1024 = 1.0) of each kind's preset, have[kind]: a preset exists (else no shift) */
-void light_shifts(const uint8_t kind[FLK_GH][FLK_GW], enum light_kind main, const uint16_t gains[LK_KINDS][2],
-                  const bool have[LK_KINDS], const uint8_t y[FLK_GH][FLK_GW], float du[FLK_GH][FLK_GW],
-                  float dv[FLK_GH][FLK_GW]);
+/* a lit picture's light per block: the room's share of it, 0..1 (the rest is the LEDs'). probe_y / probe_exp: the
+ * room alone (LEDs off), y / exp: the picture; brightness goes with the square root of the light (the ISP's tone curve,
+ * as shot.c room_need) */
+void light_share(const uint8_t probe_y[FLK_GH][FLK_GW], float probe_exp, const uint8_t y[FLK_GH][FLK_GW], float exp,
+                 float share[FLK_GH][FLK_GW]);
+/* each block's own gains {red, blue}: its kind's preset; a dim block (the LEDs' light mixed with the room's), with
+ * share given, the mix of the LEDs' preset (dark) and its room_kind's by its share. Without one of those two presets,
+ * or share NULL: dim's own. {0, 0}: no preset */
+void light_mix(const uint8_t kind[FLK_GH][FLK_GW], const uint8_t room_kind[FLK_GH][FLK_GW],
+               const float share[FLK_GH][FLK_GW], const uint16_t gains[LK_KINDS][2], const bool have[LK_KINDS],
+               uint16_t own[FLK_GH][FLK_GW][2]);
+/* the colour shift per block (NV12 U, V units) that moves a block of brightness y from the gains the ISP used (the
+ * main kind's, {red, blue}, 1024 = 1.0) to its own (light_mix); no gains: no shift */
+void light_shifts(const uint16_t own[FLK_GH][FLK_GW][2], const uint16_t used[2], const uint8_t y[FLK_GH][FLK_GW],
+                  float du[FLK_GH][FLK_GW], float dv[FLK_GH][FLK_GW]);
 /* the shifts applied to an NV12 UV plane (w x h luma size), bilinear between the block centres; 0 when all are ~0 */
 int light_apply(uint8_t *uv, unsigned w, unsigned h, unsigned stride, const float du[FLK_GH][FLK_GW],
                 const float dv[FLK_GH][FLK_GW]);

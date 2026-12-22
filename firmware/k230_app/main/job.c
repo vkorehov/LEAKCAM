@@ -31,6 +31,8 @@
  *   target=<n>  (any camera) the metering's brightness target, 60-160 (else CAP_TARGET_DEFAULT): the settings sweep
  *   ledpct=<n>  (any camera) the white LEDs' power for a lit shot, 0-100 % (else 100, shot.c led_percent): fill light in the
  *           settings sweep (tests/test158, DESIGN.md 5.3.21 "The KPU is the photographer")
+ *   roomwb=0  (any camera) a lit picture's dim blocks keep the one dim preset, the colour not worked out from the
+ *           room's share of the light (else it is; lightmap.c light_mix, the shot line's rsh=; tests/test166)
  *   stack=<n>  (any camera) a shot's frame as the mean of n frames of the same exposure, 1-8 (else 1): less grain at
  *           a lower gain, no long-exposure shake (tests/test159, DESIGN.md 5.3.21 "Several short frames")
  *   af=<code>  (any camera) both lenses held at this focus code for the shot, 0-1023 (vcm.h; else untouched)
@@ -44,7 +46,7 @@
  *           afmerge.h); the shot line's afs=<rest>/<code>:<blocks>... (tests/test163)
  *   netctl=<n>  (any camera) what the photographer net sets in the shot instead of the rules, a sum (shot.h NET_*):
  *           1 the blocks left out of the metering (a light into the camera), 2 the LEDs on or off, 4 the light kind
- *           in the room's light; 0: nothing, the rules set the shot (else NETCTL_DEFAULT). A number, not letters: msh's
+ *           in the room's light, 8 the longest exposure time (66, 132 or 264 ms); 0: nothing, the rules set the shot (else NETCTL_DEFAULT). A number, not letters: msh's
  *           echo appends tokens without a gap, letters would run into the next token's name. "job: net sets ..."
  *           says each choice beside the rules'; the shot line's netctl= (tests/test166)
  *   grabfail  (any camera) the next check's grab fails once (the marker DIR/grabfail.done, made then; `rm` it to
@@ -224,8 +226,8 @@ static int grab_lit(struct cap_cam *cams, int n, cap_frame_fn fn, void *ctx)
         }
         char wb[PN_BLOCKS + 1], ex[PN_BLOCKS + 1], fc[PN_BLOCKS + 1];
         net_text(&net_seen[s], wb, ex, fc);
-        logmsg("job: net cam%u: white balance %s, exposure %s, facing %s, LEDs %u %% (%u us)", s, wb, ex, fc,
-               net_seen[s].led, net_seen[s].us);
+        logmsg("job: net cam%u: white balance %s, exposure %s, facing %s, LEDs %u %%, time %u ms (%u us)", s, wb, ex, fc,
+               net_seen[s].led, net_seen[s].time_ms, net_seen[s].us);
     }
     if (run.probed && net_up != 0)
         logmsg("job: net: not loaded");
@@ -239,10 +241,16 @@ static int grab_lit(struct cap_cam *cams, int n, cap_frame_fn fn, void *ctx)
         logmsg("job: net: no answer for every camera: the rules set this shot");
     run.net = net_set;
     run.net_leds = false;
+    unsigned net_ms = 0;
     for (int i = 0; i < n && net_set; i++) {
         unsigned s = cams[i].slot;
         net_blocks(&net_seen[s], &run.net_lamp[s], run.net_kinds[s]);
+        net_ms = net_seen[s].time_ms > net_ms ? net_seen[s].time_ms : net_ms;   /* one limit for both: the darker view's */
         run.net_leds = run.net_leds || net_seen[s].led > 0;   /* either view too dark: the one white chain lights both */
+    }
+    if (net_set & NET_TIME) {               /* until the next job reads the tokens again (shot_sim) */
+        logmsg("job: net sets the longest exposure: %u ms (the rules: %.0f ms)", net_ms, cap_t_max * 1000);
+        cap_t_max = net_ms / 1000.0f;
     }
     mem_note("job: net unloaded");
     int rc = shot_lights(cams, n, &run);
@@ -378,7 +386,7 @@ static void sim_curve(void)
     const char *nc = NULL;
     for (const char *q = buf; (q = strstr(q, "netctl=")) != NULL; q++)
         nc = q + 7;
-    sim_netctl = nc ? (unsigned)strtoul(nc, NULL, 10) & (NET_METER | NET_LEDS | NET_KIND) : NETCTL_DEFAULT;
+    sim_netctl = nc ? (unsigned)strtoul(nc, NULL, 10) & (NET_METER | NET_LEDS | NET_KIND | NET_TIME) : NETCTL_DEFAULT;
 }
 
 int job_cams(void)
@@ -473,7 +481,7 @@ static long answer_value(const char *body, const char *key)
  * (s from now; -1 none) */
 static long check(const struct ask *a, char *r, size_t n)
 {
-    char what[224], path[64], extra[1536], answer[512] = "";
+    char what[224], path[64], extra[1792], answer[512] = "";
     struct timespec t0, t1;
     clock_gettime(CLOCK_MONOTONIC, &t0);
     step("job: check");
@@ -521,8 +529,8 @@ static long check(const struct ask *a, char *r, size_t n)
                 char wb[PN_BLOCKS + 1], ex[PN_BLOCKS + 1], fc[PN_BLOCKS + 1];
                 net_text(&net_seen[i], wb, ex, fc);
                 k += snprintf(extra + k, sizeof(extra) - (size_t)k,
-                              " netwb=%s netexp=%s netface=%s netled=%u netus=%u netctl=%u", wb, ex, fc,
-                              net_seen[i].led, net_seen[i].us, net_set);
+                              " netwb=%s netexp=%s netface=%s netled=%u netms=%u netus=%u netctl=%u", wb, ex, fc,
+                              net_seen[i].led, net_seen[i].time_ms, net_seen[i].us, net_set);
             } else
                 k += snprintf(extra + k, sizeof(extra) - (size_t)k, " netwb=none");
             /* the room's light per block (DESIGN.md 5.3.21): flicker (whole frame, then each block's %), level, colour */
@@ -542,6 +550,12 @@ static long check(const struct ask *a, char *r, size_t n)
                               LK_LETTERS[shot.kinds[i][b / FLK_GW][b % FLK_GW] % LK_KINDS]);
             /* the blocks with a light source in view (bit r * 4 + c): the server leaves them out of its judgement */
             k += snprintf(extra + k, sizeof(extra) - (size_t)k, " lamp=%03x stack=%u", shot.lamp[i], shot.stacked[i]);
+            /* the room's share of each block's light, %, in a lit picture (the rest is the LEDs'): what a dim block's
+             * colour was corrected by (lightmap.c light_mix) */
+            k += snprintf(extra + k, sizeof(extra) - (size_t)k, " rsh=");
+            for (int b = 0; b < FLK_GH * FLK_GW && k < (int)sizeof(extra); b++)
+                k += snprintf(extra + k, sizeof(extra) - (size_t)k, "%s%.0f", b ? "," : "",
+                              100 * shot.share[i][b / FLK_GW][b % FLK_GW]);
             k += snprintf(extra + k, sizeof(extra) - (size_t)k, " uv=");
             for (int b = 0; b < FLK_GH * FLK_GW && k < (int)sizeof(extra); b++)
                 k += snprintf(extra + k, sizeof(extra) - (size_t)k, "%s%d/%d", b ? "," : "",

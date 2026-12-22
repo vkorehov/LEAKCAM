@@ -45,6 +45,8 @@ int led_set(bool on, const unsigned percent[2], unsigned pwm_dev)
      * compare was still 0, so U15 ran the IR chain at full current until IR was disabled (seen on
      * rev 1, 2026-10-18). DISABLE sets the compare to its maximum: that channel stays low. */
     for (int pass = 0; pass < 2; pass++) {
+        if (pass == 1 && on)
+            usleep(LED_SHUTDOWN_US);            /* led.h: else the driver ignores the duty */
         for (int i = 0; i < 2; i++) {
             unsigned pct = on ? percent[i] : 0;
             if ((pass == 0) != (pct == 0))

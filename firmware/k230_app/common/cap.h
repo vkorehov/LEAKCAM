@@ -119,6 +119,7 @@ int cap_open_all(struct cap_cam *cams, int n, unsigned width, unsigned height);
  * its room-light shots and its streams neutral). Set by the caller per grab, 0: none */
 #define CAP_LIGHT_FRAMES  3
 extern unsigned cap_light_frames;
+void cap_lit(int n);               /* the LEDs are fully on now: only frames exposed after this are kept (vicap_cap.c) */
 extern unsigned cap_curve;         /* 1: no frame is kept before settle + 1, every mean traced (job.c's `curve` token) */
 void rawpack_writers(void);        /* rawpack.c: the raw writers' line lengths packed, after the start */
 /* the room's light now: a 320x240 frame per camera (the LEDs off: the caller's; the frame in flight skipped), its mean
