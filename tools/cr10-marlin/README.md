@@ -28,6 +28,14 @@ inside the block, plastic leaked between them (and up round the heat break), and
 Fix: clean, nozzle in fully then back 1/4-1/2 turn, heat break down onto it, hot-tighten the nozzle (~260 °C, about
 3 N·m, block held with a second spanner), then a paper test. A bent heat break does not seal: replace it.
 
+Jam again, 2026-12-22 (found by the user, cleaned and reassembled): (1) the PTFE tube did not reach the heat break's
+copper end: in the gap the soft plastic spreads to the tube's full bore, cools and plugs (also how plastic gets up
+the tube); (2) the extruder's drive gear was not fastened and turned freely on the motor shaft, so the filament
+stopped while the motor ran; (3) melted plastic in the tube at the extruder end too. Fix: the tube pushed down hard
+onto the heat break (cut square) before the coupling is locked, the gear's grub screw on the shaft's flat and tight.
+After such a rebuild: at print temperature mark the filament 120 mm above the extruder, extrude 100 mm slowly and
+check 20 mm is left (E 140), then a paper test.
+
 Filament runout input (found 2026-12-07 when the board came out): two black wires are soldered on the back to the
 unfitted 3-pin socket position `EXT-A2` (5 V / GND / A2 = PA2, Arduino pin 29; Creality's layout in
 `skr-swap/datasheets/`). The 2020 firmware (the 1.1.9 backup, disassembled) sets A2 as an input with pull-up, prints
@@ -71,7 +79,7 @@ Built from the official example `config/examples/Creality/CR-10/CrealityV1`
 | DEFAULT_KP/KI/KD | 24.43 / 2.48 / 60.11 | PID autotune `M303 E0 S240 C8 U1` with the part fan at 50 % on 2026-12-19 after a new heater block, nozzle and thermistor (cycles 236-244 °C, bias ~120/255; saved, M301 read back). Before: 29.74 / 3.68 / 60.07, autotune on 2026-12-08, on the SKR and after the LED strip came off the heater wire (holding 240 C took bias ~152-156 of 255). Before: 27.25 / 3.39 / 54.69 on 2026-11-23 after the 12 V 40 W heater replaced the ~29 W one (heats ~3 °C/s). Before: `M303 E0 S230 C8 U1` on 2026-10-26 after the Kapton air baffle was removed: holding 230 °C takes ~60 %; on 2026-10-20 with the baffle 30.30 / 2.82 / 81.29, ~58 % (bias ~144/255; ~80 % without the baffle on 2026-10-19), 25 -> 230 °C in 164 s. Bed `M303 E-1 S80 C4 U1`. The insulated bed needs about 10 min per cycle, and C8 runs into Marlin's autotune timeout |
 | SLIM_LCD_MENUS | off since the SKR (2026-12-07) | was needed to fit the Melzi's 130048 bytes |
 | MOTHERBOARD; SERIAL_PORT, SERIAL_PORT_2 | BOARD_BTT_SKR_MINI_E3_V3_0; 2, -1 | the new board; -1 is its USB port (COM4 on the PC, was COM3) |
-| X/Y/Z/E0_DRIVER_TYPE; X_CURRENT, Y_CURRENT (Configuration_adv.h) | TMC2209; 580 mA (Z 580), E 800 | X/Y/Z: Marlin's CR-10 example for the SKR Mini E3 2.0; E 650 from the example; 800 since 2026-12-19 (user, `M906 T0 E800` + `M500`, while chasing a no-flow after the hot-end rebuild; also tried and reverted on 2026-12-18); directions unchanged |
+| X/Y/Z/E0_DRIVER_TYPE; X_CURRENT, Y_CURRENT (Configuration_adv.h) | TMC2209; 580 mA (Z 580), E 650 | X/Y/Z: Marlin's CR-10 example for the SKR Mini E3 2.0; E 650 from the example; 800 from 2026-12-19 (user, while chasing a no-flow after the hot-end rebuild; also tried and reverted on 2026-12-18), back to 650 on 2026-12-22 (user: the extruder motor may overheat; `M906 T0 E650` + `M500` through OctoPrint during a print, config changed, not reflashed); directions unchanged |
 | DEFAULT_BED_KP/KI/KD | 150.54 / 28.51 / 529.92 | `M303 E-1 S100 C8 U1` on the SKR on 2026-12-08, door closed, started from a bed held 3 min at 100 °C; the 8 cycles took under 10 min. Its log was lost (the SSH link to the PC stalled), only the saved result was read back. Before, on the Melzi: 217.48 / 42.78 / 737.03 (2026-11-01) |
 | FILAMENT_RUNOUT_SENSOR | on, low = no filament, pull-up | the two black wires from the Melzi's EXT-A2, now on E0-STOP (PC15 + GND); `M412 S0` + `M500` turns it off |
 | STEALTHCHOP_E (Configuration_adv.h) | off (2026-12-19) | the extruder runs spreadCycle (`M569 S0 E` + `M500` on the printer, user): in stealthChop with no HYBRID_THRESHOLD the TMC2209 is weak at speed on 12 V, the Bowden extruder quietly lost steps and the prints were slightly under-extruded since the SKR (2026-12-07); X/Y/Z stay stealthChop |
@@ -88,8 +96,9 @@ Built from the official example `config/examples/Creality/CR-10/CrealityV1`
 
 Old Melzi (Creality V1.1.2) driver currents, measured 2026-12-19 for comparison: A4988 drivers, 0.1 ohm sense resistors
 (schematic), so I_peak = Vref x 1.25. Vref on the trimpots (RP4 = E, by the E plug; `skr-swap/5_old_board_e_vref.jpg`):
-E 0.90 V = 1.13 A peak = 0.80 A RMS; X/Y/Z 0.75 V = 0.94 A peak = 0.66 A RMS. The SKR's E 800 mA RMS matches; 650 mA
-(2026-12-07 to 2026-12-19) was ~19 % less, in stealthChop: the slight under-extrusion after the swap. X/Y/Z run 580 mA (12 % less).
+E 0.90 V = 1.13 A peak = 0.80 A RMS; X/Y/Z 0.75 V = 0.94 A peak = 0.66 A RMS. The SKR's E 800 mA RMS (2026-12-19 to
+2026-12-22) matched it; 650 mA (2026-12-07 to 2026-12-19, again since 2026-12-22 against the motor's heat) is ~19 % less;
+the slight under-extrusion after the swap was in stealthChop, the extruder runs spreadCycle since 0885cf8f0. X/Y/Z run 580 mA (12 % less).
 
 Steps/mm 80 / 80 / 400 / **140** (since 2026-12-18, user: tried after short PETG parts on the SKR; M92 E140 + M500 on the printer). X, Y, Z are confirmed from the old firmware. E is for the dual-gear extruder: the old firmware's
 backup has 142, not the example's 95, which gave a third too little plastic. Measured with the Bowden tube unhooked:

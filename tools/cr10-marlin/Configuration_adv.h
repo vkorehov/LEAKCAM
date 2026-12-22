@@ -2880,7 +2880,7 @@
   #endif
 
   #if AXIS_IS_TMC_CONFIG(E0)
-    #define E0_CURRENT      800  // user 2026-12-19 (650 = Marlin example; 800 also tried 2026-12-18 and reverted that day)
+    #define E0_CURRENT      650  // user 2026-12-22: back to 650 (the motor may overheat at 800); 800 from 2026-12-19, 650 = Marlin example
     #define E0_MICROSTEPS    16
     #define E0_RSENSE         0.11
     #define E0_CHAIN_POS     -1
