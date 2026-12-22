@@ -34,7 +34,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, os.path.join(REPO, "tools", "power-bringup"))
 sys.path.insert(0, HERE)
-from board import bl, cmd, k230, log, media_quiet   # noqa: E402
+from board import bl, cmd, k230, log, media_quiet, wifi_credentials   # noqa: E402
 from check_tests import MISSING, REQUIRED, metric_rows, metrics_block   # noqa: E402
 from mem_leak import leak_verdict   # noqa: E402
 
@@ -173,6 +173,9 @@ class Run:
         return out
 
     def clog_write(self, head, text):
+        ssid = wifi_credentials()[0] if os.path.exists(os.path.expanduser("~/.leakcam_wifi")) else None
+        if ssid:                                # the consoles name the network; this file goes into git
+            text = re.sub(rf"(?<!\w){re.escape(ssid)}(?!\w)", "<ssid>", text)
         t = time.time() - self.t0
         self.clog.write(f"{t:9.3f} {head}\n" + "".join(f"{t:9.3f}   {line}\n" for line in text.splitlines() if line.strip()))
 

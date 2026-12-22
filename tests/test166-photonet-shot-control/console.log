@@ -1,159 +1,124 @@
-   93.916 round 1 netctl=0
-   93.916   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,2030
-   93.916   leakcam: job: check: t 227091 ms, heap +0 B
-   93.916   leakcam: wb: dark preset read r 1955 b 1397, calibrated
-   93.916   leakcam: wb: dim preset read r 1840 b 1668, calibrated
-   93.916   leakcam: wb: daylight preset read r 1328 b 1820
-   93.916   leakcam: wb: warm preset read r 1063 b 2343
-   93.916   leakcam: wb: cold preset none r 0 b 0
-   93.916   vicap: 2592x1936 requested, the sensor mode gives 2592x1944
-   93.916   vicap: 2592x1936 requested, the sensor mode gives 2592x1944
-   93.916   audio i2s set clk freq is 1024000(1024000),ret:1
-   93.916   audio codec adc clk freq is 4096000(4096000)
-   93.916   kd_mpi_vicap_set_chn_attr: chn0 adjusted buffer_size: old=0x735800, new=0x72f000 (width=2592, height=1936, format=31)
-   93.916   kd_mpi_vicap_set_chn_attr: chn0 adjusted buffer_size: old=0x735800, new=0x72f000 (width=2592, height=1936, format=31)
-  196.720 round 1 netctl=3
-  196.720   [I/bl616.wifi] link 1 -> 2 (VK, channel 11, 0 dBm)
-  196.720   [I/WLAN.mgnt] wifi connect success ssid:
-  196.720   [I/WLAN.lwip] Got IP address : 192.168.1.222
-  196.720   [I/bl616.wifi] link 2 -> 1 (, channel 0, 0 dBm)
-  196.720   [I/bl616.wifi] link 1 -> 2 (VK, channel 11, 0 dBm)
-  196.720   [I/WLAN.mgnt] wifi connect success ssid:
-  196.720   [I/WLAN.lwip] Got IP address : 192.168.1.222
-  196.720   [I/bl616.wifi] link 2 -> 1 (, channel 0, 0 dBm)
-  196.720   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,2030
-  196.720   leakcam: job: check: t 330407 ms, heap +958464 B
-  196.720   dump dev(0)chn(1) failed.
-  196.720   dump dev(1)chn(1) failed.
-  196.720   leakcam: job: flicker: cam0 dark 0 Hz 0.0 % (mean 0, skipped: the probe was dark) in 0 ms
-  196.720   leakcam: job: flicker: cam1 dark 0 Hz 0.0 % (mean 0, skipped: the probe was dark) in 0 ms
-  196.720   leakcam: job: net loaded: memory: pages free 9244 of 33800 kB, kernel heap free 1793 (lowest 1283) of 9216 kB
-  196.720   leakcam: job: net cam0: white balance ddddddddd, exposure ddddddddd, facing 000000000, LEDs 100 % (1715 us)
-  196.720   leakcam: job: net cam1: white balance ddddddddd, exposure ddddddddd, facing 000000000, LEDs 100 % (1605 us)
-  196.720   leakcam: job: net unloaded: memory: pages free 9248 of 33800 kB, kernel heap free 1797 (lowest 1283) of 9216 kB
-  196.720   leakcam: job: net sets cam0's metering: without blocks 000, room 11 (the rules: 000, 12)
-  196.720   leakcam: job: net sets cam1's metering: without blocks 000, room 12 (the rules: 000, 12)
-  196.720   leakcam: job: net sets the LEDs: on (the rules: on)
-  196.720   leakcam: job: light cam0: probe 528.0 ms (flicker rc -1), brightest block 25, kinds mmmmmmmmmmmm, lamps 000, main dim
-  196.720   leakcam: job: light cam1: probe 528.0 ms (flicker rc -1), brightest block 27, kinds mmmmmmmmmmmm, lamps 000, main dim
-  196.720   leakcam: wb: warm -> dim: preset kept (gains r 1840 b 1668); the AWB's last r/b cam0 1219/2254 (0 rounds) cam1 1242/2042 (0 rounds)
-  196.720   leakcam: job: white balance dim: 0 calibration rounds
-  196.720   leakcam: wb: dim -> warm: preset kept (gains r 1197 b 2219); the AWB's last r/b cam0 1551/1580 (0 rounds) cam1 1551/1530 (0 rounds)
-  196.720   leakcam: wb: kept dark r 1955 b 1397, calibrated
-  196.720   leakcam: wb: kept dim r 1840 b 1668, calibrated
-  196.720   leakcam: wb: kept daylight r 1329 b 1819
-  196.720   leakcam: wb: kept warm r 1197 b 2219
-  196.720   leakcam: job: captured, LEDs, frames 6 / 5, 528.0 / 528.0 ms, LEDs 297 ms, JPEG 345964 / 381409 B, 651 ms: t 331057 ms, heap +958464 B
-  297.003 round 1 netctl=7
-  297.003   [I/bl616.wifi] link 1 -> 2 (VK, channel 11, 0 dBm)
-  297.003   [I/WLAN.mgnt] wifi connect success ssid:
-  297.003   [I/WLAN.lwip] Got IP address : 192.168.1.222
-  297.003   [I/bl616.wifi] link 2 -> 1 (, channel 0, 0 dBm)
-  297.003   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,2030
-  297.003   leakcam: job: check: t 431066 ms, heap +958464 B
-  297.003   dump dev(0)chn(1) failed.
-  297.003   dump dev(1)chn(1) failed.
-  297.003   leakcam: job: flicker: cam0 dark 0 Hz 0.0 % (mean 0, skipped: the probe was dark) in 0 ms
-  297.003   leakcam: job: flicker: cam1 dark 0 Hz 0.0 % (mean 0, skipped: the probe was dark) in 0 ms
-  297.003   leakcam: job: net loaded: memory: pages free 9236 of 33800 kB, kernel heap free 1778 (lowest 1267) of 9216 kB
-  297.003   leakcam: job: net cam0: white balance ddddddddd, exposure ddddddddd, facing 000000000, LEDs 100 % (1672 us)
-  297.003   leakcam: job: net cam1: white balance ddddddddd, exposure ddddddddd, facing 000000000, LEDs 100 % (1606 us)
-  297.003   leakcam: job: net unloaded: memory: pages free 9240 of 33800 kB, kernel heap free 1782 (lowest 1267) of 9216 kB
-  297.003   leakcam: job: net sets cam0's metering: without blocks 000, room 6 (the rules: 000, 7)
-  297.003   leakcam: job: net sets cam1's metering: without blocks 000, room 7 (the rules: 000, 7)
-  297.003   leakcam: job: net sets the LEDs: on (the rules: on)
-  297.003   leakcam: job: light cam0: probe 528.0 ms (flicker rc -1), brightest block 17, kinds mmmmdmmdmmmd, lamps 000, main dim
-  297.003   leakcam: job: light cam1: probe 528.0 ms (flicker rc -1), brightest block 19, kinds mmmdmmmdmmmd, lamps 000, main dim
-  297.003   leakcam: wb: warm -> dim: preset kept (gains r 1840 b 1668); the AWB's last r/b cam0 1408/1822 (0 rounds) cam1 1358/1751 (0 rounds)
-  297.003   leakcam: job: white balance dim: 0 calibration rounds
-  297.003   leakcam: wb: dim -> warm: preset kept (gains r 1268 b 2047); the AWB's last r/b cam0 1551/1545 (0 rounds) cam1 1551/1448 (0 rounds)
-  297.003   leakcam: wb: kept dark r 1955 b 1397, calibrated
-  297.003   leakcam: wb: kept dim r 1840 b 1668, calibrated
-  297.003   leakcam: wb: kept daylight r 1329 b 1819
-  297.003   leakcam: wb: kept warm r 1268 b 2047
-  297.003   leakcam: job: cam0 colour per block (main dim) in 395 ms
-  297.003   leakcam: job: cam1 colour per block (main dim) in 394 ms
-  297.003   leakcam: job: captured, LEDs, frames 6 / 5, 528.0 / 528.0 ms, LEDs 295 ms, JPEG 341625 / 387771 B, 1438 ms: t 432504 ms, heap +958464 B
-  379.999 round 2 netctl=0
-  379.999   [I/bl616.wifi] link 1 -> 2 (VK, channel 11, -48 dBm)
-  379.999   [I/WLAN.mgnt] wifi connect success ssid:
-  379.999   [I/WLAN.lwip] Got IP address : 192.168.1.222
-  379.999   [I/bl616.wifi] link 2 -> 1 (, channel 0, 0 dBm)
-  379.999   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,2030
-  379.999   leakcam: job: check: t 513133 ms, heap +958464 B
-  379.999   dump dev(0)chn(1) failed.
-  379.999   dump dev(1)chn(1) failed.
-  379.999   leakcam: job: flicker: cam0 dark 0 Hz 0.0 % (mean 0, skipped: the probe was dark) in 0 ms
-  379.999   leakcam: job: flicker: cam1 dark 0 Hz 0.0 % (mean 0, skipped: the probe was dark) in 0 ms
-  379.999   leakcam: job: net loaded: memory: pages free 9236 of 33800 kB, kernel heap free 1778 (lowest 1267) of 9216 kB
-  379.999   leakcam: job: net cam0: white balance ddddddddd, exposure ddddddddd, facing 000000000, LEDs 100 % (1674 us)
-  379.999   leakcam: job: net cam1: white balance ddddddddd, exposure ddddddddd, facing 000000000, LEDs 100 % (1606 us)
-  379.999   leakcam: job: net unloaded: memory: pages free 9240 of 33800 kB, kernel heap free 1782 (lowest 1267) of 9216 kB
-  379.999   leakcam: job: light cam0: probe 528.0 ms (flicker rc -1), brightest block 16, kinds mmmmdmmdmmmd, lamps 000, main dim
-  379.999   leakcam: job: light cam1: probe 528.0 ms (flicker rc -1), brightest block 18, kinds mmmdmmmdmmmd, lamps 000, main dim
-  379.999   leakcam: wb: warm -> dim: preset kept (gains r 1840 b 1668); the AWB's last r/b cam0 1437/1762 (0 rounds) cam1 1372/1715 (0 rounds)
-  379.999   leakcam: job: white balance dim: 0 calibration rounds
-  379.999   leakcam: wb: dim -> daylight: preset kept (gains r 1329 b 1819); the AWB's last r/b cam0 1551/1542 (0 rounds) cam1 1400/1706 (0 rounds)
-  379.999   leakcam: wb: kept dark r 1955 b 1397, calibrated
-  379.999   leakcam: wb: kept dim r 1840 b 1668, calibrated
-  379.999   leakcam: wb: kept daylight r 1329 b 1819
-  379.999   leakcam: wb: kept warm r 1354 b 1847
-  379.999   leakcam: job: cam0 colour per block (main dim) in 395 ms
-  379.999   leakcam: job: cam1 colour per block (main dim) in 394 ms
-  379.999   leakcam: job: captured, LEDs, frames 6 / 5, 528.0 / 528.0 ms, LEDs 298 ms, JPEG 341536 / 387394 B, 1436 ms: t 514569 ms, heap +958464 B
-  462.768 round 2 netctl=3
-  462.768   [I/bl616.wifi] link 1 -> 2 (VK, channel 11, 0 dBm)
-  462.768   [I/WLAN.mgnt] wifi connect success ssid:
-  462.768   [I/WLAN.lwip] Got IP address : 192.168.1.222
-  462.768   [I/bl616.wifi] link 2 -> 1 (, channel 0, 0 dBm)
-  462.768   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,2030
-  462.768   leakcam: job: check: t 596449 ms, heap +958464 B
-  462.768   dump dev(0)chn(1) failed.
-  462.768   dump dev(1)chn(1) failed.
-  462.768   leakcam: job: flicker: cam0 dark 0 Hz 0.0 % (mean 0, skipped: the probe was dark) in 0 ms
-  462.768   leakcam: job: flicker: cam1 dark 0 Hz 0.0 % (mean 0, skipped: the probe was dark) in 0 ms
-  462.768   leakcam: job: net loaded: memory: pages free 9236 of 33800 kB, kernel heap free 1778 (lowest 1267) of 9216 kB
-  462.768   leakcam: job: net cam0: white balance ddddddddd, exposure ddddddddd, facing 000000000, LEDs 100 % (1678 us)
-  462.768   leakcam: job: net cam1: white balance ddddddddd, exposure ddddddddd, facing 000000000, LEDs 100 % (1608 us)
-  462.768   leakcam: job: net unloaded: memory: pages free 9240 of 33800 kB, kernel heap free 1782 (lowest 1267) of 9216 kB
-  462.768   leakcam: job: net sets cam0's metering: without blocks 000, room 6 (the rules: 000, 6)
-  462.768   leakcam: job: net sets cam1's metering: without blocks 000, room 7 (the rules: 000, 7)
-  462.768   leakcam: job: net sets the LEDs: on (the rules: on)
-  462.768   leakcam: job: light cam0: probe 528.0 ms (flicker rc -1), brightest block 16, kinds mmmmdmmdmmmd, lamps 000, main dim
-  462.768   leakcam: job: light cam1: probe 528.0 ms (flicker rc -1), brightest block 18, kinds mmmdmmmdmmmd, lamps 000, main dim
-  462.768   leakcam: wb: daylight -> dim: preset kept (gains r 1840 b 1668); the AWB's last r/b cam0 1432/1757 (0 rounds) cam1 1368/1710 (0 rounds)
-  462.768   leakcam: job: white balance dim: 0 calibration rounds
-  462.768   leakcam: wb: dim -> daylight: preset kept (gains r 1379 b 1760); the AWB's last r/b cam0 1533/1612 (0 rounds) cam1 1551/1447 (0 rounds)
-  462.768   leakcam: wb: kept dark r 1955 b 1397, calibrated
-  462.768   leakcam: wb: kept dim r 1840 b 1668, calibrated
-  462.768   leakcam: wb: kept daylight r 1379 b 1760
-  462.768   leakcam: wb: kept warm r 1354 b 1847
-  462.768   leakcam: job: cam0 colour per block (main dim) in 395 ms
-  462.768   leakcam: job: cam1 colour per block (main dim) in 394 ms
-  462.768   leakcam: job: captured, LEDs, frames 6 / 5, 528.0 / 528.0 ms, LEDs 297 ms, JPEG 341481 / 386304 B, 1447 ms: t 597897 ms, heap +958464 B
-  561.124 round 2 netctl=7
-  561.124   [I/bl616.wifi] link 1 -> 2 (VK, channel 11, -48 dBm)
-  561.124   [I/WLAN.mgnt] wifi connect success ssid:
-  561.124   [I/WLAN.lwip] Got IP address : 192.168.1.222
-  561.124   [I/bl616.wifi] link 2 -> 1 (, channel 0, 0 dBm)
-  561.124   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,2030
-  561.124   leakcam: job: check: t 695481 ms, heap +958464 B
-  561.124   dump dev(0)chn(1) failed.
-  561.124   dump dev(1)chn(1) failed.
-  561.124   leakcam: job: flicker: cam0 dark 0 Hz 0.0 % (mean 0, skipped: the probe was dark) in 0 ms
-  561.124   leakcam: job: flicker: cam1 dark 0 Hz 0.0 % (mean 0, skipped: the probe was dark) in 0 ms
-  561.124   leakcam: job: net loaded: memory: pages free 9236 of 33800 kB, kernel heap free 1778 (lowest 1267) of 9216 kB
-  561.124   leakcam: job: net cam0: white balance ddddddddd, exposure ddddddddd, facing 000000000, LEDs 100 % (1714 us)
-  561.124   leakcam: job: net cam1: white balance ddddddddd, exposure ddddddddd, facing 000000000, LEDs 100 % (1609 us)
-  561.124   leakcam: job: net unloaded: memory: pages free 9240 of 33800 kB, kernel heap free 1782 (lowest 1267) of 9216 kB
-  561.124   leakcam: job: net sets cam0's metering: without blocks 000, room 6 (the rules: 000, 6)
-  561.124   leakcam: job: net sets cam1's metering: without blocks 000, room 7 (the rules: 000, 7)
-  561.124   leakcam: job: net sets the LEDs: on (the rules: on)
-  561.124   leakcam: job: light cam0: probe 528.0 ms (flicker rc -1), brightest block 17, kinds mmmmdmmdmmmd, lamps 000, main dim
-  561.124   leakcam: job: light cam1: probe 528.0 ms (flicker rc -1), brightest block 19, kinds mmmdmmmdmmmd, lamps 000, main dim
-  561.124   leakcam: wb: daylight -> dim: preset kept (gains r 1840 b 1668); the AWB's last r/b cam0 1435/1752 (0 rounds) cam1 1358/1706 (0 rounds)
-  561.124   leakcam: job: white balance dim: 0 calibration rounds
-  561.124   leakcam: wb: dim -> daylight: preset kept (gains r 1393 b 1736); the AWB's last r/b cam0 1551/1544 (0 rounds) cam1 1551/1468 (0 rounds)
-  561.124   leakcam: job: cam0 colour per block (main dim) in 393 ms
-  561.124   leakcam: job: cam1 colour per block (main dim) in 394 ms
-  561.124   leakcam: job: captured, LEDs, frames 6 / 5, 528.0 / 528.0 ms, LEDs 298 ms, JPEG 341133 / 386511 B, 1393 ms: t 696874 ms, heap +958464 B
+  290.719 round 1 netctl=0
+  290.719   [I/bl616.wifi] link 1 -> 2 (<ssid>, channel 11, 0 dBm)
+  290.719   [I/WLAN.mgnt] wifi connect success ssid:
+  290.719   [I/WLAN.lwip] Got IP address : 192.168.1.231
+  290.719   [I/bl616.wifi] link 2 -> 1 (, channel 0, 0 dBm)
+  290.719   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,2100
+  290.719   leakcam: job: check: t 385695 ms, heap +1331200 B
+  290.719   dump dev(0)chn(1) failed.
+  290.719   dump dev(1)chn(1) failed.
+  290.719   leakcam: job: flicker: cam0 dark 0 Hz 0.0 % (mean 0, skipped: the probe was dark) in 0 ms
+  290.719   leakcam: job: flicker: cam1 dark 0 Hz 0.0 % (mean 0, skipped: the probe was dark) in 0 ms
+  290.719   leakcam: job: net loaded: memory: pages free 8856 of 33796 kB, kernel heap free 1762 (lowest 1252) of 9216 kB
+  290.719   leakcam: job: net cam0: white balance ddddddddd, exposure ddddddddd, facing 000000000, LEDs 100 %, time 264 ms (1673 us)
+  290.719   leakcam: job: net cam1: white balance ddddddddd, exposure ddddddddd, facing 000000000, LEDs 100 %, time 264 ms (1604 us)
+  290.719   leakcam: job: net unloaded: memory: pages free 8860 of 33796 kB, kernel heap free 1766 (lowest 1252) of 9216 kB
+  290.719   leakcam: job: light cam0: probe 528.0 ms (flicker rc -1), brightest block 1, kinds dddddddddddd, lamps 000, main dark
+  290.719   leakcam: job: light cam1: probe 528.0 ms (flicker rc -1), brightest block 2, kinds dddddddddddd, lamps 000, main dark
+  290.719   leakcam: wb: daylight -> dark: preset kept (gains r 1955 b 1397); the AWB's last r/b cam0 1455/1498 (0 rounds) cam1 1551/1427 (0 rounds)
+  290.719   leakcam: job: white balance dark: 0 calibration rounds
+  290.719   leakcam: wb: dark -> daylight: preset kept (gains r 1345 b 1843); the AWB's last r/b cam0 1419/1514 (0 rounds) cam1 1522/1471 (0 rounds)
+  290.719   leakcam: job: captured, LEDs, frames 5 / 5, 528.0 / 528.0 ms, LEDs 245 ms, JPEG 358520 / 375728 B, 537 ms: t 386231 ms, heap +1331200 B
+  290.719   [I/bl616.wifi] link 1 -> 2 (<ssid>, channel 11, 0 dBm)
+  290.719   [I/WLAN.mgnt] wifi connect success ssid:
+  290.719   [I/WLAN.lwip] Got IP address : 192.168.1.231
+  290.719   leakcam: job: sent,sent,n=-1,c=60 (rtc, slot 2100): status 200, upload + answer 3771 ms, total 4373 ms: {"cams":["mock","mock"],"checkin":60,"next":-1}
+  290.719   : t 390068 ms, heap +1331200 B
+  290.719   leakcam: ota: the image is current (24a8abd3..., asked in 3 ms)
+  290.719   leakcam: ota: the video image is current (9d1f090d..., read in 242 ms, asked in 7 ms)
+  290.719   leakcam: job: done: t 390355 ms, heap +1331200 B
+  290.719   [I/bl616.wifi] link 2 -> 1 (, channel 0, 0 dBm)
+  326.787 round 1 netctl=10
+  326.787   [I/bl616.wifi] link 1 -> 2 (<ssid>, channel 11, -53 dBm)
+  326.787   [I/WLAN.mgnt] wifi connect success ssid:
+  326.787   [I/WLAN.lwip] Got IP address : 192.168.1.231
+  326.787   [I/bl616.wifi] link 2 -> 1 (, channel 0, 0 dBm)
+  326.787   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,2100
+  326.787   leakcam: job: check: t 421587 ms, heap +1331200 B
+  326.787   dump dev(0)chn(1) failed.
+  326.787   dump dev(1)chn(1) failed.
+  326.787   leakcam: job: flicker: cam0 dark 0 Hz 0.0 % (mean 0, skipped: the probe was dark) in 0 ms
+  326.787   leakcam: job: flicker: cam1 dark 0 Hz 0.0 % (mean 0, skipped: the probe was dark) in 0 ms
+  326.787   leakcam: job: net loaded: memory: pages free 8856 of 33796 kB, kernel heap free 1762 (lowest 1251) of 9216 kB
+  326.787   leakcam: job: net cam0: white balance ddddddddd, exposure ddddddddd, facing 000000000, LEDs 100 %, time 264 ms (2286 us)
+  326.787   leakcam: job: net cam1: white balance ddddddddd, exposure ddddddddd, facing 000000000, LEDs 100 %, time 264 ms (1607 us)
+  326.787   leakcam: job: net sets the longest exposure: 264 ms (the rules: 66 ms)
+  326.787   leakcam: job: net unloaded: memory: pages free 8860 of 33796 kB, kernel heap free 1766 (lowest 1251) of 9216 kB
+  326.787   leakcam: job: net sets the LEDs: on (the rules: on)
+  326.787   leakcam: job: light cam0: probe 528.0 ms (flicker rc -1), brightest block 1, kinds dddddddddddd, lamps 000, main dark
+  326.787   leakcam: job: light cam1: probe 528.0 ms (flicker rc -1), brightest block 2, kinds dddddddddddd, lamps 000, main dark
+  326.787   leakcam: wb: daylight -> dark: preset kept (gains r 1955 b 1397); the AWB's last r/b cam0 1466/1496 (0 rounds) cam1 1551/1385 (0 rounds)
+  326.787   leakcam: job: white balance dark: 0 calibration rounds
+  326.787   leakcam: wb: dark -> daylight: preset kept (gains r 1345 b 1843); the AWB's last r/b cam0 1551/1568 (0 rounds) cam1 1547/1473 (0 rounds)
+  326.787   leakcam: job: captured, LEDs, frames 6 / 7, 528.0 / 528.0 ms, LEDs 971 ms, JPEG 200534 / 220083 B, 1297 ms: t 422885 ms, heap +1552384 B
+  326.787   [I/bl616.wifi] link 1 -> 2 (<ssid>, channel 11, 0 dBm)
+  326.787   [I/WLAN.mgnt] wifi connect success ssid:
+  326.787   [I/WLAN.lwip] Got IP address : 192.168.1.231
+  326.787   leakcam: job: sent,sent,n=-1,c=60 (rtc, slot 2100): status 200, upload + answer 2892 ms, total 4193 ms: {"cams":["mock","mock"],"checkin":60,"next":-1}
+  326.787   : t 425781 ms, heap +1552384 B
+  326.787   leakcam: ota: the image is current (24a8abd3..., asked in 4 ms)
+  326.787   leakcam: ota: the video image is current (9d1f090d..., read in 228 ms, asked in 4 ms)
+  326.787   leakcam: job: done: t 426052 ms, heap +1552384 B
+  326.787   [I/bl616.wifi] link 2 -> 1 (, channel 0, 0 dBm)
+  548.136 round 2 netctl=0
+  548.136   [I/bl616.wifi] link 1 -> 2 (<ssid>, channel 11, 0 dBm)
+  548.136   [I/WLAN.mgnt] wifi connect success ssid:
+  548.136   [I/WLAN.lwip] Got IP address : 192.168.1.231
+  548.136   [I/bl616.wifi] link 2 -> 1 (, channel 0, 0 dBm)
+  548.136   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,2100
+  548.136   leakcam: job: check: t 643389 ms, heap +1552384 B
+  548.136   dump dev(0)chn(1) failed.
+  548.136   dump dev(1)chn(1) failed.
+  548.136   leakcam: job: flicker: cam0 dark 0 Hz 0.0 % (mean 0, skipped: the probe was dark) in 0 ms
+  548.136   leakcam: job: flicker: cam1 dark 0 Hz 0.0 % (mean 0, skipped: the probe was dark) in 0 ms
+  548.136   leakcam: job: net loaded: memory: pages free 8640 of 33796 kB, kernel heap free 1762 (lowest 1251) of 9216 kB
+  548.136   leakcam: job: net cam0: white balance ddddddddd, exposure ddddddddd, facing 000000000, LEDs 100 %, time 264 ms (1707 us)
+  548.136   leakcam: job: net cam1: white balance ddddddddd, exposure ddddddddd, facing 000000000, LEDs 100 %, time 264 ms (1606 us)
+  548.136   leakcam: job: net unloaded: memory: pages free 8644 of 33796 kB, kernel heap free 1766 (lowest 1251) of 9216 kB
+  548.136   leakcam: job: light cam0: probe 528.0 ms (flicker rc -1), brightest block 0, kinds dddddddddddd, lamps 000, main dark
+  548.136   leakcam: job: light cam1: probe 528.0 ms (flicker rc -1), brightest block 1, kinds dddddddddddd, lamps 000, main dark
+  548.136   leakcam: wb: daylight -> dark: preset kept (gains r 1955 b 1397); the AWB's last r/b cam0 1551/1501 (0 rounds) cam1 1551/1488 (0 rounds)
+  548.136   leakcam: job: white balance dark: 0 calibration rounds
+  548.136   leakcam: wb: dark -> daylight: preset kept (gains r 1345 b 1843); the AWB's last r/b cam0 1547/1491 (0 rounds) cam1 1454/1503 (0 rounds)
+  548.136   leakcam: job: captured, LEDs, frames 5 / 5, 528.0 / 528.0 ms, LEDs 242 ms, JPEG 360203 / 378086 B, 550 ms: t 643939 ms, heap +1552384 B
+  548.136   [I/bl616.wifi] link 1 -> 2 (<ssid>, channel 11, 0 dBm)
+  548.136   [I/WLAN.mgnt] wifi connect success ssid:
+  548.136   [I/WLAN.lwip] Got IP address : 192.168.1.231
+  548.136   leakcam: job: sent,sent,n=-1,c=60 (rtc, slot 2100): status 200, upload + answer 3767 ms, total 4371 ms: {"cams":["mock","mock"],"checkin":60,"next":-1}
+  548.136   : t 647760 ms, heap +1552384 B
+  548.136   leakcam: ota: the image is current (24a8abd3..., asked in 4 ms)
+  548.136   leakcam: ota: the video image is current (9d1f090d..., read in 239 ms, asked in 8 ms)
+  548.136   leakcam: job: done: t 648048 ms, heap +1552384 B
+  548.136   [I/bl616.wifi] link 2 -> 1 (, channel 0, 0 dBm)
+  604.533 round 2 netctl=10
+  604.533   [I/bl616.wifi] link 1 -> 2 (<ssid>, channel 11, 0 dBm)
+  604.533   [I/WLAN.mgnt] wifi connect success ssid:
+  604.533   [I/WLAN.lwip] Got IP address : 192.168.1.231
+  604.533   [I/bl616.wifi] link 2 -> 1 (, channel 0, 0 dBm)
+  604.533   leakcam: job: CHECK rtc,7C3E8262B149,192.168.1.131,8090,2100
+  604.533   leakcam: job: check: t 699744 ms, heap +1552384 B
+  604.533   dump dev(0)chn(1) failed.
+  604.533   dump dev(1)chn(1) failed.
+  604.533   leakcam: job: flicker: cam0 dark 0 Hz 0.0 % (mean 0, skipped: the probe was dark) in 0 ms
+  604.533   leakcam: job: flicker: cam1 dark 0 Hz 0.0 % (mean 0, skipped: the probe was dark) in 0 ms
+  604.533   leakcam: job: net loaded: memory: pages free 8640 of 33796 kB, kernel heap free 1762 (lowest 1251) of 9216 kB
+  604.533   leakcam: job: net cam0: white balance ddddddddd, exposure ddddddddd, facing 000000000, LEDs 100 %, time 264 ms (1678 us)
+  604.533   leakcam: job: net cam1: white balance ddddddddd, exposure ddddddddd, facing 000000000, LEDs 100 %, time 264 ms (1605 us)
+  604.533   leakcam: job: net sets the longest exposure: 264 ms (the rules: 66 ms)
+  604.533   leakcam: job: net unloaded: memory: pages free 8644 of 33796 kB, kernel heap free 1766 (lowest 1251) of 9216 kB
+  604.533   leakcam: job: net sets the LEDs: on (the rules: on)
+  604.533   leakcam: job: light cam0: probe 528.0 ms (flicker rc -1), brightest block 0, kinds dddddddddddd, lamps 000, main dark
+  604.533   leakcam: job: light cam1: probe 528.0 ms (flicker rc -1), brightest block 1, kinds dddddddddddd, lamps 000, main dark
+  604.533   leakcam: wb: daylight -> dark: preset kept (gains r 1955 b 1397); the AWB's last r/b cam0 1551/1509 (0 rounds) cam1 1551/1474 (0 rounds)
+  604.533   leakcam: job: white balance dark: 0 calibration rounds
+  604.533   leakcam: wb: dark -> daylight: preset kept (gains r 1345 b 1843); the AWB's last r/b cam0 1551/1565 (0 rounds) cam1 1531/1473 (0 rounds)
+  604.533   leakcam: job: captured, LEDs, frames 6 / 7, 528.0 / 528.0 ms, LEDs 971 ms, JPEG 200558 / 220347 B, 1316 ms: t 701059 ms, heap +1552384 B
+  604.533   [I/bl616.wifi] link 1 -> 2 (<ssid>, channel 11, -52 dBm)
+  604.533   [I/WLAN.mgnt] wifi connect success ssid:
+  604.533   [I/WLAN.lwip] Got IP address : 192.168.1.231
+  604.533   leakcam: job: sent,sent,n=-1,c=60 (rtc, slot 2100): status 200, upload + answer 2919 ms, total 4321 ms: {"cams":["mock","mock"],"checkin":60,"next":-1}
+  604.533   : t 704065 ms, heap +1552384 B
+  604.533   leakcam: ota: the image is current (24a8abd3..., asked in 7 ms)
+  604.533   leakcam: ota: the video image is current (9d1f090d..., read in 229 ms, asked in 4 ms)
+  604.533   leakcam: job: done: t 704341 ms, heap +1552384 B
+  604.533   [I/bl616.wifi] link 2 -> 1 (, channel 0, 0 dBm)

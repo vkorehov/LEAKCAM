@@ -55,9 +55,18 @@ def as_board(dev, path, form=b"", method="POST"):
 PC = "home"   # the Windows PC the server runs on, over ssh (~/.ssh/config: Host home; server/windows/install_ssh.ps1)
 
 
+def on_pc(command):
+    """the argument list that runs a PowerShell command line on the server's PC: over ssh, or directly when this
+    process runs on the PC itself (the scheduled runs there, tests/test166 daylight.ps1, 2026-12-22)"""
+    if os.name == "nt":
+        return command                  # CreateProcess takes the command line as it is
+    return ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", PC, command]
+
+
 def _server(args, secs):
-    out = subprocess.run(["ssh", "-o", "BatchMode=yes", PC, "powershell -NoProfile -ExecutionPolicy Bypass -File "
-                          "C:\\hw\\leakcam-server\\restart.ps1" + args], capture_output=True, text=True, timeout=secs).stdout
+    out = subprocess.run(on_pc("powershell -NoProfile -ExecutionPolicy Bypass -File "
+                               "C:\\hw\\leakcam-server\\restart.ps1" + args), capture_output=True, text=True,
+                         timeout=secs).stdout
     if "OK:" not in out:
         raise OSError(f"the server on the PC: {out.strip()[-200:] or 'no answer over ssh'}")
 
@@ -67,8 +76,8 @@ def media_cleanup(keep=2):
     `keep` checks, photo pairs and video pairs stay, media/base whole; user 2026-11-19: "always cleanup"); the summary
     line, or why it could not run (never raises: a test's verdict does not depend on it)"""
     try:
-        r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", PC, "powershell -NoProfile "
-                            "-ExecutionPolicy Bypass -File C:\\hw\\leakcam-server\\clean_media.ps1 -Keep " + str(keep)],
+        r = subprocess.run(on_pc("powershell -NoProfile -ExecutionPolicy Bypass -File "
+                                 "C:\\hw\\leakcam-server\\clean_media.ps1 -Keep " + str(keep)),
                            capture_output=True, text=True, timeout=60)
         return (r.stdout.strip().splitlines() or [r.stderr.strip()[-120:] or "clean_media: no answer"])[-1]
     except Exception as e:
@@ -862,6 +871,9 @@ def session_start():
     from board import log
     if SERVER.startswith("https://"):
         log("session start: away (the public name): no phone, no relay box")
+        return False
+    if os.environ.get("LEAKCAM_PHONE") == "0":   # a run that needs neither (the PC's scheduled runs, test166)
+        log("session start: LEAKCAM_PHONE=0: no phone, no relay box")
         return False
     usb = connect()
     wifi = open(PHONE_FILE).read().strip() if os.path.exists(PHONE_FILE) else "?"

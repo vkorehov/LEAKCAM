@@ -25,7 +25,6 @@ import select
 import socket
 import subprocess
 import sys
-import termios
 import threading
 import time
 import urllib.error
@@ -50,11 +49,34 @@ def log(*parts):
 # carries the key.
 SERVER = os.environ.get("LEAKCAM_SERVER", "http://192.168.1.131:8090").rstrip("/")
 CLIENT_DIR = os.path.expanduser("~/.leakcam_client")
+_handlers = []
 if SERVER.startswith("https://"):
     import ssl
     _ctx = ssl.create_default_context()
     _ctx.load_cert_chain(os.path.join(CLIENT_DIR, "cert.pem"), os.path.join(CLIENT_DIR, "key.pem"))
-    urllib.request.install_opener(urllib.request.build_opener(urllib.request.HTTPSHandler(context=_ctx)))
+    _handlers.append(urllib.request.HTTPSHandler(context=_ctx))
+
+
+class _Retrying(urllib.request.OpenerDirector):
+    """every urlopen() of the process asked up to 3 times when nothing answers (an HTTP error is an answer): through
+    the public name a quarter of the requests got no answer in 5 s while the rest took 0.2 s (2026-12-22 11:15, the
+    Mac on its work VPN) and every test166 run failed on one of them. A repeated request is harmless for these tools
+    (a console order's token echoed twice: the last counts; a check answer set twice: the same)"""
+
+    def open(self, fullurl, data=None, timeout=socket._GLOBAL_DEFAULT_TIMEOUT):
+        for i in range(3):
+            try:
+                return super().open(fullurl, data, timeout)
+            except urllib.error.HTTPError:
+                raise
+            except OSError:
+                if i == 2:
+                    raise
+
+
+_opener = urllib.request.build_opener(*_handlers)
+_opener.__class__ = _Retrying
+urllib.request.install_opener(_opener)
 BENCH_BOARD = os.environ.get("LEAKCAM_BOARD", "7C3E8262B149")   # the bench board, when no cable names it
 NET_SLACK = 8                            # s over a command's own time: the order's check-in and the text's way back
 # s an order may wait at the server for its turn: the server gives one order per check-in answer and keeps at most 8
@@ -71,7 +93,7 @@ def _http(method, path, body=None, secs=5):
     """one request to the bench server: (status, text, headers); (0, "", {}) when it does not answer"""
     req = urllib.request.Request(SERVER + path, data=json.dumps(body).encode() if body is not None else None,
                                  method=method)
-    try:
+    try:                                         # urlopen() retries a request nothing answered (_Retrying)
         with urllib.request.urlopen(req, timeout=secs) as r:
             return r.status, r.read().decode(errors="replace"), r.headers
     except urllib.error.HTTPError as e:
@@ -106,8 +128,15 @@ class _Net:
         mine, theirs = socket.socketpair()
         mine.setblocking(False)
         theirs.setblocking(False)
-        self.mine, self.fd = mine, theirs.detach()
-        self.ino = os.fstat(self.fd).st_ino
+        # Linux: a plain descriptor (tests os.read / os.close it like a port). Windows (the scheduled runs on the PC,
+        # user 2026-12-22: "coordinate it from windows pc"): a socket is not a file there, so the socket object stays
+        # and ready() / rd() / close() use it; its handle number is the key
+        self.mine = mine
+        if os.name == "nt":
+            self.sock, self.fd, self.ino = theirs, theirs.fileno(), None
+        else:
+            self.sock, self.fd = None, theirs.detach()
+            self.ino = os.fstat(self.fd).st_ino
         self.at = int(_http("GET", f"/v1/devices/{BENCH_BOARD}/{which}?from=999999999999")[2].get("X-End", 0))
         _nets[self.fd] = self
         threading.Thread(target=self._copy, daemon=True).start()
@@ -157,18 +186,46 @@ class _Net:
 def _net(fd):
     """the server console behind a descriptor, None for a real port (or a number used again after a close)"""
     n = _nets.get(fd)
+    if n is None or n.sock is not None:
+        return n
     try:
-        return n if n and os.fstat(fd).st_ino == n.ino else None
+        return n if os.fstat(fd).st_ino == n.ino else None
     except OSError:
         return None
+
+
+def ready(fd, secs):
+    """something to read on a port or a server console within secs"""
+    n = _net(fd)
+    return bool(select.select([n.sock if n and n.sock else fd], [], [], secs)[0])
+
+
+def rd(fd, size=65536):
+    """what is waiting on a port or a server console (b"" when nothing)"""
+    n = _net(fd)
+    if n and n.sock:
+        try:
+            return n.sock.recv(size)
+        except BlockingIOError:
+            return b""
+    return os.read(fd, size)
+
+
+def close(fd):
+    """a port or a server console closed"""
+    n = _nets.pop(fd, None)
+    if n and n.sock:
+        n.sock.close()
+    else:
+        os.close(fd)
 
 
 def _read(fd, secs, until, end=None):
     out, t0 = b"", time.time()
     while time.time() - t0 < secs:
-        if select.select([fd], [], [], 0.05)[0]:
+        if ready(fd, 0.05):
             try:
-                out += os.read(fd, 65536)
+                out += rd(fd)
             except OSError:
                 break
         if (until and re.search(until.encode(), out)) or (end and end in out):
@@ -202,6 +259,7 @@ def openp(path):
     tcgetattr fails with EIO, 2026-11-07 test117), so callers retry it like a missing port"""
     if path in (BL_PORT, K230_PORT) and wifi():
         return _Net("blog" if path == BL_PORT else "klog").fd
+    import termios                      # a cable port: Linux only
     fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
     try:
         a = termios.tcgetattr(fd)

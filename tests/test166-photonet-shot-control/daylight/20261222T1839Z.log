@@ -1,0 +1,34 @@
+20:39:23 test166-photonet-shot-control: 0 metric rows MISSING: none
+20:39:23 session start: away (the public name): no phone, no relay box
+20:39:23 no cable: the board's consoles through the public name (board 7C3E8262B149)
+21:41:21 round 1 set: 2 pictures in 6.7 s, 2 pictures in 5.2 s, 2 pictures in 5.4 s, 2 pictures in 8.9 s
+21:42:43 round 1 netctl=0: 5.2 s, 2 pictures; 
+21:44:08 round 1 netctl=2: 8.8 s, 2 pictures; net sets the LEDs: on (the rules: on)
+21:45:49 round 1 netctl=3: 6.8 s, 2 pictures; net sets cam0's metering: without blocks 000, room 4 (the rules: 000, 4) | net sets cam1's metering: without blocks 000, room 5 (the rules: 000, 5) | net sets the LEDs: on (the rules: on)
+21:49:57 round 2 set: 2 pictures in 5.1 s, 2 pictures in 8.8 s, 2 pictures in 9.2 s, 2 pictures in 5.2 s
+21:51:38 round 2 netctl=0: 6.2 s, 2 pictures; 
+21:52:59 round 2 netctl=2: 5.1 s, 2 pictures; net sets the LEDs: on (the rules: on)
+21:54:21 round 2 netctl=3: 5.2 s, 2 pictures; net sets cam0's metering: without blocks 000, room 4 (the rules: 000, 4) | net sets cam1's metering: without blocks 000, room 5 (the rules: 000, 5) | net sets the LEDs: on (the rules: on)
+21:54:30 CHECK pass every check sent both pictures (6 checks) [2, 2, 2, 2, 2, 2]
+21:54:30 CHECK pass every round's sample set: both cameras with the LEDs at (0, 50, 75, 100) % [[[0, 0], [50, 50], [75, 75], [100, 100]], [[0, 0], [50, 50], [75, 75], [100, 100]]]
+21:54:30 CHECK pass the LEDs at 50 % give 30-85 % of their light at 100 % [0.53, 0.55, 0.53, 0.55]
+21:54:31 CHECK pass every lit picture is lit whole, top to bottom (24 pictures) []
+21:54:31 CHECK pass every picture's shot line says the netctl= that was asked [(0, ['0', '0']), (2, ['2', '2']), (3, ['3', '3']), (0, ['0', '0']), (2, ['2', '2']), (3, ['3', '3'])]
+21:54:31 CHECK pass netctl=0: the net sets nothing (no "net sets" line), it still answers 
+21:54:31 CHECK pass netctl=2: the blocks metered on are the rules's (console) [True, True, True, True]
+21:54:31 CHECK pass netctl=2: the LEDs are on exactly when the net asks for them on either camera (console, led=) [True, True, True, True]
+21:54:31 CHECK pass netctl=3: the blocks metered on are the net's (console, the shot line lamp=) [True, True, True, True]
+21:54:31 CHECK pass netctl=3: the LEDs are on exactly when the net asks for them on either camera (console, led=) [True, True, True, True]
+21:54:34 netctl=0 cam0: LEDs in 2/2, exposure 528 ms x gain, brightness 91, clipped 0.00 %, noise 0.43, edge 7.6, contrast 146, R/G 1.06, B/G 0.84
+21:54:34 netctl=0 cam1: LEDs in 2/2, exposure 528 ms x gain, brightness 106, clipped 0.00 %, noise 0.47, edge 9.0, contrast 138, R/G 0.94, B/G 0.96
+21:54:34 netctl=2 cam0: LEDs in 2/2, exposure 528 ms x gain, brightness 91, clipped 0.00 %, noise 0.43, edge 7.7, contrast 147, R/G 1.05, B/G 0.84
+21:54:34 netctl=2 cam1: LEDs in 2/2, exposure 528 ms x gain, brightness 106, clipped 0.00 %, noise 0.47, edge 9.0, contrast 137, R/G 0.95, B/G 0.96
+21:54:34 netctl=3 cam0: LEDs in 2/2, exposure 528 ms x gain, brightness 91, clipped 0.00 %, noise 0.43, edge 7.7, contrast 146, R/G 1.06, B/G 0.84
+21:54:34 netctl=3 cam1: LEDs in 2/2, exposure 528 ms x gain, brightness 106, clipped 0.00 %, noise 0.47, edge 9.1, contrast 137, R/G 0.94, B/G 0.96
+21:54:34 CHECK pass netctl=2 cam0: usable against the rules' picture: brightness 60-160, clipped at most +2 %, noise at most x1.5, edge at least x0.8 brightness 91 (rules 91), clipped 0.00 % (0.00), noise 0.43 (0.43), edge 7.7 (7.6)
+21:54:34 CHECK pass netctl=2 cam1: usable against the rules' picture: brightness 60-160, clipped at most +2 %, noise at most x1.5, edge at least x0.8 brightness 106 (rules 106), clipped 0.00 % (0.00), noise 0.47 (0.47), edge 9.0 (9.0)
+21:54:34 CHECK pass netctl=3 cam0: usable against the rules' picture: brightness 60-160, clipped at most +2 %, noise at most x1.5, edge at least x0.8 brightness 91 (rules 91), clipped 0.00 % (0.00), noise 0.43 (0.43), edge 7.7 (7.6)
+21:54:34 CHECK pass netctl=3 cam1: usable against the rules' picture: brightness 60-160, clipped at most +2 %, noise at most x1.5, edge at least x0.8 brightness 106 (rules 106), clipped 0.00 % (0.00), noise 0.47 (0.47), edge 9.1 (9.0)
+clean_media: removed 56 files (8.8 MB), kept 6 ids
+21:54:35 test166-photonet-shot-control: PASS; filled 0: -; still MISSING 0: -; run in HISTORY.md - README Status/Result by hand
+exit 0

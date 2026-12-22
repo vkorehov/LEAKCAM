@@ -164,3 +164,4 @@ server/leakcam-server
 .claude/*
 !.claude/skills/
 tests/*/last-run/
+tests/test166-photonet-shot-control/daylight/*-pictures/

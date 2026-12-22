@@ -1,0 +1,30 @@
+14:00:00 test166-photonet-shot-control: 0 metric rows MISSING: none
+14:00:00 session start: away (the public name): no phone, no relay box
+14:00:00 no cable: the board's consoles through the public name (board 7C3E8262B149)
+14:03:40 round 1 netctl=0: 11.5 s, 2 pictures; 
+14:05:36 round 1 netctl=3: 23.4 s, 2 pictures; net sets cam0's metering: without blocks 000, room 96 (the rules: 600, 87) | net sets cam1's metering: without blocks 000, room 94 (the rules: 400, 87) | net sets the LEDs: off (the rules: on)
+14:08:23 round 1 netctl=7: 11.0 s, 2 pictures; net sets cam0's metering: without blocks 000, room 103 (the rules: 600, 94) | net sets cam1's metering: without blocks 000, room 103 (the rules: c00, 92) | net sets the LEDs: off (the rules: on)
+14:09:51 round 2 netctl=0: 5.9 s, 2 pictures; 
+14:11:46 round 2 netctl=3: 23.8 s, 2 pictures; net sets cam0's metering: without blocks 000, room 96 (the rules: 600, 86) | net sets cam1's metering: without blocks 000, room 94 (the rules: c00, 83) | net sets the LEDs: off (the rules: on)
+14:14:57 round 2 netctl=7: 8.6 s, 2 pictures; net sets cam0's metering: without blocks 000, room 104 (the rules: e00, 91) | net sets cam1's metering: without blocks 000, room 103 (the rules: c00, 92) | net sets the LEDs: off (the rules: on)
+14:15:06 CHECK pass every check sent both pictures (6 checks) [2, 2, 2, 2, 2, 2]
+14:15:06 CHECK pass every picture's shot line says the netctl= that was asked [(0, ['0', '0']), (3, ['3', '3']), (7, ['7', '7']), (0, ['0', '0']), (3, ['3', '3']), (7, ['7', '7'])]
+14:15:06 CHECK pass netctl=0: the net sets nothing (no "net sets" line), it still answers 
+14:15:06 CHECK pass netctl=3: the blocks metered on are the net's (console, the shot line's lamp=) [True, True, True, True]
+14:15:06 CHECK pass netctl=3: the LEDs are on exactly when the net asks for them on either camera (console, led=) [True, True, True, True]
+14:15:06 CHECK pass netctl=7: the blocks metered on are the net's (console, the shot line's lamp=) [True, True, True, True]
+14:15:06 CHECK pass netctl=7: the LEDs are on exactly when the net asks for them on either camera (console, led=) [True, True, True, True]
+14:15:06 CHECK pass netctl=7: in the room's light every block the net names daylight, warm or cold has that kind (kinds=) [True, True, True, True]
+14:15:10 netctl=0 cam0: LEDs in 2/2, exposure 139 ms x gain, brightness 109, clipped 4.64 %, noise 0.10, edge 9.4, contrast 146, R/G 1.17, B/G 1.16
+14:15:10 netctl=0 cam1: LEDs in 2/2, exposure 122 ms x gain, brightness 114, clipped 7.23 %, noise 0.09, edge 14.4, contrast 159, R/G 1.06, B/G 1.28
+14:15:10 netctl=3 cam0: LEDs in 0/2, exposure 166 ms x gain, brightness 105, clipped 4.58 %, noise 0.08, edge 9.9, contrast 228, R/G 0.94, B/G 1.00
+14:15:10 netctl=3 cam1: LEDs in 0/2, exposure 152 ms x gain, brightness 106, clipped 6.94 %, noise 0.08, edge 15.1, contrast 222, R/G 0.83, B/G 1.10
+14:15:10 netctl=7 cam0: LEDs in 0/2, exposure 171 ms x gain, brightness 106, clipped 4.61 %, noise 0.09, edge 9.8, contrast 228, R/G 0.95, B/G 1.01
+14:15:10 netctl=7 cam1: LEDs in 0/2, exposure 158 ms x gain, brightness 107, clipped 6.96 %, noise 0.08, edge 15.1, contrast 222, R/G 0.84, B/G 1.10
+14:15:10 CHECK pass netctl=3 cam0: usable against the rules' picture: brightness 60-160, clipped at most +2 %, noise at most x1.5, edge at least x0.8 brightness 105 (rules 109), clipped 4.58 % (4.64), noise 0.08 (0.10), edge 9.9 (9.4)
+14:15:10 CHECK pass netctl=3 cam1: usable against the rules' picture: brightness 60-160, clipped at most +2 %, noise at most x1.5, edge at least x0.8 brightness 106 (rules 114), clipped 6.94 % (7.23), noise 0.08 (0.09), edge 15.1 (14.4)
+14:15:10 CHECK pass netctl=7 cam0: usable against the rules' picture: brightness 60-160, clipped at most +2 %, noise at most x1.5, edge at least x0.8 brightness 106 (rules 109), clipped 4.61 % (4.64), noise 0.09 (0.10), edge 9.8 (9.4)
+14:15:10 CHECK pass netctl=7 cam1: usable against the rules' picture: brightness 60-160, clipped at most +2 %, noise at most x1.5, edge at least x0.8 brightness 107 (rules 114), clipped 6.96 % (7.23), noise 0.08 (0.09), edge 15.1 (14.4)
+ssh: connect to host 192.168.1.131 port 22: Connection timed out
+14:15:17 test166-photonet-shot-control: PASS; filled 0: -; still MISSING 0: -; run in HISTORY.md - README Status/Result by hand
+exit 0

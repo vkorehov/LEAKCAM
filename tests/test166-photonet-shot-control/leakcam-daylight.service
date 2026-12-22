@@ -1,0 +1,7 @@
+[Unit]
+Description=LEAKCAM test166 in the room's current light (tests/test166-photonet-shot-control/daylight.sh)
+
+[Service]
+Type=oneshot
+MemoryMax=2G
+ExecStart=/home/vkorehovs/k230d-hw/LEAKCAM/tests/test166-photonet-shot-control/daylight.sh

@@ -17,7 +17,10 @@ measure(path) on a full picture (the board's 2592x1936 JPEG):
 measure(path, skip) leaves the blocks in skip (the shot line's lamp= bits) out of every measure but halo
 fetch(dev, tmp) the newest check's two pictures and their shot lines (X-Cam<N>-Shot, kept beside each as .shot)
 sim_tokens(fd, setting) the capture setting as the K230's test tokens (/sdcard/leakcam/sim), read back
-shoot(dev, tmp, name) one leak check and its two pictures as <name>-cam<N>.jpg / .shot (test158, test159)
+shoot(dev, tmp, name) one leak check and its two pictures as <name>-cam<N>-led<000-100>-t<unix>.jpg / .shot
+shoot_set(fd, dev, tmp, name) the same view without the LEDs (the room's light judged first), then with them at 50, 75
+and 100 %: a sample is always this set (user 2026-12-22: "always take pairs, like we will do in real captures, first to
+assess light", "also take 50% LED and 75% led", "no point in more gradations")
 lamp_bits(pic) the shot line's lamp= blocks
 """
 import json
@@ -117,7 +120,7 @@ def fetch(dev, tmp, before=None):
 
 
 SIM = "/sdcard/leakcam/sim"
-SIM_KEYS = ("lit", "target", "tmax", "ledpct", "stack", "afstep", "afmerge", "af", "netctl")   # no key may end in another (2026-12-20: `afstack=3` read as stack=3 here and in job.c, renamed afmerge)
+SIM_KEYS = ("lit", "target", "tmax", "ledpct", "stack", "afstep", "afmerge", "af", "netctl", "roomwb")   # no key may end in another (2026-12-20: `afstack=3` read as stack=3 here and in job.c, renamed afmerge)
 
 
 def sim_tokens(fd, setting):
@@ -126,17 +129,23 @@ def sim_tokens(fd, setting):
     last of its key (2026-11-19, test158 window-side: the first `echo` into an erased file failed before its "open
     file" came back, setting 1 ran lit=auto with the LEDs instead of lit=room)"""
     from board import cmd
-    if "failed" in cmd(fd, f"cat {SIM}", 1):
+
+    def make():
         # msh's echo only appends to a file that exists; right after a NAND flash /sdcard/leakcam is empty (no exposure
         # file either, 2026-11-19 test159): the image's own revision.txt is copied (the K230 reads the file's last
         # 256 bytes, the tokens come after it)
         cmd(fd, f"cp /sdcard/leakcam/exposure {SIM}", 1)
         if "failed" in cmd(fd, f"cat {SIM}", 1):
             cmd(fd, f"cp /sdcard/revision.txt {SIM}", 1)
-    for k, v in setting.items():
-        cmd(fd, f"echo {k}={v} {SIM}", 1)
+
+    if "failed" in cmd(fd, f"cat {SIM}", 1):
+        make()
+    if setting:                                     # all in one line: over Wi-Fi each command takes about 10 s
+        cmd(fd, f"echo {''.join(f'{k}={v}' for k, v in setting.items())} {SIM}", 1)
     bad = {}
-    for _ in (1, 2):
+    # four reads: over Wi-Fi a console line is lost now and then (~0.7 %, board-bringup) and one retry was not
+    # enough (test166 daylight 2026-12-22 11:11: "does not hold {'tmax': 66}")
+    for _ in range(4):
         # as the K230 reads them (job.c sim_curve): msh's echo appends without a newline (`lit=autotarget=105...`), so
         # a value is a word it knows or a number; the console's NULs taken out first (they split tokens)
         text = cmd(fd, f"cat {SIM}", 1).replace("\x00", "")
@@ -144,6 +153,9 @@ def sim_tokens(fd, setting):
         bad = {k: v for k, v in setting.items() if got.get(k) != str(v)}
         if not bad:
             return
+        if f"Open {SIM} failed" in text:
+            make()                              # the first look's answer was lost, so no file: every echo failed
+                                                # (test166 2026-12-22 15:22 UTC, over Wi-Fi: no token at all held)
         for k, v in bad.items():
             cmd(fd, f"echo {k}={v} {SIM}", 1)
     raise RuntimeError(f"the sim file does not hold {bad}")
@@ -160,8 +172,9 @@ def lamp_bits(pic):
 
 def shoot(dev, tmp, name, check_s=75):
     """one leak check (the server's answer mocked by the caller) and its two pictures, kept in tmp as
-    <name>-cam<N>.jpg with the shot line beside as .shot -> (pictures, shot fields, seconds); ([], [], s) when the
-    check sent none"""
+    <name>-cam<N>-led<000-100>-t<unix>.jpg with the shot line beside as .shot -> (pictures, shot fields, seconds);
+    ([], [], s) when the check sent none. The LEDs' power in % is the shot line's (led=, white=: what was done, not what
+    was asked), so a view's pictures sort together, the one without LEDs first (user 2026-12-22); the time is the server's"""
     from board import bl, wifi
     before = newest(dev)
     t0 = time.time()
@@ -187,9 +200,33 @@ def shoot(dev, tmp, name, check_s=75):
         return [], [], took
     kept = []
     for c, p in enumerate(pics):
-        dst = os.path.join(tmp, f"{name}-cam{c}.jpg")
+        led = f"led{led_power(shots[c]):03d}" if "led" in shots[c] else "led-unknown"
+        dst = os.path.join(tmp, f"{name}-cam{c}-{led}-t{os.path.basename(p).split('-')[1]}.jpg")
         shutil.move(p, dst)
         if os.path.exists(p[:-4] + ".shot"):
             shutil.move(p[:-4] + ".shot", dst[:-4] + ".shot")
         kept.append(dst)
     return kept, shots, took
+
+
+LED_SET = (0, 50, 75, 100)                       # % of the LEDs' power, the room's light alone first
+
+
+def led_power(shot):
+    """the LEDs' power in a picture, %, from its shot fields: 0 when they were not lit"""
+    return int(shot["white"]) if float(shot["led"]) > 0 else 0
+
+
+def shoot_set(fd, dev, tmp, name, setting=None, check_s=75):
+    """the sample set: one check for each power of LED_SET, all other settings the same -> [(pictures, shot fields,
+    seconds)] in that order. The sim file is left at lit=auto ledpct=100"""
+    out = []
+    try:
+        sim_tokens(fd, dict(setting or {}, lit="room"))
+        for pct in LED_SET:
+            if pct:
+                sim_tokens(fd, dict(lit="led", ledpct=pct))
+            out.append(shoot(dev, tmp, name, check_s))
+    finally:
+        sim_tokens(fd, dict(lit="auto", ledpct=100))
+    return out

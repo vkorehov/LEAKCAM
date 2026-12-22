@@ -1,0 +1,17 @@
+11:14:26 test166-photonet-shot-control: 0 metric rows MISSING: none
+11:14:26 session start: away (the public name): no phone, no relay box
+11:14:26 no cable: the board's consoles through the public name (board 7C3E8262B149)
+11:15:16 console order not taken (0 )
+11:15:30 console order not taken (0 )
+11:16:34 console order not taken (0 )
+11:17:08 console order not taken (0 )
+11:18:09 console order not taken (0 )
+11:18:24 console order not taken (0 )
+11:18:47 console order not taken (0 )
+Traceback (most recent call last):
+  File "/home/vkorehovs/k230d-hw/LEAKCAM/tests/test166-photonet-shot-control/run.py", line 82, in <module>
+    sim_tokens(r.fd, dict(NEUTRAL, netctl=mode))
+  File "/home/vkorehovs/k230d-hw/LEAKCAM/tools/test-runner/pictures.py", line 151, in sim_tokens
+    raise RuntimeError(f"the sim file does not hold {bad}")
+RuntimeError: the sim file does not hold {'lit': 'auto', 'target': 105, 'tmax': 66, 'ledpct': 100, 'stack': 1, 'netctl': 0}
+exit 1

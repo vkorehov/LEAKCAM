@@ -1,0 +1,30 @@
+17:30:30 test166-photonet-shot-control: 0 metric rows MISSING: none
+17:30:30 session start: away (the public name): no phone, no relay box
+17:30:30 no cable: the board's consoles through the public name (board 7C3E8262B149)
+17:31:57 console order not taken (0 )
+17:35:57 round 1 netctl=0: 6.3 s, 2 pictures; 
+17:38:44 round 1 netctl=2: 15.1 s, 2 pictures; net sets the LEDs: on (the rules: on)
+17:41:03 round 1 netctl=3: 29.1 s, 2 pictures; net sets cam0's metering: without blocks 000, room 46 (the rules: 000, 47) | net sets cam1's metering: without blocks 000, room 41 (the rules: 000, 42) | net sets the LEDs: on (the rules: on)
+17:44:18 round 2 netctl=0: 18.0 s, 2 pictures; 
+17:46:15 round 2 netctl=2: 10.8 s, 2 pictures; net sets the LEDs: on (the rules: on)
+17:48:44 round 2 netctl=3: 23.4 s, 2 pictures; net sets cam0's metering: without blocks 000, room 46 (the rules: 000, 46) | net sets cam1's metering: without blocks 000, room 41 (the rules: 000, 42) | net sets the LEDs: on (the rules: on)
+17:48:55 CHECK pass every check sent both pictures (6 checks) [2, 2, 2, 2, 2, 2]
+17:48:55 CHECK pass every picture's shot line says the netctl= that was asked [(0, ['0', '0']), (2, ['2', '2']), (3, ['3', '3']), (0, ['0', '0']), (2, ['2', '2']), (3, ['3', '3'])]
+17:48:55 CHECK pass netctl=0: the net sets nothing (no "net sets" line), it still answers 
+17:48:55 CHECK pass netctl=2: the blocks metered on are the rules's (console) [True, True, True, True]
+17:48:55 CHECK pass netctl=2: the LEDs are on exactly when the net asks for them on either camera (console, led=) [True, True, True, True]
+17:48:55 CHECK pass netctl=3: the blocks metered on are the net's (console, the shot line lamp=) [True, True, True, True]
+17:48:55 CHECK pass netctl=3: the LEDs are on exactly when the net asks for them on either camera (console, led=) [True, True, True, True]
+17:48:59 netctl=0 cam0: LEDs in 2/2, exposure 420 ms x gain, brightness 107, clipped 0.00 %, noise 0.34, edge 5.8, contrast 159, R/G 1.35, B/G 0.92
+17:48:59 netctl=0 cam1: LEDs in 2/2, exposure 364 ms x gain, brightness 108, clipped 0.77 %, noise 0.30, edge 8.0, contrast 128, R/G 1.23, B/G 1.03
+17:48:59 netctl=2 cam0: LEDs in 2/2, exposure 420 ms x gain, brightness 105, clipped 0.00 %, noise 0.34, edge 5.7, contrast 161, R/G 1.37, B/G 0.91
+17:48:59 netctl=2 cam1: LEDs in 2/2, exposure 364 ms x gain, brightness 108, clipped 0.77 %, noise 0.30, edge 8.0, contrast 128, R/G 1.23, B/G 1.03
+17:48:59 netctl=3 cam0: LEDs in 2/2, exposure 420 ms x gain, brightness 105, clipped 0.00 %, noise 0.33, edge 5.7, contrast 161, R/G 1.37, B/G 0.91
+17:48:59 netctl=3 cam1: LEDs in 2/2, exposure 364 ms x gain, brightness 108, clipped 0.77 %, noise 0.30, edge 8.0, contrast 128, R/G 1.23, B/G 1.03
+17:48:59 CHECK pass netctl=2 cam0: usable against the rules' picture: brightness 60-160, clipped at most +2 %, noise at most x1.5, edge at least x0.8 brightness 105 (rules 107), clipped 0.00 % (0.00), noise 0.34 (0.34), edge 5.7 (5.8)
+17:48:59 CHECK pass netctl=2 cam1: usable against the rules' picture: brightness 60-160, clipped at most +2 %, noise at most x1.5, edge at least x0.8 brightness 108 (rules 108), clipped 0.77 % (0.77), noise 0.30 (0.30), edge 8.0 (8.0)
+17:48:59 CHECK pass netctl=3 cam0: usable against the rules' picture: brightness 60-160, clipped at most +2 %, noise at most x1.5, edge at least x0.8 brightness 105 (rules 107), clipped 0.00 % (0.00), noise 0.33 (0.34), edge 5.7 (5.8)
+17:48:59 CHECK pass netctl=3 cam1: usable against the rules' picture: brightness 60-160, clipped at most +2 %, noise at most x1.5, edge at least x0.8 brightness 108 (rules 108), clipped 0.77 % (0.77), noise 0.30 (0.30), edge 8.0 (8.0)
+ssh: connect to host 192.168.1.131 port 22: Connection timed out
+17:49:04 test166-photonet-shot-control: PASS; filled 0: -; still MISSING 0: -; run in HISTORY.md - README Status/Result by hand
+exit 0

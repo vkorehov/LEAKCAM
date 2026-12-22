@@ -1,0 +1,24 @@
+11:00:00 test166-photonet-shot-control: 0 metric rows MISSING: none
+11:00:00 session start: away (the public name): no phone, no relay box
+11:00:00 no cable: the board's consoles through the public name (board 7C3E8262B149)
+11:00:00 the check answer not mocked: <urlopen error [Errno 104] Connection reset by peer>
+Exception in thread Thread-1 (_copy):
+Traceback (most recent call last):
+  File "/usr/lib/python3.12/threading.py", line 1073, in _bootstrap_inner
+    self.run()
+  File "/usr/lib/python3.12/threading.py", line 1010, in run
+    self._target(*self._args, **self._kwargs)
+  File "/home/vkorehovs/k230d-hw/LEAKCAM/tools/power-bringup/board.py", line 140, in _copy
+    typed += self.mine.recv(4096)
+             ^^^^^^^^^
+AttributeError: '_Net' object has no attribute 'mine'
+11:00:01 console order not taken (0 )
+11:00:01 console order not taken (0 )
+11:00:01 console order not taken (0 )
+11:00:01 console order not taken (0 )
+11:00:01 console order not taken (0 )
+phone_clean: leak not cleared: URLError(ConnectionResetError(104, 'Connection reset by peer'))
+ssh: connect to host 192.168.1.131 port 22: Connection timed out
+11:00:08 test166-photonet-shot-control: FAIL; filled 0: -; still MISSING 0: -; run in HISTORY.md - README Status/Result by hand
+phone_clean: leak not cleared: URLError(ConnectionResetError(104, 'Connection reset by peer'))
+exit 1

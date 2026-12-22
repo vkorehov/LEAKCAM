@@ -1,0 +1,9 @@
+[Unit]
+Description=LEAKCAM test166 every hour, 06:00-20:00 local, every day (user 2026-12-22)
+
+[Timer]
+OnCalendar=*-*-* 06..20:00:00
+Persistent=false
+
+[Install]
+WantedBy=timers.target
