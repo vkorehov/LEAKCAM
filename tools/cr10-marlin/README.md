@@ -67,7 +67,7 @@ Built from the official example `config/examples/Creality/CR-10/CrealityV1`
 | Setting | Value | Why |
 |---|---|---|
 | FIX_MOUNTED_PROBE | on | inductive probe, no servo |
-| NOZZLE_TO_PROBE_OFFSET | { -47, -3, -1.85 } (hot paper test 2026-12-19, see below; -1.90 tried 2026-12-20 for more first-layer squash: the first layer clogged and lost clusters of lines, `M851 Z-1.85` + `M500` the same day; -2.15 on 2026-12-18, -2.35 before) | X/Y measured from the old firmware: after G28 the nozzle stood at X197 Y153 with the probe over 150,150 (G30 agreed); Z by a paper test (2026-11-21: 100 °C bed, nozzle 240 °C; the old -1.65 left the first layer in the air) |
+| NOZZLE_TO_PROBE_OFFSET | { -47, -3, -2.25 } (hot paper test 2026-12-22, see below; -1.85 from 2026-12-19; -1.90 tried 2026-12-20 for more first-layer squash: the first layer clogged and lost clusters of lines, `M851 Z-1.85` + `M500` the same day; -2.15 on 2026-12-18, -2.35 before) | X/Y measured from the old firmware: after G28 the nozzle stood at X197 Y153 with the probe over 150,150 (G30 agreed); Z by a paper test (2026-11-21: 100 °C bed, nozzle 240 °C; the old -1.65 left the first layer in the air) |
 | Z_MIN_ENDSTOP_INVERTING, Z_MIN_PROBE_ENDSTOP_INVERTING | true | the probe reads open far from the bed (M119 checked before the first homing) |
 | AUTO_BED_LEVELING_BILINEAR | on, 5 x 5 | follows a warped bed (the old 3-point only tilted a plane) |
 | Z_SAFE_HOMING | on | Z homes with the probe at the bed centre |
@@ -148,6 +148,11 @@ nozzle 240 °C, loose at Z 1.0 / 0.5 / 0.3, drag at Z 0.2 (with -2.35): set to -
 On 2026-12-19, after a new heater block, nozzle and thermistor (the hot end jammed again, heat break cleaned): 80 °C bed,
 nozzle 240 °C, loose at Z 3 / 1 / 0.5, slight drag at 0.3 and 0.25, light drag at Z 0.2 (with -2.15): -1.95 saved; then, after wiping an oozed drop off the tip, the paper
 did not fit at Z 0 (-1.95) and had a good drag at Z 0.1: set to -1.85. Wipe the hot tip before judging the drag.
+
+On 2026-12-22, after the jam (PTFE tube reseated onto the heat break, drive gear fastened): the first layer of the
+base tore off at the start. 80 °C bed, nozzle 150 °C then 240 °C (judge only hot), with -1.85: paper free at Z 0, -0.1,
+-0.2, -0.3, light drag at Z -0.4: -2.25 saved (M851 + M500, read back). The nozzle sat 0.4 mm higher than before the
+rebuild: the nozzle / heat break stack came out longer, so a paper test after every hot-end rebuild.
 
 `firmware.hex` here is the current build. Restore the old firmware: the same command with the backup file.
 
