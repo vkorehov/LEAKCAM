@@ -125,7 +125,7 @@ hurry: calm, stable, few words, nothing that jumps or waits.
 ## 3. Status as icons, not text
 
 - Wi-Fi icon = present at the server; Bluetooth = in range; signal as 1-4 bars (the dB value only on a long press);
-  battery filled to its charge, green on USB power; the plug/USB icon for the cable link. Red text = one of mine
+  battery filled to its charge, green with a lightning bolt on USB power; the plug/USB icon for the cable link. Red text = one of mine
   with no presence. No status sentences in the rows (memory leakcam-setup-channel-and-app-icons).
 
 ## 4. The leak alert (the most important use case)

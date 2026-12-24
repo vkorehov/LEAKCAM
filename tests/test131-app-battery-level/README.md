@@ -10,7 +10,7 @@ later (the check-in at once), the app's row grey, half filled, "Battery 50 %"; U
 server at once, the K230's relay device back 3 s later, 22:48-22:49), the row green, half filled, "Charging (USB power) · 50 % when last on battery".
 Steps 3-4 (BLE only, the USB cable's ID line) open.
 
-The app shows one battery icon per LEAKCAM: filled to the charge, green while it is on USB power (charging), red at
+The app shows one battery icon per LEAKCAM: filled to the charge, green with a lightning bolt (since 2026-12-24) while it is on USB power (charging), red at
 15 % and below, only the outline while no level is known; the percent on the icon's tooltip (hover, long press). The
 level is the K230's last reading on battery, reported by the board on every channel (DESIGN.md 5.3.9): the server
 (check-in `bat=`/`chg=`, `GET /v1/devices/{id}` `battery_mv`/`charging`), the BLE advertisement (byte 10, 20 mV

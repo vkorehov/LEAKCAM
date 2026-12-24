@@ -855,8 +855,8 @@ Not over BLE or USB: the console still prints it at boot and with `crash`, as to
   - BLE: the advertisement's manufacturer data, byte 10: the battery in 20 mV steps (0xFF none); USB power is the
     flags byte's bit 1 (as before).
   - USB cable: `ID <id> <stored> <battery mV> <usb power> <firmware>`.
-- **The app** (BatteryIcon.kt) shows one battery icon per board, filled to the charge, **green while charging** (on
-  USB power), red at 15 % and below, grey otherwise; only the outline while no level is known. The percent is on the
+- **The app** (BatteryIcon.kt) shows one battery icon per board, filled to the charge, **green with a lightning
+  bolt while charging** (on USB power; the bolt since 2026-12-24), red at 15 % and below, grey otherwise; only the outline while no level is known. The percent is on the
   icon's tooltip (mouse hover, long press): "Battery 73 %", or on USB power "Charging (USB power) · 73 % when last on
   battery". The charge comes from the voltage by a 1-cell Li-ion curve (4.20 V = 100 %, 3.10 V = 0 % under
   load, where little charge is left; nothing stops there; the reading is under the K230's own ~200 mA load, a
